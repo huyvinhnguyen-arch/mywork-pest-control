@@ -614,7 +614,7 @@ details summary { cursor: pointer; font-weight: 700; color: var(--steel); font-s
 <div class="toast" id="toast"></div>
 
 <script>
-const STORAGE_KEY = 'rentokil_vinh_t12_2026_v9';
+const STORAGE_KEY = 'rentokil_vinh_t12_2026_v11';
 
 const CHEM_DEFS = [
   { key: 'bit', name: 'Bithor Dual Action Insecticide', short: 'bithor', group: 'Hóa chất phun', code: 'BIT', unit: 'ml', nhv: true, pack: '' },
@@ -640,8 +640,13 @@ const RECEIPTS_META = {"tpc_tubes_received":17,"tpc_grams_per_tube":135,"tpc_rec
 const QR_CATALOG_URL_KEY = 'rentokil_vinh_qr_catalog_url_v1';
 const DEFAULT_QR_CATALOG_URL = './qr_catalog.json';
 const DEFAULT_QR_GITHUB_DIR = 'Mã QR';
+const QR_GITHUB_CFG_KEY = 'rentokil_vinh_qr_github_cfg_v1';
+const QR_GITHUB_CACHE_KEY = 'rentokil_vinh_qr_gh_cache_v1';
+const DEFAULT_QR_GITHUB_OWNER = 'huyvinhnguyen-arch';
+const DEFAULT_QR_GITHUB_REPO = '';
+const DEFAULT_QR_GITHUB_BRANCH = 'main';
 const DEFAULT_QR_DRIVE_FOLDER = 'https://drive.google.com/drive/folders/1nKv0L9pmJzac5dWy8YuRvykXoufaGEKS';
-const DEFAULT_QR_ITEMS = [{"file":"046_Gogi Nguyễn Khánh Toàn.png","num":46,"label":"046_Gogi Nguyễn Khánh Toàn","driveId":"","driveUrl":"https://github.com/user-attachments/assets/6674028f-bacf-4f0e-9b29-c341a8282a4f","driveImg":"https://github.com/user-attachments/assets/6674028f-bacf-4f0e-9b29-c341a8282a4f","ghAssetUrl":"https://github.com/user-attachments/assets/6674028f-bacf-4f0e-9b29-c341a8282a4f"},{"file":"047_Isushi Phan Đình Phùng.png","num":47,"label":"047_Isushi Phan Đình Phùng","driveId":"","driveUrl":"https://github.com/user-attachments/assets/fc59f9d8-771d-4c8c-8ea9-944931dbf661","driveImg":"https://github.com/user-attachments/assets/fc59f9d8-771d-4c8c-8ea9-944931dbf661","ghAssetUrl":"https://github.com/user-attachments/assets/fc59f9d8-771d-4c8c-8ea9-944931dbf661"},{"file":"048_Ashima Phan Đình Phùng.png","num":48,"label":"048_Ashima Phan Đình Phùng","driveId":"","driveUrl":"https://github.com/user-attachments/assets/6428afaf-5377-4256-ab96-f761ba28bf9c","driveImg":"https://github.com/user-attachments/assets/6428afaf-5377-4256-ab96-f761ba28bf9c","ghAssetUrl":"https://github.com/user-attachments/assets/6428afaf-5377-4256-ab96-f761ba28bf9c"},{"file":"049_Manwah Trích Sài.png","num":49,"label":"049_Manwah Trích Sài","driveId":"","driveUrl":"https://github.com/user-attachments/assets/a09b64b1-fa39-470b-81c7-df2080ac752d","driveImg":"https://github.com/user-attachments/assets/a09b64b1-fa39-470b-81c7-df2080ac752d","ghAssetUrl":"https://github.com/user-attachments/assets/a09b64b1-fa39-470b-81c7-df2080ac752d"},{"file":"050_Gogi IPH Xuân Thủy.png","num":50,"label":"050_Gogi IPH Xuân Thủy","driveId":"","driveUrl":"https://github.com/user-attachments/assets/0bf8b1c6-29d3-455b-b08d-345c577d7438","driveImg":"https://github.com/user-attachments/assets/0bf8b1c6-29d3-455b-b08d-345c577d7438","ghAssetUrl":"https://github.com/user-attachments/assets/0bf8b1c6-29d3-455b-b08d-345c577d7438"},{"file":"051_Kichi Kichi IPH Xuân Thủy.png","num":51,"label":"051_Kichi Kichi IPH Xuân Thủy","driveId":"","driveUrl":"https://github.com/user-attachments/assets/1bb90462-6495-4a93-9ec5-5e9c9b1d1471","driveImg":"https://github.com/user-attachments/assets/1bb90462-6495-4a93-9ec5-5e9c9b1d1471","ghAssetUrl":"https://github.com/user-attachments/assets/1bb90462-6495-4a93-9ec5-5e9c9b1d1471"},{"file":"052_Chixmax Lotte Mall Võ Chí Công.png","num":52,"label":"052_Chixmax Lotte Mall Võ Chí Công","driveId":"","driveUrl":"https://github.com/user-attachments/assets/743dadac-bd1a-4a27-9b5f-3b6962e11b4d","driveImg":"https://github.com/user-attachments/assets/743dadac-bd1a-4a27-9b5f-3b6962e11b4d","ghAssetUrl":"https://github.com/user-attachments/assets/743dadac-bd1a-4a27-9b5f-3b6962e11b4d"},{"file":"053_Manwah Nguyễn Thị Lưu Bắc Giang.png","num":53,"label":"053_Manwah Nguyễn Thị Lưu Bắc Giang","driveId":"","driveUrl":"https://github.com/user-attachments/assets/43a55203-ea63-4f33-a61a-976128bb6e01","driveImg":"https://github.com/user-attachments/assets/43a55203-ea63-4f33-a61a-976128bb6e01","ghAssetUrl":"https://github.com/user-attachments/assets/43a55203-ea63-4f33-a61a-976128bb6e01"},{"file":"054_Manwah Royal City.png","num":54,"label":"054_Manwah Royal City","driveId":"","driveUrl":"https://github.com/user-attachments/assets/bee6e018-f918-489f-8f16-4f0ad9b21113","driveImg":"https://github.com/user-attachments/assets/bee6e018-f918-489f-8f16-4f0ad9b21113","ghAssetUrl":"https://github.com/user-attachments/assets/bee6e018-f918-489f-8f16-4f0ad9b21113"},{"file":"055_Pizza360 Royal City.png","num":55,"label":"055_Pizza360 Royal City","driveId":"","driveUrl":"https://github.com/user-attachments/assets/216ef7b1-cfde-411a-8663-36c2c4adb1e2","driveImg":"https://github.com/user-attachments/assets/216ef7b1-cfde-411a-8663-36c2c4adb1e2","ghAssetUrl":"https://github.com/user-attachments/assets/216ef7b1-cfde-411a-8663-36c2c4adb1e2"},{"file":"056_Kichi Kichi Royal City.png","num":56,"label":"056_Kichi Kichi Royal City","driveId":"","driveUrl":"https://github.com/user-attachments/assets/f10ae89d-d6c4-4693-b020-c2410c319d5c","driveImg":"https://github.com/user-attachments/assets/f10ae89d-d6c4-4693-b020-c2410c319d5c","ghAssetUrl":"https://github.com/user-attachments/assets/f10ae89d-d6c4-4693-b020-c2410c319d5c"},{"file":"233_Circle K 12 Ngô Thì Nhậm - HN2079.png","num":233,"label":"233_Circle K 12 Ngô Thì Nhậm - HN2079","driveId":"1-9YeDHpHjqHM2EZ6J7Hf7ni0J8fwlKr4","driveUrl":"https://drive.google.com/file/d/1-9YeDHpHjqHM2EZ6J7Hf7ni0J8fwlKr4/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1-9YeDHpHjqHM2EZ6J7Hf7ni0J8fwlKr4"},{"file":"237_Circle K 431 Nguyễn Cao - HN2271.png","num":237,"label":"237_Circle K 431 Nguyễn Cao - HN2271","driveId":"19JbohI5ga5hYVIfPBpit9IgQl2im3B5R","driveUrl":"https://drive.google.com/file/d/19JbohI5ga5hYVIfPBpit9IgQl2im3B5R/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=19JbohI5ga5hYVIfPBpit9IgQl2im3B5R"},{"file":"240_Circle K 25 Thái Phiên - HN2238.png","num":240,"label":"240_Circle K 25 Thái Phiên - HN2238","driveId":"17gWvSkks3qcCujqWlz60u9aDwUvUVm3j","driveUrl":"https://drive.google.com/file/d/17gWvSkks3qcCujqWlz60u9aDwUvUVm3j/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=17gWvSkks3qcCujqWlz60u9aDwUvUVm3j"},{"file":"241_Circle K Số 3 Quỳnh Mai - HN2182.png","num":241,"label":"241_Circle K Số 3 Quỳnh Mai - HN2182","driveId":"1Q0ZM6aq4YYb30nyELxLs8ChPGdQpHkbS","driveUrl":"https://drive.google.com/file/d/1Q0ZM6aq4YYb30nyELxLs8ChPGdQpHkbS/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1Q0ZM6aq4YYb30nyELxLs8ChPGdQpHkbS"},{"file":"242_Circle K 17B Hàng Bài - HN2287.png","num":242,"label":"242_Circle K 17B Hàng Bài - HN2287","driveId":"1aabuzHCMGt4gEUkVD6xOB3gmUMrabFZA","driveUrl":"https://drive.google.com/file/d/1aabuzHCMGt4gEUkVD6xOB3gmUMrabFZA/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1aabuzHCMGt4gEUkVD6xOB3gmUMrabFZA"},{"file":"245_Circle K Hàng Phèn - HN2210.png","num":245,"label":"245_Circle K Hàng Phèn - HN2210","driveId":"1vJyi9zm6NvFRKhC2jTqNYmrQIZGnXfbV","driveUrl":"https://drive.google.com/file/d/1vJyi9zm6NvFRKhC2jTqNYmrQIZGnXfbV/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1vJyi9zm6NvFRKhC2jTqNYmrQIZGnXfbV"},{"file":"246_Circle K Hàng Bạc - HN2256.png","num":246,"label":"246_Circle K Hàng Bạc - HN2256","driveId":"1eUDzqMgK6pWRAnH-RypaHptG4rQQ20Nq","driveUrl":"https://drive.google.com/file/d/1eUDzqMgK6pWRAnH-RypaHptG4rQQ20Nq/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1eUDzqMgK6pWRAnH-RypaHptG4rQQ20Nq"},{"file":"249_Circle K 73 Chùa Láng - HN2014.png","num":249,"label":"249_Circle K 73 Chùa Láng - HN2014","driveId":"1RWi1dntecZeGeosCmP9Wmua2au0Ar7LP","driveUrl":"https://drive.google.com/file/d/1RWi1dntecZeGeosCmP9Wmua2au0Ar7LP/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1RWi1dntecZeGeosCmP9Wmua2au0Ar7LP"},{"file":"250_Circle K Tôn Đức Thắng - HN2211.png","num":250,"label":"250_Circle K Tôn Đức Thắng - HN2211","driveId":"1dvtnISkvEc6iD0Eyh_4HmjBtk-CrKNs9","driveUrl":"https://drive.google.com/file/d/1dvtnISkvEc6iD0Eyh_4HmjBtk-CrKNs9/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1dvtnISkvEc6iD0Eyh_4HmjBtk-CrKNs9"},{"file":"251_Circle K 183 Chùa Láng - HN2254.png","num":251,"label":"251_Circle K 183 Chùa Láng - HN2254","driveId":"1Wc69YaiEcAU6SbzVVLDUs6yXmwbL4zJO","driveUrl":"https://drive.google.com/file/d/1Wc69YaiEcAU6SbzVVLDUs6yXmwbL4zJO/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1Wc69YaiEcAU6SbzVVLDUs6yXmwbL4zJO"},{"file":"252_Circle K Đội Nhân - HN2057.png","num":252,"label":"252_Circle K Đội Nhân - HN2057","driveId":"1DbQVuLu35kVFI0o1G0iaoarPQfuAg5CW","driveUrl":"https://drive.google.com/file/d/1DbQVuLu35kVFI0o1G0iaoarPQfuAg5CW/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1DbQVuLu35kVFI0o1G0iaoarPQfuAg5CW"},{"file":"254_Circle K Trần Quang Diệu - HN2201.png","num":254,"label":"254_Circle K Trần Quang Diệu - HN2201","driveId":"1dHEQ9ZYiaJNJS-tLMPAnuIqY3TdtgG3A","driveUrl":"https://drive.google.com/file/d/1dHEQ9ZYiaJNJS-tLMPAnuIqY3TdtgG3A/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1dHEQ9ZYiaJNJS-tLMPAnuIqY3TdtgG3A"},{"file":"255_Circle K 98 Xuân Diệu - HN2289.png","num":255,"label":"255_Circle K 98 Xuân Diệu - HN2289","driveId":"1ie7CxXZMg_mZwJSeJscz46ofj0VW7xzF","driveUrl":"https://drive.google.com/file/d/1ie7CxXZMg_mZwJSeJscz46ofj0VW7xzF/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1ie7CxXZMg_mZwJSeJscz46ofj0VW7xzF"},{"file":"256_HN2245 - CircleK Sài Đồng.png","num":256,"label":"256_HN2245 - CircleK Sài Đồng","driveId":"1_QIPoOEUs7ns60EfupRb8TPuG3nRPtQy","driveUrl":"https://drive.google.com/file/d/1_QIPoOEUs7ns60EfupRb8TPuG3nRPtQy/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1_QIPoOEUs7ns60EfupRb8TPuG3nRPtQy"},{"file":"257_TLJ Keangnam Landmark Tower - Quầy.png","num":257,"label":"257_TLJ Keangnam Landmark Tower - Quầy","driveId":"1nmL68LWptZA-Ph-2KKQrjA_kJ687Glpz","driveUrl":"https://drive.google.com/file/d/1nmL68LWptZA-Ph-2KKQrjA_kJ687Glpz/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1nmL68LWptZA-Ph-2KKQrjA_kJ687Glpz"},{"file":"258_TLJ Keangnam Landmark Tower - Kho.png","num":258,"label":"258_TLJ Keangnam Landmark Tower - Kho","driveId":"18rG635JQXUPGlMGwQ5UPBXh3Wi8l7u-b","driveUrl":"https://drive.google.com/file/d/18rG635JQXUPGlMGwQ5UPBXh3Wi8l7u-b/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=18rG635JQXUPGlMGwQ5UPBXh3Wi8l7u-b"},{"file":"260_TLJ Keangnam Landmark Tower - Bếp.png","num":260,"label":"260_TLJ Keangnam Landmark Tower - Bếp","driveId":"1HNsoQISkhAoxiNkZVXjadbr8rGR3f4tR","driveUrl":"https://drive.google.com/file/d/1HNsoQISkhAoxiNkZVXjadbr8rGR3f4tR/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1HNsoQISkhAoxiNkZVXjadbr8rGR3f4tR"},{"file":"263_TLJ Royal City - Kho.png","num":263,"label":"263_TLJ Royal City - Kho","driveId":"1woe41zeGFuhRG_c3AqIqUzsewLPuMdW5","driveUrl":"https://drive.google.com/file/d/1woe41zeGFuhRG_c3AqIqUzsewLPuMdW5/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1woe41zeGFuhRG_c3AqIqUzsewLPuMdW5"},{"file":"264_TLJ Royal City - Khách Ngồi.png","num":264,"label":"264_TLJ Royal City - Khách Ngồi","driveId":"1ZIH5Wbvzs6V0kRJw3Dv1s-QUGsvUoId0","driveUrl":"https://drive.google.com/file/d/1ZIH5Wbvzs6V0kRJw3Dv1s-QUGsvUoId0/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1ZIH5Wbvzs6V0kRJw3Dv1s-QUGsvUoId0"},{"file":"265_TLJ Royal City - Bếp.png","num":265,"label":"265_TLJ Royal City - Bếp","driveId":"1257Yt45zneYbc8hCkD9lK71Qw5-88bCD","driveUrl":"https://drive.google.com/file/d/1257Yt45zneYbc8hCkD9lK71Qw5-88bCD/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1257Yt45zneYbc8hCkD9lK71Qw5-88bCD"},{"file":"267_TLJ Gold Mark - Quầy.png","num":267,"label":"267_TLJ Gold Mark - Quầy","driveId":"1NrGNgAP0dnNOnnfTE7inpGwlt-iqw26i","driveUrl":"https://drive.google.com/file/d/1NrGNgAP0dnNOnnfTE7inpGwlt-iqw26i/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1NrGNgAP0dnNOnnfTE7inpGwlt-iqw26i"},{"file":"268_TLJ Gold Mark - Kho.png","num":268,"label":"268_TLJ Gold Mark - Kho","driveId":"1qgiiPDkYuMlFPoKMd4Sw0AQtVgxl3EuF","driveUrl":"https://drive.google.com/file/d/1qgiiPDkYuMlFPoKMd4Sw0AQtVgxl3EuF/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1qgiiPDkYuMlFPoKMd4Sw0AQtVgxl3EuF"},{"file":"269_TLJ Gold Mark - Khách Ngồi.png","num":269,"label":"269_TLJ Gold Mark - Khách Ngồi","driveId":"1bY4C_WvKhmLYZBSeezYyDJyk6etGl5Bu","driveUrl":"https://drive.google.com/file/d/1bY4C_WvKhmLYZBSeezYyDJyk6etGl5Bu/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1bY4C_WvKhmLYZBSeezYyDJyk6etGl5Bu"},{"file":"272_TLJ Mandarin - Quầy.png","num":272,"label":"272_TLJ Mandarin - Quầy","driveId":"1jw7zXLBimnWxaw4BELFEAiwduX0AxvZN","driveUrl":"https://drive.google.com/file/d/1jw7zXLBimnWxaw4BELFEAiwduX0AxvZN/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1jw7zXLBimnWxaw4BELFEAiwduX0AxvZN"},{"file":"274_TLJ Mandarin - Khách Ngồi.png","num":274,"label":"274_TLJ Mandarin - Khách Ngồi","driveId":"1GXKy-Dzc7g8dYIff8dJsk6nKglkGRdd2","driveUrl":"https://drive.google.com/file/d/1GXKy-Dzc7g8dYIff8dJsk6nKglkGRdd2/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1GXKy-Dzc7g8dYIff8dJsk6nKglkGRdd2"},{"file":"276_TLJ Mandarin - Mã Phun.png","num":276,"label":"276_TLJ Mandarin - Mã Phun","driveId":"18UmCa2x_QFD5dB2enJrIR8qNW8MdRjgu","driveUrl":"https://drive.google.com/file/d/18UmCa2x_QFD5dB2enJrIR8qNW8MdRjgu/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=18UmCa2x_QFD5dB2enJrIR8qNW8MdRjgu"},{"file":"277_TLJ Trần Duy Hưng - Quầy.png","num":277,"label":"277_TLJ Trần Duy Hưng - Quầy","driveId":"1-0itoXXQSzqtg-Zifzja57cjF62hoz2M","driveUrl":"https://drive.google.com/file/d/1-0itoXXQSzqtg-Zifzja57cjF62hoz2M/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1-0itoXXQSzqtg-Zifzja57cjF62hoz2M"},{"file":"280_TLJ Trần Duy Hưng - Bếp.png","num":280,"label":"280_TLJ Trần Duy Hưng - Bếp","driveId":"1rfyF7BtqFWcNtFBJ3pO7aBWdieLoTHzb","driveUrl":"https://drive.google.com/file/d/1rfyF7BtqFWcNtFBJ3pO7aBWdieLoTHzb/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1rfyF7BtqFWcNtFBJ3pO7aBWdieLoTHzb"},{"file":"281_TLJ Trần Duy Hưng - Mã Phun.png","num":281,"label":"281_TLJ Trần Duy Hưng - Mã Phun","driveId":"1CW_TjxdvTnPasUX4fa-MrkhvGsxXArQH","driveUrl":"https://drive.google.com/file/d/1CW_TjxdvTnPasUX4fa-MrkhvGsxXArQH/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1CW_TjxdvTnPasUX4fa-MrkhvGsxXArQH"}];
+const DEFAULT_QR_ITEMS = [{"file":"001_Kho Nguyên Liệu.png","num":1,"label":"001_Kho Nguyên Liệu","driveId":"","driveUrl":"https://drive.google.com/drive/folders/1nKv0L9pmJzac5dWy8YuRvykXoufaGEKS","driveImg":"","ghAssetUrl":""},{"file":"002_Khu vực Đổ Trứng.png","num":2,"label":"002_Khu vực Đổ Trứng","driveId":"","driveUrl":"https://drive.google.com/drive/folders/1nKv0L9pmJzac5dWy8YuRvykXoufaGEKS","driveImg":"","ghAssetUrl":""},{"file":"003_Khu vực sản xuất.png","num":3,"label":"003_Khu vực sản xuất","driveId":"","driveUrl":"https://drive.google.com/drive/folders/1nKv0L9pmJzac5dWy8YuRvykXoufaGEKS","driveImg":"","ghAssetUrl":""},{"file":"004_Kho Thành Phẩm.png","num":4,"label":"004_Kho Thành Phẩm","driveId":"","driveUrl":"https://drive.google.com/drive/folders/1nKv0L9pmJzac5dWy8YuRvykXoufaGEKS","driveImg":"","ghAssetUrl":""},{"file":"005_Khu Bên.png","num":5,"label":"005_Khu Bên","driveId":"","driveUrl":"https://drive.google.com/drive/folders/1nKv0L9pmJzac5dWy8YuRvykXoufaGEKS","driveImg":"","ghAssetUrl":""},{"file":"006_Mã Phun.png","num":6,"label":"006_Mã Phun","driveId":"","driveUrl":"https://drive.google.com/drive/folders/1nKv0L9pmJzac5dWy8YuRvykXoufaGEKS","driveImg":"","ghAssetUrl":""},{"file":"007_X Gato.png","num":7,"label":"007_X Gato","driveId":"","driveUrl":"https://drive.google.com/drive/folders/1nKv0L9pmJzac5dWy8YuRvykXoufaGEKS","driveImg":"","ghAssetUrl":""},{"file":"008_Kho Thành Phẩm.png","num":8,"label":"008_Kho Thành Phẩm","driveId":"","driveUrl":"https://drive.google.com/drive/folders/1nKv0L9pmJzac5dWy8YuRvykXoufaGEKS","driveImg":"","ghAssetUrl":""},{"file":"046_Gogi Nguyễn Khánh Toàn.png","num":46,"label":"046_Gogi Nguyễn Khánh Toàn","driveId":"","driveUrl":"https://github.com/user-attachments/assets/6674028f-bacf-4f0e-9b29-c341a8282a4f","driveImg":"https://github.com/user-attachments/assets/6674028f-bacf-4f0e-9b29-c341a8282a4f","ghAssetUrl":"https://github.com/user-attachments/assets/6674028f-bacf-4f0e-9b29-c341a8282a4f"},{"file":"047_Isushi Phan Đình Phùng.png","num":47,"label":"047_Isushi Phan Đình Phùng","driveId":"","driveUrl":"https://github.com/user-attachments/assets/fc59f9d8-771d-4c8c-8ea9-944931dbf661","driveImg":"https://github.com/user-attachments/assets/fc59f9d8-771d-4c8c-8ea9-944931dbf661","ghAssetUrl":"https://github.com/user-attachments/assets/fc59f9d8-771d-4c8c-8ea9-944931dbf661"},{"file":"048_Ashima Phan Đình Phùng.png","num":48,"label":"048_Ashima Phan Đình Phùng","driveId":"","driveUrl":"https://github.com/user-attachments/assets/6428afaf-5377-4256-ab96-f761ba28bf9c","driveImg":"https://github.com/user-attachments/assets/6428afaf-5377-4256-ab96-f761ba28bf9c","ghAssetUrl":"https://github.com/user-attachments/assets/6428afaf-5377-4256-ab96-f761ba28bf9c"},{"file":"049_Manwah Trích Sài.png","num":49,"label":"049_Manwah Trích Sài","driveId":"","driveUrl":"https://github.com/user-attachments/assets/a09b64b1-fa39-470b-81c7-df2080ac752d","driveImg":"https://github.com/user-attachments/assets/a09b64b1-fa39-470b-81c7-df2080ac752d","ghAssetUrl":"https://github.com/user-attachments/assets/a09b64b1-fa39-470b-81c7-df2080ac752d"},{"file":"050_Gogi IPH Xuân Thủy.png","num":50,"label":"050_Gogi IPH Xuân Thủy","driveId":"","driveUrl":"https://github.com/user-attachments/assets/0bf8b1c6-29d3-455b-b08d-345c577d7438","driveImg":"https://github.com/user-attachments/assets/0bf8b1c6-29d3-455b-b08d-345c577d7438","ghAssetUrl":"https://github.com/user-attachments/assets/0bf8b1c6-29d3-455b-b08d-345c577d7438"},{"file":"051_Kichi Kichi IPH Xuân Thủy.png","num":51,"label":"051_Kichi Kichi IPH Xuân Thủy","driveId":"","driveUrl":"https://github.com/user-attachments/assets/1bb90462-6495-4a93-9ec5-5e9c9b1d1471","driveImg":"https://github.com/user-attachments/assets/1bb90462-6495-4a93-9ec5-5e9c9b1d1471","ghAssetUrl":"https://github.com/user-attachments/assets/1bb90462-6495-4a93-9ec5-5e9c9b1d1471"},{"file":"052_Chixmax Lotte Mall Võ Chí Công.png","num":52,"label":"052_Chixmax Lotte Mall Võ Chí Công","driveId":"","driveUrl":"https://github.com/user-attachments/assets/743dadac-bd1a-4a27-9b5f-3b6962e11b4d","driveImg":"https://github.com/user-attachments/assets/743dadac-bd1a-4a27-9b5f-3b6962e11b4d","ghAssetUrl":"https://github.com/user-attachments/assets/743dadac-bd1a-4a27-9b5f-3b6962e11b4d"},{"file":"053_Manwah Nguyễn Thị Lưu Bắc Giang.png","num":53,"label":"053_Manwah Nguyễn Thị Lưu Bắc Giang","driveId":"","driveUrl":"https://github.com/user-attachments/assets/43a55203-ea63-4f33-a61a-976128bb6e01","driveImg":"https://github.com/user-attachments/assets/43a55203-ea63-4f33-a61a-976128bb6e01","ghAssetUrl":"https://github.com/user-attachments/assets/43a55203-ea63-4f33-a61a-976128bb6e01"},{"file":"054_Manwah Royal City.png","num":54,"label":"054_Manwah Royal City","driveId":"","driveUrl":"https://github.com/user-attachments/assets/bee6e018-f918-489f-8f16-4f0ad9b21113","driveImg":"https://github.com/user-attachments/assets/bee6e018-f918-489f-8f16-4f0ad9b21113","ghAssetUrl":"https://github.com/user-attachments/assets/bee6e018-f918-489f-8f16-4f0ad9b21113"},{"file":"055_Pizza360 Royal City.png","num":55,"label":"055_Pizza360 Royal City","driveId":"","driveUrl":"https://github.com/user-attachments/assets/216ef7b1-cfde-411a-8663-36c2c4adb1e2","driveImg":"https://github.com/user-attachments/assets/216ef7b1-cfde-411a-8663-36c2c4adb1e2","ghAssetUrl":"https://github.com/user-attachments/assets/216ef7b1-cfde-411a-8663-36c2c4adb1e2"},{"file":"056_Kichi Kichi Royal City.png","num":56,"label":"056_Kichi Kichi Royal City","driveId":"","driveUrl":"https://github.com/user-attachments/assets/f10ae89d-d6c4-4693-b020-c2410c319d5c","driveImg":"https://github.com/user-attachments/assets/f10ae89d-d6c4-4693-b020-c2410c319d5c","ghAssetUrl":"https://github.com/user-attachments/assets/f10ae89d-d6c4-4693-b020-c2410c319d5c"},{"file":"233_Circle K 12 Ngô Thì Nhậm - HN2079.png","num":233,"label":"233_Circle K 12 Ngô Thì Nhậm - HN2079","driveId":"1-9YeDHpHjqHM2EZ6J7Hf7ni0J8fwlKr4","driveUrl":"https://drive.google.com/file/d/1-9YeDHpHjqHM2EZ6J7Hf7ni0J8fwlKr4/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1-9YeDHpHjqHM2EZ6J7Hf7ni0J8fwlKr4"},{"file":"237_Circle K 431 Nguyễn Cao - HN2271.png","num":237,"label":"237_Circle K 431 Nguyễn Cao - HN2271","driveId":"19JbohI5ga5hYVIfPBpit9IgQl2im3B5R","driveUrl":"https://drive.google.com/file/d/19JbohI5ga5hYVIfPBpit9IgQl2im3B5R/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=19JbohI5ga5hYVIfPBpit9IgQl2im3B5R"},{"file":"240_Circle K 25 Thái Phiên - HN2238.png","num":240,"label":"240_Circle K 25 Thái Phiên - HN2238","driveId":"17gWvSkks3qcCujqWlz60u9aDwUvUVm3j","driveUrl":"https://drive.google.com/file/d/17gWvSkks3qcCujqWlz60u9aDwUvUVm3j/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=17gWvSkks3qcCujqWlz60u9aDwUvUVm3j"},{"file":"241_Circle K Số 3 Quỳnh Mai - HN2182.png","num":241,"label":"241_Circle K Số 3 Quỳnh Mai - HN2182","driveId":"1Q0ZM6aq4YYb30nyELxLs8ChPGdQpHkbS","driveUrl":"https://drive.google.com/file/d/1Q0ZM6aq4YYb30nyELxLs8ChPGdQpHkbS/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1Q0ZM6aq4YYb30nyELxLs8ChPGdQpHkbS"},{"file":"242_Circle K 17B Hàng Bài - HN2287.png","num":242,"label":"242_Circle K 17B Hàng Bài - HN2287","driveId":"1aabuzHCMGt4gEUkVD6xOB3gmUMrabFZA","driveUrl":"https://drive.google.com/file/d/1aabuzHCMGt4gEUkVD6xOB3gmUMrabFZA/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1aabuzHCMGt4gEUkVD6xOB3gmUMrabFZA"},{"file":"245_Circle K Hàng Phèn - HN2210.png","num":245,"label":"245_Circle K Hàng Phèn - HN2210","driveId":"1vJyi9zm6NvFRKhC2jTqNYmrQIZGnXfbV","driveUrl":"https://drive.google.com/file/d/1vJyi9zm6NvFRKhC2jTqNYmrQIZGnXfbV/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1vJyi9zm6NvFRKhC2jTqNYmrQIZGnXfbV"},{"file":"246_Circle K Hàng Bạc - HN2256.png","num":246,"label":"246_Circle K Hàng Bạc - HN2256","driveId":"1eUDzqMgK6pWRAnH-RypaHptG4rQQ20Nq","driveUrl":"https://drive.google.com/file/d/1eUDzqMgK6pWRAnH-RypaHptG4rQQ20Nq/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1eUDzqMgK6pWRAnH-RypaHptG4rQQ20Nq"},{"file":"249_Circle K 73 Chùa Láng - HN2014.png","num":249,"label":"249_Circle K 73 Chùa Láng - HN2014","driveId":"1RWi1dntecZeGeosCmP9Wmua2au0Ar7LP","driveUrl":"https://drive.google.com/file/d/1RWi1dntecZeGeosCmP9Wmua2au0Ar7LP/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1RWi1dntecZeGeosCmP9Wmua2au0Ar7LP"},{"file":"250_Circle K Tôn Đức Thắng - HN2211.png","num":250,"label":"250_Circle K Tôn Đức Thắng - HN2211","driveId":"1dvtnISkvEc6iD0Eyh_4HmjBtk-CrKNs9","driveUrl":"https://drive.google.com/file/d/1dvtnISkvEc6iD0Eyh_4HmjBtk-CrKNs9/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1dvtnISkvEc6iD0Eyh_4HmjBtk-CrKNs9"},{"file":"251_Circle K 183 Chùa Láng - HN2254.png","num":251,"label":"251_Circle K 183 Chùa Láng - HN2254","driveId":"1Wc69YaiEcAU6SbzVVLDUs6yXmwbL4zJO","driveUrl":"https://drive.google.com/file/d/1Wc69YaiEcAU6SbzVVLDUs6yXmwbL4zJO/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1Wc69YaiEcAU6SbzVVLDUs6yXmwbL4zJO"},{"file":"252_Circle K Đội Nhân - HN2057.png","num":252,"label":"252_Circle K Đội Nhân - HN2057","driveId":"1DbQVuLu35kVFI0o1G0iaoarPQfuAg5CW","driveUrl":"https://drive.google.com/file/d/1DbQVuLu35kVFI0o1G0iaoarPQfuAg5CW/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1DbQVuLu35kVFI0o1G0iaoarPQfuAg5CW"},{"file":"254_Circle K Trần Quang Diệu - HN2201.png","num":254,"label":"254_Circle K Trần Quang Diệu - HN2201","driveId":"1dHEQ9ZYiaJNJS-tLMPAnuIqY3TdtgG3A","driveUrl":"https://drive.google.com/file/d/1dHEQ9ZYiaJNJS-tLMPAnuIqY3TdtgG3A/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1dHEQ9ZYiaJNJS-tLMPAnuIqY3TdtgG3A"},{"file":"255_Circle K 98 Xuân Diệu - HN2289.png","num":255,"label":"255_Circle K 98 Xuân Diệu - HN2289","driveId":"1ie7CxXZMg_mZwJSeJscz46ofj0VW7xzF","driveUrl":"https://drive.google.com/file/d/1ie7CxXZMg_mZwJSeJscz46ofj0VW7xzF/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1ie7CxXZMg_mZwJSeJscz46ofj0VW7xzF"},{"file":"256_HN2245 - CircleK Sài Đồng.png","num":256,"label":"256_HN2245 - CircleK Sài Đồng","driveId":"1_QIPoOEUs7ns60EfupRb8TPuG3nRPtQy","driveUrl":"https://drive.google.com/file/d/1_QIPoOEUs7ns60EfupRb8TPuG3nRPtQy/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1_QIPoOEUs7ns60EfupRb8TPuG3nRPtQy"},{"file":"257_TLJ Keangnam Landmark Tower - Quầy.png","num":257,"label":"257_TLJ Keangnam Landmark Tower - Quầy","driveId":"1nmL68LWptZA-Ph-2KKQrjA_kJ687Glpz","driveUrl":"https://drive.google.com/file/d/1nmL68LWptZA-Ph-2KKQrjA_kJ687Glpz/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1nmL68LWptZA-Ph-2KKQrjA_kJ687Glpz"},{"file":"258_TLJ Keangnam Landmark Tower - Kho.png","num":258,"label":"258_TLJ Keangnam Landmark Tower - Kho","driveId":"18rG635JQXUPGlMGwQ5UPBXh3Wi8l7u-b","driveUrl":"https://drive.google.com/file/d/18rG635JQXUPGlMGwQ5UPBXh3Wi8l7u-b/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=18rG635JQXUPGlMGwQ5UPBXh3Wi8l7u-b"},{"file":"260_TLJ Keangnam Landmark Tower - Bếp.png","num":260,"label":"260_TLJ Keangnam Landmark Tower - Bếp","driveId":"1HNsoQISkhAoxiNkZVXjadbr8rGR3f4tR","driveUrl":"https://drive.google.com/file/d/1HNsoQISkhAoxiNkZVXjadbr8rGR3f4tR/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1HNsoQISkhAoxiNkZVXjadbr8rGR3f4tR"},{"file":"263_TLJ Royal City - Kho.png","num":263,"label":"263_TLJ Royal City - Kho","driveId":"1woe41zeGFuhRG_c3AqIqUzsewLPuMdW5","driveUrl":"https://drive.google.com/file/d/1woe41zeGFuhRG_c3AqIqUzsewLPuMdW5/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1woe41zeGFuhRG_c3AqIqUzsewLPuMdW5"},{"file":"264_TLJ Royal City - Khách Ngồi.png","num":264,"label":"264_TLJ Royal City - Khách Ngồi","driveId":"1ZIH5Wbvzs6V0kRJw3Dv1s-QUGsvUoId0","driveUrl":"https://drive.google.com/file/d/1ZIH5Wbvzs6V0kRJw3Dv1s-QUGsvUoId0/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1ZIH5Wbvzs6V0kRJw3Dv1s-QUGsvUoId0"},{"file":"265_TLJ Royal City - Bếp.png","num":265,"label":"265_TLJ Royal City - Bếp","driveId":"1257Yt45zneYbc8hCkD9lK71Qw5-88bCD","driveUrl":"https://drive.google.com/file/d/1257Yt45zneYbc8hCkD9lK71Qw5-88bCD/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1257Yt45zneYbc8hCkD9lK71Qw5-88bCD"},{"file":"267_TLJ Gold Mark - Quầy.png","num":267,"label":"267_TLJ Gold Mark - Quầy","driveId":"1NrGNgAP0dnNOnnfTE7inpGwlt-iqw26i","driveUrl":"https://drive.google.com/file/d/1NrGNgAP0dnNOnnfTE7inpGwlt-iqw26i/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1NrGNgAP0dnNOnnfTE7inpGwlt-iqw26i"},{"file":"268_TLJ Gold Mark - Kho.png","num":268,"label":"268_TLJ Gold Mark - Kho","driveId":"1qgiiPDkYuMlFPoKMd4Sw0AQtVgxl3EuF","driveUrl":"https://drive.google.com/file/d/1qgiiPDkYuMlFPoKMd4Sw0AQtVgxl3EuF/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1qgiiPDkYuMlFPoKMd4Sw0AQtVgxl3EuF"},{"file":"269_TLJ Gold Mark - Khách Ngồi.png","num":269,"label":"269_TLJ Gold Mark - Khách Ngồi","driveId":"1bY4C_WvKhmLYZBSeezYyDJyk6etGl5Bu","driveUrl":"https://drive.google.com/file/d/1bY4C_WvKhmLYZBSeezYyDJyk6etGl5Bu/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1bY4C_WvKhmLYZBSeezYyDJyk6etGl5Bu"},{"file":"272_TLJ Mandarin - Quầy.png","num":272,"label":"272_TLJ Mandarin - Quầy","driveId":"1jw7zXLBimnWxaw4BELFEAiwduX0AxvZN","driveUrl":"https://drive.google.com/file/d/1jw7zXLBimnWxaw4BELFEAiwduX0AxvZN/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1jw7zXLBimnWxaw4BELFEAiwduX0AxvZN"},{"file":"274_TLJ Mandarin - Khách Ngồi.png","num":274,"label":"274_TLJ Mandarin - Khách Ngồi","driveId":"1GXKy-Dzc7g8dYIff8dJsk6nKglkGRdd2","driveUrl":"https://drive.google.com/file/d/1GXKy-Dzc7g8dYIff8dJsk6nKglkGRdd2/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1GXKy-Dzc7g8dYIff8dJsk6nKglkGRdd2"},{"file":"276_TLJ Mandarin - Mã Phun.png","num":276,"label":"276_TLJ Mandarin - Mã Phun","driveId":"18UmCa2x_QFD5dB2enJrIR8qNW8MdRjgu","driveUrl":"https://drive.google.com/file/d/18UmCa2x_QFD5dB2enJrIR8qNW8MdRjgu/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=18UmCa2x_QFD5dB2enJrIR8qNW8MdRjgu"},{"file":"277_TLJ Trần Duy Hưng - Quầy.png","num":277,"label":"277_TLJ Trần Duy Hưng - Quầy","driveId":"1-0itoXXQSzqtg-Zifzja57cjF62hoz2M","driveUrl":"https://drive.google.com/file/d/1-0itoXXQSzqtg-Zifzja57cjF62hoz2M/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1-0itoXXQSzqtg-Zifzja57cjF62hoz2M"},{"file":"280_TLJ Trần Duy Hưng - Bếp.png","num":280,"label":"280_TLJ Trần Duy Hưng - Bếp","driveId":"1rfyF7BtqFWcNtFBJ3pO7aBWdieLoTHzb","driveUrl":"https://drive.google.com/file/d/1rfyF7BtqFWcNtFBJ3pO7aBWdieLoTHzb/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1rfyF7BtqFWcNtFBJ3pO7aBWdieLoTHzb"},{"file":"281_TLJ Trần Duy Hưng - Mã Phun.png","num":281,"label":"281_TLJ Trần Duy Hưng - Mã Phun","driveId":"1CW_TjxdvTnPasUX4fa-MrkhvGsxXArQH","driveUrl":"https://drive.google.com/file/d/1CW_TjxdvTnPasUX4fa-MrkhvGsxXArQH/view?usp=drivesdk","driveImg":"https://drive.google.com/uc?export=view&id=1CW_TjxdvTnPasUX4fa-MrkhvGsxXArQH"}];
 let QR_ITEMS = DEFAULT_QR_ITEMS.slice();
 let QR_CATALOG_META = { count: DEFAULT_QR_ITEMS.length, source: 'mặc định trên máy', status: 'idle', updatedAt: '' };
 const INITIAL_INVENTORY = {"bit":1600,"kcs":2000,"pro":240,"maa":0,"opc":0,"sts":1000,"rdo":0};
@@ -1730,8 +1735,8 @@ function renderMore(A) {
           <input type="search" id="qr-search" value="${esc(ui.qrSearch)}" placeholder="Gõ tên cửa hàng (VD: 17B Hàng Bài, TLJ, Royal City, Sài Đồng)..." oninput="onQrSearch(this.value)">
         </div>
         <div class="btn-row" style="margin-bottom:8px">
-          <button class="btn btn-primary btn-sm" style="flex:1" onclick="syncQrCatalog(true)">↻ Tải lại danh sách QR</button>
-          <button class="btn btn-outline btn-sm" onclick="openQrCatalogModal()">Đổi link JSON</button>
+          <button class="btn btn-primary btn-sm" style="flex:1" onclick="syncQrCatalog(true)">↻ Quét lại GitHub API</button>
+          <button class="btn btn-outline btn-sm" onclick="openQrGithubConfigModal()">Cấu hình Repo</button>
           <a class="btn btn-outline btn-sm" href="${esc(DEFAULT_QR_DRIVE_FOLDER)}" target="_blank" rel="noopener">Thư mục QR</a>
         </div>
         <div class="muted" style="line-height:1.45">
@@ -1740,7 +1745,8 @@ function renderMore(A) {
       </div>
       ${matches.map(it => {
         const fname = it.file || (it.label + '.png');
-        const localSrc = './' + encodeURIComponent(DEFAULT_QR_GITHUB_DIR) + '/' + encodeURIComponent(fname);
+        const itemDir = it.ghDir || getQrGithubCfg().dir || DEFAULT_QR_GITHUB_DIR;
+        const localSrc = './' + itemDir.split('/').filter(Boolean).map(encodeURIComponent).join('/') + '/' + encodeURIComponent(fname);
         const driveId = it.driveId || extractDriveId(it.driveImg || it.driveUrl || '');
         const driveImg = it.driveImg || (driveId ? `https://drive.google.com/uc?export=view&id=${driveId}` : '');
         const driveThumb = driveId ? `https://drive.google.com/thumbnail?id=${driveId}&sz=w1000` : driveImg;
@@ -1995,6 +2001,17 @@ function onQrSearch(val) {
   if (el) { el.focus(); el.setSelectionRange(val.length, val.length); }
 }
 
+// Hydrate offline QR cache on startup
+const _cachedQrInit = loadCachedQrItems();
+if (_cachedQrInit && Array.isArray(_cachedQrInit.items) && _cachedQrInit.items.length) {
+  QR_ITEMS = normalizeQrItems(_cachedQrInit.items, getQrGithubCfg().dir);
+  QR_CATALOG_META = {
+    count: QR_ITEMS.length,
+    source: 'cache offline (' + (_cachedQrInit.source || 'trên máy') + ')',
+    status: 'cached',
+    updatedAt: _cachedQrInit.updatedAt || ''
+  };
+}
 // Init
 renderCurrent();
 
@@ -2348,7 +2365,33 @@ function getQrCatalogUrl() {
   const cfg = loadSheetsCfg();
   return (cfg.qrCatalogUrl && cfg.qrCatalogUrl.trim()) ? cfg.qrCatalogUrl.trim() : DEFAULT_QR_CATALOG_URL;
 }
-function normalizeQrItems(raw) {
+function getQrGithubCfg() {
+  const def = {
+    owner: DEFAULT_QR_GITHUB_OWNER,
+    repo: DEFAULT_QR_GITHUB_REPO,
+    branch: DEFAULT_QR_GITHUB_BRANCH,
+    dir: DEFAULT_QR_GITHUB_DIR
+  };
+  try {
+    const raw = localStorage.getItem(QR_GITHUB_CFG_KEY);
+    if (raw) return { ...def, ...JSON.parse(raw) };
+  } catch (e) {}
+  if (!def.repo && location.hostname.endsWith('.github.io')) {
+    const ownerFromHost = location.hostname.split('.')[0];
+    const parts = location.pathname.split('/').filter(Boolean);
+    return {
+      owner: ownerFromHost || def.owner,
+      repo: parts[0] || '',
+      branch: def.branch,
+      dir: def.dir
+    };
+  }
+  return def;
+}
+function saveQrGithubCfg(cfg) {
+  try { localStorage.setItem(QR_GITHUB_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+}
+function normalizeQrItems(raw, fallbackDir) {
   const arr = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.items) ? raw.items : []);
   return arr.map((it, idx) => {
     const file = String(it.file || it.filename || it.name || (`qr_${idx+1}.png`)).trim();
@@ -2357,51 +2400,187 @@ function normalizeQrItems(raw) {
     const driveId = String(it.driveId || it.id || extractDriveId(it.driveImg || it.driveUrl || '')).trim();
     const driveUrl = String(it.driveUrl || (driveId ? `https://drive.google.com/file/d/${driveId}/view?usp=drivesdk` : DEFAULT_QR_DRIVE_FOLDER)).trim();
     const driveImg = String(it.driveImg || (driveId ? `https://drive.google.com/uc?export=view&id=${driveId}` : '')).trim();
-    return { file, num, label, driveId, driveUrl, driveImg };
+    const ghAssetUrl = String(it.ghAssetUrl || '').trim();
+    const ghDir = String(it.ghDir || fallbackDir || DEFAULT_QR_GITHUB_DIR).trim();
+    return { file, num, label, driveId, driveUrl, driveImg, ghAssetUrl, ghDir };
   }).filter(x => x.file || x.label);
 }
-async function syncQrCatalog(isManual) {
-  const url = getQrCatalogUrl();
-  if (!url) return;
+function loadCachedQrItems() {
   try {
-    const sep = url.includes('?') ? '&' : '?';
-    const res = await fetch(url + sep + '_ts=' + Date.now(), { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    const items = normalizeQrItems(data);
-    if (!items.length) throw new Error('Empty catalog');
-    QR_ITEMS = items;
-    QR_CATALOG_META = {
-      count: items.length,
-      source: url === DEFAULT_QR_CATALOG_URL ? 'qr_catalog.json (repo)' : 'link JSON tùy chỉnh',
-      status: 'ok',
-      updatedAt: data.updatedAt || ''
+    const raw = localStorage.getItem(QR_GITHUB_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.items) && parsed.items.length) {
+        return parsed;
+      }
+    }
+  } catch (e) {}
+  try {
+    const v2 = JSON.parse(localStorage.getItem('rentokil_vinh_qr_cache_v2') || 'null');
+    if (Array.isArray(v2) && v2.length) return { items: v2, updatedAt: '' };
+  } catch (e) {}
+  return null;
+}
+function saveCachedQrItems(items, source, updatedAt) {
+  try {
+    localStorage.setItem(QR_GITHUB_CACHE_KEY, JSON.stringify({
+      items,
+      source,
+      updatedAt: updatedAt || new Date().toISOString()
+    }));
+    localStorage.setItem('rentokil_vinh_qr_cache_v2', JSON.stringify(items));
+  } catch (e) {}
+}
+async function scanQrFromGitHubApi(isManual) {
+  const gh = getQrGithubCfg();
+  if (!gh.owner || !gh.repo) {
+    if (isManual) openQrGithubConfigModal();
+    return false;
+  }
+  const dir = (gh.dir || DEFAULT_QR_GITHUB_DIR).trim();
+  const branch = (gh.branch || DEFAULT_QR_GITHUB_BRANCH).trim();
+  const encPath = dir.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+  const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/${encPath}?ref=${encodeURIComponent(branch)}`;
+  const res = await fetch(apiUrl, {
+    headers: { 'Accept': 'application/vnd.github+json' },
+    cache: 'no-store'
+  });
+  if (!res.ok) throw new Error('GitHub API HTTP ' + res.status);
+  const entries = await res.json();
+  if (!Array.isArray(entries)) throw new Error('Invalid GitHub API response');
+
+  const imgExts = /\.(png|jpe?g|webp|gif)$/i;
+  const files = entries.filter(e => e && e.type === 'file' && imgExts.test(e.name || ''));
+  if (!files.length) throw new Error('No QR images in folder');
+
+  // Merge metadata from existing DEFAULT_QR_ITEMS / QR_ITEMS when filenames match
+  const metaMap = {};
+  DEFAULT_QR_ITEMS.concat(QR_ITEMS).forEach(it => {
+    if (it && it.file) metaMap[it.file] = it;
+  });
+
+  const items = files.map((f, idx) => {
+    const fname = String(f.name).trim();
+    const prev = metaMap[fname] || {};
+    const numMatch = fname.match(/^(\d+)/);
+    const num = numMatch ? parseInt(numMatch[1], 10) : (idx + 1);
+    const label = prev.label || fname.replace(/\.[^.]+$/, '');
+    return {
+      file: fname,
+      num,
+      label,
+      driveId: prev.driveId || '',
+      driveUrl: prev.driveUrl || DEFAULT_QR_DRIVE_FOLDER,
+      driveImg: prev.driveImg || '',
+      ghAssetUrl: f.download_url || prev.ghAssetUrl || '',
+      ghDir: dir
     };
-    try { localStorage.setItem('rentokil_vinh_qr_cache_v1', JSON.stringify(items)); } catch (e) {}
-    if (ui.tab === 'more' && ui.moreTab === 'qr') renderMore(computeAnalytics());
-    if (isManual) showToast(`Đã tải ${items.length} mã QR`);
-  } catch (e) {
+  }).sort((a, b) => (a.num - b.num) || a.file.localeCompare(b.file, 'vi'));
+
+  QR_ITEMS = items;
+  QR_CATALOG_META = {
+    count: items.length,
+    source: `GitHub API (${gh.owner}/${gh.repo}/${dir})`,
+    status: 'ok',
+    updatedAt: new Date().toISOString()
+  };
+  saveCachedQrItems(items, QR_CATALOG_META.source, QR_CATALOG_META.updatedAt);
+  if (ui.tab === 'more' && ui.moreTab === 'qr') renderMore(computeAnalytics());
+  if (isManual) showToast(`Đã quét ${items.length} mã QR từ GitHub`);
+  return true;
+}
+async function syncQrCatalog(isManual) {
+  // 1. Try GitHub API first (reflects all 363 uploaded images directly)
+  try {
+    const ok = await scanQrFromGitHubApi(isManual);
+    if (ok) return;
+  } catch (ghErr) {
+    // Fallback below
+  }
+
+  // 2. Try qr_catalog.json if available
+  const url = getQrCatalogUrl();
+  if (url) {
     try {
-      const cached = JSON.parse(localStorage.getItem('rentokil_vinh_qr_cache_v1') || 'null');
-      if (Array.isArray(cached) && cached.length) {
-        QR_ITEMS = cached;
-        QR_CATALOG_META = { count: cached.length, source: 'bộ nhớ đệm trên máy', status: 'cached', updatedAt: '' };
-        if (ui.tab === 'more' && ui.moreTab === 'qr') renderMore(computeAnalytics());
+      const sep = url.includes('?') ? '&' : '?';
+      const res = await fetch(url + sep + '_ts=' + Date.now(), { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        const items = normalizeQrItems(data, getQrGithubCfg().dir);
+        if (items.length) {
+          QR_ITEMS = items;
+          QR_CATALOG_META = {
+            count: items.length,
+            source: url === DEFAULT_QR_CATALOG_URL ? 'qr_catalog.json (repo)' : 'link JSON tùy chỉnh',
+            status: 'ok',
+            updatedAt: data.updatedAt || ''
+          };
+          saveCachedQrItems(items, QR_CATALOG_META.source, QR_CATALOG_META.updatedAt);
+          if (ui.tab === 'more' && ui.moreTab === 'qr') renderMore(computeAnalytics());
+          if (isManual) showToast(`Đã tải ${items.length} mã QR từ JSON`);
+          return;
+        }
       }
     } catch (_) {}
-    if (isManual) showToast('Không tải được JSON QR, đang dùng danh sách dự phòng');
   }
+
+  // 3. Offline cache fallback
+  const cached = loadCachedQrItems();
+  if (cached && Array.isArray(cached.items) && cached.items.length) {
+    QR_ITEMS = normalizeQrItems(cached.items, getQrGithubCfg().dir);
+    QR_CATALOG_META = {
+      count: QR_ITEMS.length,
+      source: 'cache offline (' + (cached.source || 'trên máy') + ')',
+      status: 'cached',
+      updatedAt: cached.updatedAt || ''
+    };
+    if (ui.tab === 'more' && ui.moreTab === 'qr') renderMore(computeAnalytics());
+    if (isManual) showToast(`Offline: dùng ${QR_ITEMS.length} mã QR đã lưu`);
+    return;
+  }
+
+  if (isManual) showToast('Không quét được GitHub API, đang dùng danh sách mặc định');
+}
+function openQrGithubConfigModal() {
+  const gh = getQrGithubCfg();
+  openModal(`
+    <h3 style="margin:0 0 8px;color:var(--navy)">Cấu hình quét Mã QR từ GitHub API</h3>
+    <div class="muted" style="margin-bottom:10px">App sẽ quét toàn bộ ảnh trong thư mục <strong>Mã QR</strong> trên repo (lưu cache offline sau khi quét).</div>
+    <div class="field"><label>Owner (tài khoản GitHub)</label><input type="text" id="qgh-owner" value="${esc(gh.owner)}" placeholder="huyvinhnguyen-arch"></div>
+    <div class="field"><label>Tên Repository</label><input type="text" id="qgh-repo" value="${esc(gh.repo)}" placeholder="VD: rentokil-field"></div>
+    <div class="grid-2">
+      <div class="field"><label>Nhánh (Branch)</label><input type="text" id="qgh-branch" value="${esc(gh.branch)}" placeholder="main"></div>
+      <div class="field"><label>Thư mục QR</label><input type="text" id="qgh-dir" value="${esc(gh.dir)}" placeholder="Mã QR"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" style="flex:1" onclick="saveQrGithubConfigFromModal()">Lưu &amp; Quét ngay</button>
+      <button class="btn btn-outline" onclick="closeModal()">Đóng</button>
+    </div>
+  `);
+}
+function saveQrGithubConfigFromModal() {
+  const cfg = {
+    owner: (document.getElementById('qgh-owner').value || '').trim() || DEFAULT_QR_GITHUB_OWNER,
+    repo: (document.getElementById('qgh-repo').value || '').trim(),
+    branch: (document.getElementById('qgh-branch').value || '').trim() || DEFAULT_QR_GITHUB_BRANCH,
+    dir: (document.getElementById('qgh-dir').value || '').trim() || DEFAULT_QR_GITHUB_DIR
+  };
+  saveQrGithubCfg(cfg);
+  closeModal();
+  syncQrCatalog(true);
 }
 function openQrCatalogModal() {
   const cur = getQrCatalogUrl();
+  const gh = getQrGithubCfg();
   openModal(`
-    <h3 style="margin:0 0 8px;color:var(--navy)">Link JSON danh sách Mã QR</h3>
-    <div class="muted" style="margin-bottom:10px">Mặc định app đọc <strong>./qr_catalog.json</strong> cùng thư mục với <code>index.html</code>. Bạn có thể dán link JSON công khai khác để cập nhật hàng loạt không cần sửa HTML.</div>
-    <div class="field"><label>URL file JSON danh sách QR</label><input type="url" id="qcfg-url" value="${esc(cur)}" placeholder="./qr_catalog.json"></div>
-    <div class="btn-row">
-      <button class="btn btn-primary" style="flex:1" onclick="saveQrCatalogUrl()">Lưu &amp; Tải lại</button>
+    <h3 style="margin:0 0 8px;color:var(--navy)">Nguồn danh sách Mã QR</h3>
+    <div class="muted" style="margin-bottom:10px">Ưu tiên quét trực tiếp từ <strong>GitHub API</strong> (repo: <code>${esc(gh.owner)}/${esc(gh.repo || '?')}</code>). Có thể cấu hình repo hoặc dùng link JSON dự phòng.</div>
+    <div class="field"><label>URL file JSON dự phòng (tùy chọn)</label><input type="url" id="qcfg-url" value="${esc(cur)}" placeholder="./qr_catalog.json"></div>
+    <div class="btn-row" style="margin-bottom:8px">
+      <button class="btn btn-primary" style="flex:1" onclick="saveQrCatalogUrl()">Lưu JSON &amp; Tải lại</button>
       <button class="btn btn-outline" onclick="resetQrCatalogUrl()">Về mặc định</button>
     </div>
+    <button class="btn btn-teal btn-block" onclick="closeModal();openQrGithubConfigModal()">⚙️ Cấu hình Repo GitHub API</button>
   `);
 }
 function saveQrCatalogUrl() {
