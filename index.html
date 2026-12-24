@@ -614,7 +614,7 @@ details summary { cursor: pointer; font-weight: 700; color: var(--steel); font-s
 <div class="toast" id="toast"></div>
 
 <script>
-const STORAGE_KEY = 'rentokil_vinh_t12_2026_v11';
+const STORAGE_KEY = 'rentokil_vinh_t12_2026_v12';
 
 const CHEM_DEFS = [
   { key: 'bit', name: 'Bithor Dual Action Insecticide', short: 'bithor', group: 'Hóa chất phun', code: 'BIT', unit: 'ml', nhv: true, pack: '' },
@@ -1717,58 +1717,114 @@ function renderMore(A) {
         </label>
       </div>`;
     }).join('');
+function normSearch(s) {
+  return String(s || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+}
+function getQrGithubLinks(it, fname) {
+  const gh = getQrGithubCfg();
+  const dir = (it.ghDir || gh.dir || DEFAULT_QR_GITHUB_DIR || 'Mã QR').trim();
+  const branch = (gh.branch || gh.branchName || DEFAULT_QR_GITHUB_BRANCH || 'main').trim();
+  const encDir = dir.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+  const encFile = encodeURIComponent(fname);
+  const localImg = './' + encDir + '/' + encFile;
+  const rawImg = (gh.owner && gh.repo)
+    ? `https://raw.githubusercontent.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/${encodeURIComponent(branch)}/${encDir}/${encFile}`
+    : '';
+  const blobUrl = (gh.owner && gh.repo)
+    ? `https://github.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/blob/${encodeURIComponent(branch)}/${encDir}/${encFile}`
+    : localImg;
+  const folderUrl = (gh.owner && gh.repo)
+    ? `https://github.com/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/tree/${encodeURIComponent(branch)}/${encDir}`
+    : DEFAULT_QR_DRIVE_FOLDER;
+  return { localImg, rawImg, blobUrl, folderUrl };
+}
   } else if (ui.moreTab === 'qr') {
-    const q = (ui.qrSearch || '').trim().toLowerCase();
-    const matches = QR_ITEMS.filter(it =>
-      (it.label || '').toLowerCase().includes(q) ||
-      (it.file || '').toLowerCase().includes(q) ||
-      !q
-    );
-    const catUrl = getQrCatalogUrl();
+    const rawQ = (ui.qrSearch || '').trim();
+    const q = normSearch(rawQ);
+    const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+    const matches = QR_ITEMS.filter(it => {
+      if (!terms.length) return true;
+      const hay = normSearch((it.label || '') + ' ' + (it.file || '') + ' ' + (it.num || ''));
+      return terms.every(t => hay.includes(t));
+    });
+    const ghCfg = getQrGithubCfg();
+    const ghFolderUrl = (ghCfg.owner && ghCfg.repo)
+      ? `https://github.com/${encodeURIComponent(ghCfg.owner)}/${encodeURIComponent(ghCfg.repo)}/tree/${encodeURIComponent(ghCfg.branch || 'main')}/${(ghCfg.dir || DEFAULT_QR_GITHUB_DIR).split('/').filter(Boolean).map(encodeURIComponent).join('/')}`
+      : DEFAULT_QR_DRIVE_FOLDER;
+
+    const quickChips = ['Circle K', 'TLJ', 'Royal City', 'Hàng Bài', 'Kho', 'Mã Phun'];
+    const matchListHtml = matches.slice(0, 15).map(it => {
+      const fname = it.file || (it.label + '.png');
+      const links = getQrGithubLinks(it, fname);
+      const imgLink = it.ghAssetUrl || links.rawImg || links.localImg;
+      return `<a href="${esc(imgLink)}" target="_blank" rel="noopener" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--border);border-radius:9px;background:#F8FAFC;text-decoration:none;color:var(--navy);font-size:12.5px;font-weight:700">
+        <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.label || fname)}</span>
+        <span style="color:var(--steel);white-space:nowrap">Xem ảnh ↗</span>
+      </a>`;
+    }).join('');
+
     content = `
       <div class="card">
         <div class="card-title">
-          <span>Tra cứu Mã QR cửa hàng</span>
+          <span>Thư mục tìm kiếm Mã QR</span>
           <span class="badge b-teal">${matches.length}/${QR_ITEMS.length} mã</span>
         </div>
         <div class="field" style="margin-bottom:8px">
-          <input type="search" id="qr-search" value="${esc(ui.qrSearch)}" placeholder="Gõ tên cửa hàng (VD: 17B Hàng Bài, TLJ, Royal City, Sài Đồng)..." oninput="onQrSearch(this.value)">
+          <input type="search" id="qr-search" value="${esc(ui.qrSearch)}" placeholder="Gõ tên cửa hàng (không cần dấu cũng ra)..." oninput="onQrSearch(this.value)">
+        </div>
+        <div class="chips" style="margin-bottom:8px">
+          ${quickChips.map(ch => `<button class="chip ${normSearch(ui.qrSearch)===normSearch(ch)?'active':''}" onclick="onQrSearch('${esc(ch)}')">${esc(ch)}</button>`).join('')}
+          ${rawQ ? `<button class="chip" onclick="onQrSearch('')">Xóa lọc</button>` : ''}
         </div>
         <div class="btn-row" style="margin-bottom:8px">
-          <button class="btn btn-primary btn-sm" style="flex:1" onclick="syncQrCatalog(true)">↻ Quét lại GitHub API</button>
+          <button class="btn btn-primary btn-sm" style="flex:1" onclick="syncQrCatalog(true)">↻ Quét lại GitHub</button>
           <button class="btn btn-outline btn-sm" onclick="openQrGithubConfigModal()">Cấu hình Repo</button>
-          <a class="btn btn-outline btn-sm" href="${esc(DEFAULT_QR_DRIVE_FOLDER)}" target="_blank" rel="noopener">Thư mục QR</a>
+          <a class="btn btn-outline btn-sm" href="${esc(ghFolderUrl)}" target="_blank" rel="noopener">Mở thư mục QR</a>
         </div>
         <div class="muted" style="line-height:1.45">
-          Nguồn: <strong>${esc(QR_CATALOG_META.source)}</strong> (${esc(catUrl)}) • Ưu tiên tải trực tiếp từ thư mục <strong>./Mã QR/</strong> trên GitHub (nhanh &amp; offline), dự phòng link ảnh/Drive.
+          Nguồn: <strong>${esc(QR_CATALOG_META.source)}</strong> • Gõ tên là tự lọc danh sách trùng khớp và có link mở thẳng ảnh QR.
         </div>
+        ${rawQ ? `<div style="margin-top:10px">
+          <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:6px">Kết quả trùng khớp (${matches.length}) — bấm để mở thẳng ảnh:</div>
+          <div style="display:flex;flex-direction:column;gap:5px">${matchListHtml || '<div class=muted>Không có tên trùng khớp.</div>'}</div>
+        </div>` : ''}
       </div>
       ${matches.map(it => {
         const fname = it.file || (it.label + '.png');
-        const itemDir = it.ghDir || getQrGithubCfg().dir || DEFAULT_QR_GITHUB_DIR;
-        const localSrc = './' + itemDir.split('/').filter(Boolean).map(encodeURIComponent).join('/') + '/' + encodeURIComponent(fname);
+        const links = getQrGithubLinks(it, fname);
         const driveId = it.driveId || extractDriveId(it.driveImg || it.driveUrl || '');
         const driveImg = it.driveImg || (driveId ? `https://drive.google.com/uc?export=view&id=${driveId}` : '');
         const driveThumb = driveId ? `https://drive.google.com/thumbnail?id=${driveId}&sz=w1000` : driveImg;
+        const directImgUrl = it.ghAssetUrl || links.rawImg || links.localImg;
         const driveUrl = it.driveUrl || (driveId ? `https://drive.google.com/file/d/${driveId}/view?usp=drivesdk` : DEFAULT_QR_DRIVE_FOLDER);
-        const primarySrc = localSrc;
+        const primarySrc = links.localImg;
         return `<div class="card" style="padding:11px 12px">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
             <div>
               <div style="font-weight:700;color:var(--navy);font-size:13.5px">${esc(it.label || fname)}</div>
               <div class="muted">${esc(fname)}</div>
             </div>
-            <a class="btn btn-outline btn-sm" href="${esc(driveUrl)}" target="_blank" rel="noopener">Mở Drive</a>
+            <div style="display:flex;gap:5px">
+              <a class="btn btn-primary btn-sm" href="${esc(directImgUrl)}" target="_blank" rel="noopener">Link ảnh</a>
+              <a class="btn btn-outline btn-sm" href="${esc(driveUrl)}" target="_blank" rel="noopener">Drive</a>
+            </div>
           </div>
           <div style="background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:8px;text-align:center">
-            <img src="${esc(primarySrc)}" data-thumb="${esc(driveThumb)}" data-local="${esc(localSrc)}" alt="${esc(it.label || fname)}"
-              style="max-width:100%;max-height:240px;border-radius:6px;object-fit:contain"
-              data-gh="${esc(it.ghAssetUrl||'')}" data-drive="${esc(driveImg)}"
-              onerror="if(!this.dataset.f1&&this.dataset.gh){this.dataset.f1='1';this.src=this.dataset.gh;}else if(!this.dataset.f2&&this.dataset.drive){this.dataset.f2='1';this.src=this.dataset.drive;}else if(!this.dataset.f3&&this.dataset.thumb){this.dataset.f3='1';this.src=this.dataset.thumb;}else{this.parentElement.innerHTML='<div class=muted>Chưa có file ảnh trong thư mục <strong>Mã QR</strong> trên GitHub — bấm <strong>Mở Drive</strong> hoặc kiểm tra tên file.</div>';}">
+            <a href="${esc(directImgUrl)}" target="_blank" rel="noopener">
+              <img src="${esc(primarySrc)}" data-thumb="${esc(driveThumb)}" data-local="${esc(links.localImg)}" alt="${esc(it.label || fname)}"
+                style="max-width:100%;max-height:240px;border-radius:6px;object-fit:contain"
+                data-gh="${esc(it.ghAssetUrl || links.rawImg || '')}" data-drive="${esc(driveImg)}"
+                onerror="if(!this.dataset.f1&&this.dataset.gh){this.dataset.f1='1';this.src=this.dataset.gh;}else if(!this.dataset.f2&&this.dataset.drive){this.dataset.f2='1';this.src=this.dataset.drive;}else if(!this.dataset.f3&&this.dataset.thumb){this.dataset.f3='1';this.src=this.dataset.thumb;}else{this.parentElement.parentElement.innerHTML='<div class=muted>Chưa tải được ảnh xem trước — bấm <strong>Link ảnh</strong> hoặc <strong>Drive</strong> ở trên.</div>';}">
+            </a>
           </div>
         </div>`;
       }).join('') || '<div class="card muted">Không tìm thấy mã QR nào khớp từ khóa.</div>'}
     `;
+  } else if (false) {
   } else {
     const repTxt = buildDailyReportText(ui.reportDate, A);
     content = `
