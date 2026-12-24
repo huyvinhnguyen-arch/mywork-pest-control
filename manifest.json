@@ -1,0 +1,26 @@
+{
+  "name": "Rentokil Field - Nguyễn Huy Vinh",
+  "short_name": "Rentokil Vinh",
+  "description": "Sổ tay kỹ thuật viên Rentokil Hà Nội: theo dõi lịch ca, check-in/check-out, hóa chất và gửi xe.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F294A",
+  "theme_color": "#0F294A",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
