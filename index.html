@@ -29,6 +29,7 @@ nav .ico{display:block;font-size:19px;margin-bottom:2px}
 .smallbtn{padding:7px 10px;font-size:12px}.sectionhead{display:flex;justify-content:space-between;align-items:center;margin:12px 0}
 #toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);background:#172b26;color:white;padding:10px 15px;border-radius:20px;display:none;z-index:10;font-size:13px}
 .empty{color:var(--muted);text-align:center;padding:22px 8px;font-size:13px}
+.uploadbox{border:2px dashed #a9c8bf;border-radius:16px;padding:22px;text-align:center;background:#f8fcfa}.uploadbox input{margin-top:12px}.draft{border:1px solid var(--line);border-radius:12px;padding:12px;margin:9px 0;background:#fff}.draft input,.draft textarea{margin-bottom:7px}.progress{height:7px;background:#e8efec;border-radius:9px;overflow:hidden}.progress span{display:block;height:100%;width:0;background:#16765f;transition:width .2s}
 @media(min-width:650px){.grid{grid-template-columns:repeat(4,1fr)}.actions{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
@@ -44,7 +45,7 @@ nav .ico{display:block;font-size:19px;margin-bottom:2px}
 <div class="stat"><span>Vật tư sắp hết</span><b id="sLow">0</b><span>Cần kiểm tra tồn kho</span></div>
 </div>
 <div class="sectionhead"><h3>Thao tác nhanh</h3></div>
-<div class="actions"><button onclick="openForm('task')">＋ Công việc</button><button class="secondary" onclick="openForm('client')">＋ Khách hàng</button><button class="secondary" onclick="openForm('stock')">＋ Vật tư</button><button class="ghost" onclick="showPage('reports')">▤ Báo cáo</button></div>
+<div class="actions"><button onclick="openForm('task')">＋ Công việc</button><button class="secondary" onclick="openForm('client')">＋ Khách hàng</button><button class="secondary" onclick="openForm('stock')">＋ Vật tư</button><button class="ghost" onclick="showPage('reports')">▤ Báo cáo</button><button onclick="showPage('importAI')">⇧ Nhập ảnh/PDF</button></div>
 <div class="card"><h3>Công việc gần nhất</h3><div id="recent"></div></div>
 <div class="card"><h3>Nhắc nhở tồn kho</h3><div id="lowStock"></div></div>
 </section>
@@ -80,6 +81,18 @@ nav .ico{display:block;font-size:19px;margin-bottom:2px}
 <div class="card"><button class="danger" style="width:100%" onclick="clearData()">Xóa toàn bộ dữ liệu trên máy</button></div>
 </section>
 
+<section id="importAI" class="page">
+<div class="sectionhead"><h2>Nhập tài liệu tự động</h2><span class="tag">OCR + bản nháp</span></div>
+<div class="card">
+<h3>1. Gửi ảnh lịch hoặc PDF hoàn thành</h3><p class="muted"><b>Bộ lọc nhân sự:</b> Vinh (chỉ lấy dòng có Vinh, kể cả Vinh làm cùng người khác).</p>
+<p class="muted">Chọn ảnh chụp bảng lịch, ảnh hiện trường hoặc PDF. MyWork sẽ đọc chữ trên thiết bị và tạo bản nháp để bạn kiểm tra.</p>
+<div class="uploadbox"><div style="font-size:34px">📤</div><strong>Chọn ảnh hoặc file PDF</strong><input id="importFiles" type="file" accept="image/*,.pdf,application/pdf" multiple></div>
+<div id="importStatus" class="muted" style="margin-top:10px">Chưa chọn tài liệu.</div><div class="progress" style="margin-top:8px"><span id="importProgress"></span></div>
+</div>
+<div class="card"><h3>2. Nội dung nhận diện</h3><p class="muted">Kiểm tra hoặc sửa nội dung OCR nếu ảnh mờ, bảng có nhiều cột hoặc chữ viết tay.</p><textarea id="ocrText" rows="8" placeholder="Nội dung đọc được sẽ xuất hiện ở đây..."></textarea><button class="secondary" style="width:100%" onclick="buildImportDrafts()">Tạo bản nháp từ nội dung</button></div>
+<div class="card"><div class="sectionhead"><h3>3. Duyệt và nhập công việc</h3><button class="smallbtn ghost" onclick="addImportDraft()">＋ Thêm dòng</button></div><div id="importDrafts"><div class="empty">Chưa có bản nháp.</div></div><button id="commitImport" style="width:100%;margin-top:10px" onclick="commitImportDrafts()" disabled>Nhập các công việc đã chọn</button></div>
+<div class="card"><p class="muted"><b>Lưu ý:</b> Đây là bước nhận dạng chữ (OCR) và tạo bản nháp tại máy. Tài liệu chưa tự được xác nhận là hoàn thành; bạn cần duyệt để tránh nhập sai khách hàng, giờ hoặc trạng thái. AI phân tích ngữ cảnh và đối chiếu PDF với lịch sẽ được kết nối qua máy chủ riêng ở bước tiếp theo.</p></div>
+</section>
 <section id="formPage" class="page"><div class="sectionhead"><h2 id="formTitle">Thêm mới</h2><button class="ghost" onclick="showPage('home')">Đóng</button></div><div id="formBody"></div></section>
 </main>
 <nav>
@@ -87,7 +100,7 @@ nav .ico{display:block;font-size:19px;margin-bottom:2px}
 <button data-page="tasks" onclick="showPage('tasks')"><span class="ico">☷</span>Công việc</button>
 <button data-page="schedule" onclick="showPage('schedule')"><span class="ico">▦</span>Lịch</button>
 <button data-page="stock" onclick="showPage('stock')"><span class="ico">▣</span>Vật tư</button>
-<button data-page="reports" onclick="showPage('reports')"><span class="ico">▤</span>Báo cáo</button>
+<button data-page="importAI" onclick="showPage('importAI')"><span class="ico">⇧</span>Nhập AI</button><button data-page="reports" onclick="showPage('reports')"><span class="ico">▤</span>Báo cáo</button>
 </nav><div id="toast"></div>
 <script>
 const KEY='mywork_pest_v1';
@@ -146,6 +159,24 @@ function download(blob,name){let a=document.createElement('a'),u=URL.createObjec
 function backup(){download(new Blob([JSON.stringify({version:1,created:new Date().toISOString(),data:db})],{type:'application/json'}),'MyWork_Backup_'+today()+'.json');toast('Đã tạo bản sao lưu')}
 function restore(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{let x=JSON.parse(r.result);if(!x.data?.tasks||!x.data?.clients||!x.data?.stock)throw 0;if(!confirm('Khôi phục sẽ thay thế dữ liệu hiện tại. Tiếp tục?'))return;db=x.data;save();toast('Đã khôi phục dữ liệu')}catch(err){toast('File sao lưu không hợp lệ')}};r.readAsText(f);e.target.value=''}
 function clearData(){if(!confirm('Xóa toàn bộ công việc, khách hàng, vật tư và ảnh trên điện thoại?'))return;db={tasks:[],clients:[],stock:[]};save();toast('Đã xóa dữ liệu')}
+// Nhập ảnh/PDF bằng OCR chạy trên thiết bị; không gửi tài liệu lên máy chủ ngoài.
+let importDrafts=[];
+function setImportStatus(msg,pct){document.getElementById('importStatus').textContent=msg;document.getElementById('importProgress').style.width=(pct||0)+'%'}
+async function loadScript(src){return new Promise((resolve,reject)=>{let x=document.createElement('script');x.src=src;x.onload=resolve;x.onerror=reject;document.head.appendChild(x)})}
+async function getTesseract(){if(!window.Tesseract)await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');return window.Tesseract}
+async function getPdfJs(){if(!window.pdfjsLib)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';return window.pdfjsLib}
+async function recognizeImage(file,onProgress){let T=await getTesseract();let r=await T.recognize(file,'vie+eng',{logger:m=>{if(m.status==='recognizing text')onProgress(Math.round((m.progress||0)*100))}});return r.data.text||''}
+async function recognizePdf(file,onProgress){let pdfjs=await getPdfJs(),buf=await file.arrayBuffer(),pdf=await pdfjs.getDocument({data:buf}).promise,parts=[];let pages=Math.min(pdf.numPages,12);for(let n=1;n<=pages;n++){let page=await pdf.getPage(n),vp=page.getViewport({scale:1.7}),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');canvas.width=vp.width;canvas.height=vp.height;await page.render({canvasContext:ctx,viewport:vp}).promise;let blob=await new Promise(res=>canvas.toBlob(res,'image/png'));parts.push('--- Trang '+n+' ---\n'+await recognizeImage(blob,v=>onProgress(Math.round(((n-1)+v/100)/pages*100))));}return parts.join('\n')}
+document.getElementById('importFiles')?.addEventListener('change',async e=>{let files=[...e.target.files];if(!files.length)return;let all=[];for(let i=0;i<files.length;i++){let f=files[i];try{setImportStatus('Đang đọc '+f.name+'…',0);let text;if(f.type==='application/pdf'||f.name.toLowerCase().endsWith('.pdf'))text=await recognizePdf(f,v=>setImportStatus('Đang đọc '+f.name+'… '+v+'%',v));else if(f.type.startsWith('image/'))text=await recognizeImage(f,v=>setImportStatus('Đang đọc '+f.name+'… '+v+'%',v));else continue;all.push('\n===== '+f.name+' =====\n'+text)}catch(err){all.push('\nKhông đọc được '+f.name+': '+err.message)}}document.getElementById('ocrText').value=all.join('\n');setImportStatus('Đã đọc xong '+files.length+' tài liệu. Bộ lọc chỉ giữ dòng có tên Vinh; hãy kiểm tra nội dung rồi tạo bản nháp.',100);buildImportDrafts()});
+function guessDate(text){let m=text.match(/(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})/);if(m)return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;return today()}
+function guessTime(text){let m=text.match(/(?:^|\s)([01]?\d|2[0-3])\s*[hH:]\s*([0-5]?\d)?/);return m?m[1].padStart(2,'0')+':'+(m[2]||'00').padStart(2,'0'):''}
+function buildImportDrafts(){let raw=document.getElementById('ocrText').value.trim();if(!raw)return toast('Chưa có nội dung để phân tích');let lines=raw.split(/\n+/).map(x=>x.replace(/[|]+/g,' ').replace(/\s{2,}/g,' ').trim()).filter(x=>x.length>5&&!/^=+/.test(x)&&!/^Trang \d+/i.test(x));let candidates=lines.filter(x=>/(coffee|house|nhà hàng|khách sạn|hotel|phở|kfc|pizza|starbucks|spicy|quán|cafe|cà phê|the coffee)/i.test(x)||/\b(22|23|00|01)\s*[hH:]/.test(x));if(!candidates.length)candidates=lines.slice(0,40);
+// Bộ lọc cá nhân: Vinh là người dùng; nhận cả dòng phân công nhiều người có chứa Vinh.
+candidates=candidates.filter(x=>/\bvinh\b/i.test(x));importDrafts=candidates.slice(0,40).map(line=>{let time=guessTime(line);let clean=line.replace(/\b(?:ok|đã nhắn|chưa nhắn)\b/ig,'').trim();let client=clean.replace(/\b(?:phun định kỳ|phun côn trùng định kỳ|kiểm tra định kỳ\+?phun|kiểm tra định kỳ|phun)\b.*$/i,'').replace(/\b(?:PCC?|KTP)\b/g,'').replace(/\b(?:[01]?\d|2[0-3])\s*[hH:]\s*[0-5]?\d?/,'').trim();return {selected:true,client:client||clean,title:/kiểm tra/i.test(line)?'Kiểm tra định kỳ và phun':'Phun định kỳ',date:guessDate(raw),time,status:/đã nhắn/i.test(line)?'Đã nhắn':'Chưa thực hiện',raw:line}});renderImportDrafts();toast('Đã tạo '+importDrafts.length+' bản nháp. Vui lòng kiểm tra.')}
+function addImportDraft(){importDrafts.push({selected:true,client:'',title:'Kiểm tra côn trùng định kỳ',date:today(),time:'',status:'Chưa thực hiện',raw:''});renderImportDrafts()}
+function renderImportDrafts(){let box=document.getElementById('importDrafts'),btn=document.getElementById('commitImport');if(!importDrafts.length){box.innerHTML='<div class="empty">Chưa có bản nháp.</div>';btn.disabled=true;return}box.innerHTML=importDrafts.map((d,i)=>`<div class="draft"><label><input type="checkbox" style="width:auto;margin:0 6px 0 0" ${d.selected?'checked':''} onchange="importDrafts[${i}].selected=this.checked"> Chọn nhập dòng ${i+1}</label><label>Khách hàng / địa điểm</label><input value="${esc(d.client)}" onchange="importDrafts[${i}].client=this.value"><div class="row"><div><label>Ngày</label><input type="date" value="${esc(d.date)}" onchange="importDrafts[${i}].date=this.value"></div><div><label>Giờ</label><input type="time" value="${esc(d.time)}" onchange="importDrafts[${i}].time=this.value"></div></div><label>Nội dung</label><input value="${esc(d.title)}" onchange="importDrafts[${i}].title=this.value"><label>Trạng thái</label><select onchange="importDrafts[${i}].status=this.value"><option ${d.status==='Chưa thực hiện'?'selected':''}>Chưa thực hiện</option><option ${d.status==='Đang thực hiện'?'selected':''}>Đang thực hiện</option><option ${d.status==='Hoàn thành'?'selected':''}>Hoàn thành</option><option ${d.status==='Đã nhắn'?'selected':''}>Đã nhắn</option></select><div class="muted">OCR: ${esc(d.raw)}</div><button class="ghost smallbtn" onclick="importDrafts.splice(${i},1);renderImportDrafts()">Bỏ dòng này</button></div>`).join('');btn.disabled=!importDrafts.some(d=>d.selected&&d.client.trim())}
+function commitImportDrafts(){let chosen=importDrafts.filter(d=>d.selected&&d.client.trim());if(!chosen.length)return toast('Chọn ít nhất một dòng có tên khách hàng');let added=0;for(let d of chosen){let duplicate=db.tasks.some(t=>t.client.toLowerCase()===d.client.toLowerCase()&&t.date===d.date&&t.time===d.time&&t.title===d.title);if(duplicate)continue;db.tasks.unshift({id:id(),title:d.title||'Công việc dịch vụ',client:d.client,date:d.date||today(),time:d.time||'',category:'Pest Control',pest:'',result:'',action:'',recommend:'',status:d.status==='Hoàn thành'?'Hoàn thành':'Chưa thực hiện',photos:[],source:'Nhập từ OCR'});if(!db.clients.some(c=>c.name.toLowerCase()===d.client.toLowerCase()))db.clients.push({id:id(),name:d.client,type:'Khách hàng dịch vụ',address:'',phone:'',note:'Tạo từ nhập tài liệu OCR'}) ;added++}save();importDrafts=[];renderImportDrafts();toast('Đã nhập '+added+' công việc');showPage('tasks')}
+
 renderAll();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script></body></html>
