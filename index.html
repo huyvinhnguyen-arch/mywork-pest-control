@@ -614,7 +614,7 @@ details summary { cursor: pointer; font-weight: 700; color: var(--steel); font-s
 <div class="toast" id="toast"></div>
 
 <script>
-const STORAGE_KEY = 'rentokil_vinh_t12_2026_v3';
+const STORAGE_KEY = 'rentokil_vinh_t12_2026_v4';
 
 const CHEM_DEFS = [
   { key: 'bit', name: 'Bithor Dual Action Insecticide', short: 'bithor', group: 'Hóa chất phun', code: 'BIT', unit: 'ml', nhv: true, pack: '' },
@@ -1719,11 +1719,12 @@ function renderMore(A) {
           <input type="search" id="qr-search" value="${esc(ui.qrSearch)}" placeholder="Gõ tên cửa hàng (VD: 17B Hàng Bài, TLJ, Royal City, Sài Đồng)..." oninput="onQrSearch(this.value)">
         </div>
         <div class="muted" style="line-height:1.45">
-          Ưu tiên tải ảnh từ thư mục <strong>./QR/</strong> trên GitHub (nhanh &amp; offline); nếu chưa up đủ ảnh lên GitHub, bấm <strong>Mở trên Drive</strong> để quét trực tiếp.
+          Ưu tiên tải ảnh trực tiếp từ <strong>Google Drive</strong> (dự phòng ảnh <strong>./QR/</strong> trên GitHub). Nhớ bật <em>Bất kỳ ai có đường liên kết đều xem được</em> cho thư mục QR trên Drive.
         </div>
       </div>
       ${matches.map(it => {
         const localSrc = './QR/' + encodeURIComponent(it.file);
+        const driveThumb = it.driveImg.replace('export=view&id=', 'thumbnail?id=') + '&sz=w1000';
         return `<div class="card" style="padding:11px 12px">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
             <div>
@@ -1733,9 +1734,9 @@ function renderMore(A) {
             <a class="btn btn-outline btn-sm" href="${esc(it.driveUrl)}" target="_blank" rel="noopener">Mở Drive</a>
           </div>
           <div style="background:#F8FAFC;border:1px solid var(--border);border-radius:10px;padding:8px;text-align:center">
-            <img src="${esc(localSrc)}" data-drive="${esc(it.driveImg)}" alt="${esc(it.label)}"
+            <img src="${esc(it.driveImg)}" data-thumb="${esc(driveThumb)}" data-local="${esc(localSrc)}" alt="${esc(it.label)}"
               style="max-width:100%;max-height:240px;border-radius:6px;object-fit:contain"
-              onerror="if(!this.dataset.tried){this.dataset.tried='1';this.src=this.dataset.drive;}else{this.parentElement.innerHTML='<div class=muted>Chưa có ảnh trong ./QR/ trên GitHub — bấm <strong>Mở Drive</strong> ở trên để quét.</div>';}">
+              onerror="if(this.dataset.step!=='1'){this.dataset.step='1';this.src=this.dataset.thumb;}else if(this.dataset.step!=='2'){this.dataset.step='2';this.src=this.dataset.local;}else{this.parentElement.innerHTML='<div class=muted>Không tải được ảnh trực tiếp từ Drive — hãy bật chia sẻ công khai trên Drive hoặc bấm <strong>Mở Drive</strong> ở trên.</div>';}">
           </div>
         </div>`;
       }).join('') || '<div class="card muted">Không tìm thấy mã QR nào khớp từ khóa.</div>'}
