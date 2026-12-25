@@ -932,6 +932,9 @@ let state = loadState();
 let ui = {
   tab: 'overview',
   workSubTab: 'schedule',
+  contactDate: '',
+  contactMode: 'day',
+  contactSearch: '',
   overviewDate: '',
   schedFilter: 'all',
   schedDesc: true,
@@ -945,7 +948,7 @@ let ui = {
   recSearch: '',
   recVenues: [],
   recZones: [],
-  recAreaOpen: true,
+  recAreaOpen: false,
   recFormOpen: false,
   editRecId: null,
   moreTab: 'parking',
@@ -977,7 +980,8 @@ function defaultState() {
     alerts: deepClone(INITIAL_ALERTS),
     inventory: deepClone(INITIAL_INVENTORY),
     recs: deepClone(INITIAL_RECS),
-    checkedAlerts: {}
+    checkedAlerts: {},
+    contacts: {}
   };
 }
 
@@ -992,6 +996,7 @@ function loadState() {
           ...def,
           ...parsed,
           inventory: { ...def.inventory, ...(parsed.inventory || {}) },
+          contacts: (parsed.contacts && typeof parsed.contacts === 'object') ? parsed.contacts : {},
           recs: (Array.isArray(parsed.recs) && parsed.recs.length >= def.recs.length) ? parsed.recs : def.recs
         };
       }
@@ -1368,7 +1373,6 @@ function renderOverview(A) {
       ${negItems.length ? `<div style="margin-top:9px;padding:8px 10px;border-radius:8px;background:#FEE2E2;color:#991B1B;font-size:12px;">
         <strong>Cần bổ sung số nhập kho:</strong> ${negItems.map(c => c.short).join(', ')} đang âm tồn dư do chưa điền số tồn đầu/nhập kho.
       </div>` : ''}
-      <div class="muted" style="margin-top:6px">Nguồn đồng bộ: <strong>${MASTER_SHEET_NAME}</strong> (tab <code>Ton_Kho_Hoa_Chat_Vat_Tu</code>).</div>
     </div>
 
     <div class="card">
@@ -1409,14 +1413,214 @@ function selectBar(d) {
 // TAB 2: LỊCH LÀM VIỆC (GỘP LỊCH CA + CHECK-IN)
 // ------------------------------------------------------------------
 function renderWork(A) {
+  const savedCnt = Object.values(state.contacts || {}).filter(c => c && (c.manager || c.phone)).length;
   const subHtml = `
-    <div class="subtabs">
-      <button class="subtab ${ui.workSubTab==='schedule'?'active':''}" onclick="ui.workSubTab='schedule';renderWork(computeAnalytics())">Lịch ca (${A.daySummaries.length} ngày)</button>
-      <button class="subtab ${ui.workSubTab==='checkin'?'active':''}" onclick="ui.workSubTab='checkin';renderWork(computeAnalytics())">Check-in &amp; Nhật ký (${A.totalPdf})</button>
+    <div class="subtabs three">
+      <button class="subtab ${ui.workSubTab==='schedule'?'active':''}" onclick="ui.workSubTab='schedule';renderWork(computeAnalytics())">Lịch ca (${A.daySummaries.length})</button>
+      <button class="subtab ${ui.workSubTab==='checkin'?'active':''}" onclick="ui.workSubTab='checkin';renderWork(computeAnalytics())">Check-in (${A.totalPdf})</button>
+      <button class="subtab ${ui.workSubTab==='contacts'?'active':''}" onclick="ui.workSubTab='contacts';renderWork(computeAnalytics())">Liên hệ (${savedCnt})</button>
     </div>
   `;
-  const inner = ui.workSubTab === 'schedule' ? buildScheduleHtml(A) : buildCheckinHtml(A);
+  let inner = '';
+  if (ui.workSubTab === 'schedule') inner = buildScheduleHtml(A);
+  else if (ui.workSubTab === 'checkin') inner = buildCheckinHtml(A);
+  else inner = buildContactsHtml(A);
   document.getElementById('tab-work').innerHTML = subHtml + inner;
+}
+
+function cleanSchedSiteName(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^nghỉ/i.test(s) || /^không có$/i.test(s) || /^\[hủy\]/i.test(s)) return '';
+  s = s.replace(/^\[[^\]]*\]:?\s*/g, '');
+  s = s.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+  s = s.replace(/^[\+\-\•]\s*/, '').trim();
+  return s;
+}
+
+function findContactRecord(companyName) {
+  const contacts = state.contacts || {};
+  const key = normSearch(companyName);
+  if (!key) return null;
+  if (contacts[key]) return { key, ...contacts[key] };
+  // Fuzzy fallback: match if one contains the other (min 5 chars)
+  if (key.length >= 5) {
+    for (const [k, val] of Object.entries(contacts)) {
+      if (k.length >= 5 && (k.includes(key) || key.includes(k))) {
+        return { key: k, ...val };
+      }
+    }
+  }
+  return null;
+}
+
+function buildContactsHtml(A) {
+  const todayIso = getTodayISO();
+  const pickDate = ui.contactDate || (A.daySummaries.some(x => x.d === todayIso) ? todayIso : (A.daySummaries[A.daySummaries.length - 1] ? A.daySummaries[A.daySummaries.length - 1].d : todayIso));
+  const dayObj = A.daySummaries.find(x => x.d === pickDate) || A.daySummaries[A.daySummaries.length - 1];
+  const custAddrMap = getKnownCustomers();
+
+  const dateOpts = [...A.daySummaries].reverse().map(x => `<option value="${x.d}" ${dayObj && x.d === dayObj.d ? 'selected' : ''}>${fmtDate(x.d)} (${esc(x.wd)})</option>`).join('');
+
+  let items = [];
+  if (ui.contactMode === 'day') {
+    const seen = new Set();
+    const pushItem = (name, shiftLbl, addr) => {
+      const clean = String(name || '').trim();
+      const k = normSearch(clean);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      items.push({ name: clean, shiftLbl, addr: addr || custAddrMap[clean] || '' });
+    };
+    if (dayObj) {
+      // Visits already logged that day
+      (dayObj.visits || []).forEach(v => pushItem(v.n, v.s === 'T' ? 'Ca tối' : 'Ca ngày', v.a));
+      // Scheduled sites that day
+      splitLocations(dayObj.dt).forEach(loc => {
+        const cn = cleanSchedSiteName(loc);
+        if (cn) pushItem(cn, 'Ca ngày', '');
+      });
+      splitLocations(dayObj.nt).forEach(loc => {
+        const cn = cleanSchedSiteName(loc);
+        if (cn) pushItem(cn, 'Ca tối', '');
+      });
+    }
+  } else {
+    // All companies: saved contacts first, then all known customers from visits
+    const seen = new Set();
+    Object.values(state.contacts || {}).forEach(c => {
+      if (!c || !c.name) return;
+      const k = normSearch(c.name);
+      if (seen.has(k)) return;
+      seen.add(k);
+      items.push({ name: c.name, shiftLbl: '', addr: c.addr || custAddrMap[c.name] || '' });
+    });
+    Object.keys(custAddrMap).sort((a, b) => a.localeCompare(b, 'vi')).forEach(name => {
+      const k = normSearch(name);
+      if (seen.has(k)) return;
+      seen.add(k);
+      items.push({ name, shiftLbl: '', addr: custAddrMap[name] || '' });
+    });
+  }
+
+  const q = normSearch(ui.contactSearch.trim());
+  if (q) {
+    items = items.filter(it => {
+      const rec = findContactRecord(it.name);
+      const hay = normSearch(it.name + ' ' + (it.addr || '') + ' ' + (rec ? ((rec.manager || '') + ' ' + (rec.phone || '') + ' ' + (rec.note || '')) : ''));
+      return hay.includes(q);
+    });
+  }
+
+  const cardsHtml = items.map(it => {
+    const rec = findContactRecord(it.name);
+    const mgr = rec && rec.manager ? rec.manager : '';
+    const phone = rec && rec.phone ? rec.phone : '';
+    const note = rec && rec.note ? rec.note : '';
+    const addr = (rec && rec.addr) ? rec.addr : (it.addr || '');
+    const telHref = phone ? ('tel:' + phone.replace(/[^\d+]/g, '')) : '';
+    const hasInfo = !!(mgr || phone);
+    return `<div class="visit-item" style="${hasInfo ? 'border-left:4px solid #059669' : 'border-left:4px solid #CBD5E1'}">
+      <div class="visit-top">
+        <div style="flex:1">
+          <div class="visit-name">${esc(it.name)}</div>
+          ${addr ? `<div class="visit-meta">${esc(addr)}</div>` : ''}
+        </div>
+        ${it.shiftLbl ? `<span class="badge ${it.shiftLbl==='Ca tối'?'b-indigo':'b-blue'}">${esc(it.shiftLbl)}</span>` : ''}
+      </div>
+      <div style="margin-top:6px;font-size:13px">
+        ${mgr ? `<div><strong>Quản lý:</strong> ${esc(mgr)}</div>` : ''}
+        ${phone ? `<div><strong>SĐT:</strong> <a href="${esc(telHref)}" style="color:var(--steel);font-weight:700;text-decoration:none">${esc(phone)}</a></div>` : ''}
+        ${note ? `<div class="muted" style="margin-top:2px">${esc(note)}</div>` : ''}
+        ${!hasInfo ? `<div class="muted">Chưa lưu tên quản lý &amp; số điện thoại</div>` : ''}
+      </div>
+      <div class="visit-actions">
+        ${phone ? `<a class="btn btn-teal btn-sm" style="text-decoration:none" href="${esc(telHref)}">📞 Gọi ngay</a>` : ''}
+        ${phone ? `<button class="btn btn-outline btn-sm" data-phone="${esc(phone)}" onclick="copyText(this.dataset.phone)">Copy SĐT</button>` : ''}
+        <button class="btn ${hasInfo ? 'btn-outline' : 'btn-primary'} btn-sm" data-cname="${esc(it.name)}" data-caddr="${esc(addr)}" onclick="openContactModal(this.dataset.cname, this.dataset.caddr)">${hasInfo ? 'Sửa liên hệ' : '+ Điền quản lý / SĐT'}</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  return `
+    <div class="card" style="padding:10px 12px">
+      <div class="btn-row" style="margin-bottom:8px">
+        <button class="chip ${ui.contactMode==='day'?'active':''}" onclick="ui.contactMode='day';renderWork(computeAnalytics())">Cơ sở trong ngày</button>
+        <button class="chip ${ui.contactMode==='all'?'active':''}" onclick="ui.contactMode='all';renderWork(computeAnalytics())">Tất cả cơ sở</button>
+        <button class="btn btn-teal btn-sm" style="margin-left:auto" onclick="openContactModal('', '')">+ Thêm mới</button>
+      </div>
+      ${ui.contactMode === 'day' ? `
+        <div class="field" style="margin-bottom:8px">
+          <select aria-label="Chọn ngày xem liên hệ" onchange="ui.contactDate=this.value;renderWork(computeAnalytics())" style="min-height:36px;font-size:13px;font-weight:700;color:var(--navy)">
+            ${dateOpts}
+          </select>
+        </div>
+      ` : ''}
+      <div class="field" style="margin-bottom:0">
+        <input type="search" id="ct-search" value="${esc(ui.contactSearch)}" placeholder="Tìm tên công ty, quản lý hoặc SĐT..." oninput="onContactSearch(this.value)">
+      </div>
+    </div>
+    ${cardsHtml || '<div class="card muted">Không có cơ sở nào trong ngày này. Chuyển sang <strong>Tất cả cơ sở</strong> hoặc bấm <strong>+ Thêm mới</strong>.</div>'}
+  `;
+}
+
+function onContactSearch(val) {
+  ui.contactSearch = val;
+  renderWork(computeAnalytics());
+  const el = document.getElementById('ct-search');
+  if (el) { el.focus(); el.setSelectionRange(val.length, val.length); }
+}
+
+function openContactModal(companyName, addrHint) {
+  const rec = companyName ? findContactRecord(companyName) : null;
+  const displayName = (rec && rec.name) ? rec.name : (companyName || '');
+  const mgr = (rec && rec.manager) ? rec.manager : '';
+  const phone = (rec && rec.phone) ? rec.phone : '';
+  const addr = (rec && rec.addr) ? rec.addr : (addrHint || '');
+  const note = (rec && rec.note) ? rec.note : '';
+  const editKey = rec ? rec.key : '';
+
+  openModal(`
+    <h3 style="margin:0 0 10px;color:var(--navy)">${displayName ? 'Liên hệ cơ sở' : 'Thêm liên hệ cơ sở mới'}</h3>
+    <input type="hidden" id="ct-old-key" value="${esc(editKey)}">
+    <div class="field"><label>Tên công ty / Cơ sở</label><input type="text" id="ct-name" value="${esc(displayName)}" placeholder="VD: Mvillage Hồ Gươm"></div>
+    <div class="field"><label>Tên người quản lý / Liên hệ</label><input type="text" id="ct-mgr" value="${esc(mgr)}" placeholder="VD: Anh Nam (Quản lý bếp)"></div>
+    <div class="field"><label>Số điện thoại</label><input type="tel" id="ct-phone" value="${esc(phone)}" placeholder="VD: 0912345678"></div>
+    <div class="field"><label>Địa chỉ (tùy chọn)</label><input type="text" id="ct-addr" value="${esc(addr)}" placeholder="Số nhà, đường..."></div>
+    <div class="field"><label>Ghi chú cho lần sau (tùy chọn)</label><input type="text" id="ct-note" value="${esc(note)}" placeholder="VD: Gửi xe hầm B1, gọi trước 15 phút..."></div>
+    <div class="btn-row">
+      <button class="btn btn-primary" style="flex:1" onclick="saveContact()">Lưu liên hệ</button>
+      ${editKey ? `<button class="btn btn-danger" onclick="deleteContact('${esc(editKey)}')">Xóa</button>` : ''}
+      <button class="btn btn-outline" onclick="closeModal()">Hủy</button>
+    </div>
+  `);
+}
+
+function saveContact() {
+  const oldKey = (document.getElementById('ct-old-key').value || '').trim();
+  const name = (document.getElementById('ct-name').value || '').trim();
+  const manager = (document.getElementById('ct-mgr').value || '').trim();
+  const phone = (document.getElementById('ct-phone').value || '').trim();
+  const addr = (document.getElementById('ct-addr').value || '').trim();
+  const note = (document.getElementById('ct-note').value || '').trim();
+  if (!name) return showToast('Vui lòng nhập tên công ty / cơ sở');
+  if (!state.contacts || typeof state.contacts !== 'object') state.contacts = {};
+  const newKey = normSearch(name);
+  if (oldKey && oldKey !== newKey) delete state.contacts[oldKey];
+  state.contacts[newKey] = { name, manager, phone, addr, note };
+  saveState();
+  closeModal();
+  showToast('Đã lưu liên hệ ' + name);
+  renderWork(computeAnalytics());
+}
+
+function deleteContact(key) {
+  if (!confirm('Xóa thông tin liên hệ này?')) return;
+  if (state.contacts && state.contacts[key]) delete state.contacts[key];
+  saveState();
+  closeModal();
+  showToast('Đã xóa liên hệ');
+  renderWork(computeAnalytics());
 }
 
 function buildScheduleHtml(A) {
@@ -1897,7 +2101,7 @@ function renderChem(A) {
       <button class="subtab ${ui.chemFilter==='supply'?'active':''}" onclick="ui.chemFilter='supply';renderChem(computeAnalytics())">Vật tư khác (7)</button>
     </div>
     <div class="muted" style="margin:-4px 2px 10px">
-      Dữ liệu lấy từ <strong>${MASTER_SHEET_NAME}</strong> (tab <code>Ton_Kho_Hoa_Chat_Vat_Tu</code>). Chạm vào ô <strong>Tổng nhập</strong> để chỉnh số nhập kho.
+      Chạm vào ô <strong>Tổng nhập</strong> để chỉnh số nhập kho.
     </div>
     ${cards}
     <button class="btn btn-primary btn-block" onclick="copyChemSummary()">Copy báo cáo Tồn kho Hóa chất &amp; Vật tư</button>
@@ -2341,7 +2545,7 @@ function renderMore(A) {
           <a class="btn btn-outline btn-sm" href="${esc(ghFolderUrl)}" target="_blank" rel="noopener">Thư mục QR</a>
         </div>
         <div class="muted" style="line-height:1.45">
-          Nguồn: <strong>${esc(QR_CATALOG_META.source)}</strong> • Bấm vào tên để xem ảnh QR ngay trong app (dùng được cả khi mất sóng).
+          Bấm vào tên để xem ảnh QR ngay trong app (dùng được cả khi mất sóng).
         </div>
       </div>
     `;
@@ -2449,9 +2653,6 @@ function renderMore(A) {
           <button class="btn btn-primary btn-sm btn-block" style="margin-bottom:8px" onclick="openSheetsConfigModal()">🔗 Cài đặt đồng bộ 2 chiều Google Sheets</button>
           <button class="btn btn-gold btn-sm btn-block" style="margin-bottom:8px" onclick="pushAllToGoogleSheets()">⬆ Đẩy toàn bộ dữ liệu trên máy lên Sheet</button>
           <button class="btn btn-danger btn-sm btn-block" onclick="resetOriginalData()">Khôi phục dữ liệu gốc (25/12/2026)</button>
-          <div class="muted" style="margin-top:10px;line-height:1.45">
-            <strong>Nguồn dữ liệu chính:</strong> Google Sheets <strong>${MASTER_SHEET_NAME}</strong> (đồng bộ tự động khi mở app &amp; lưu offline trên máy).
-          </div>
         </div>
       </details>
     `;
