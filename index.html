@@ -3052,6 +3052,10 @@ function openSheetsConfigModal() {
       <button class="btn btn-primary" style="flex:1" onclick="saveSheetsConfigFromModal()">Lưu &amp; Đồng bộ ngay</button>
       <button class="btn btn-outline" onclick="closeModal()">Đóng</button>
     </div>
+    <div class="btn-row" style="margin-bottom:8px">
+      <button class="btn btn-outline btn-sm" style="flex:1" onclick="testWriteApiUrl()">🔍 Kiểm tra link /exec</button>
+      ${pending.length ? `<button class="btn btn-danger btn-sm" style="flex:1" onclick="clearOutboxAndSync()">Xóa hàng đợi (${pending.length})</button>` : ''}
+    </div>
     <button class="btn btn-gold btn-sm btn-block" style="margin-bottom:8px" onclick="closeModal();pushAllToGoogleSheets()">⬆ Đẩy toàn bộ dữ liệu trên máy lên Sheet</button>
     <button class="btn btn-outline btn-sm btn-block" onclick="resetSheetsConfigToDefault()">↺ Khôi phục 6 link đọc mặc định</button>
   `);
@@ -3073,7 +3077,7 @@ function resetSheetsConfigToDefault() {
 function saveSheetsConfigFromModal() {
   const prev = loadSheetsCfg();
   const cfg = {
-    writeUrl: (document.getElementById('scfg-write') ? document.getElementById('scfg-write').value.trim() : prev.writeUrl) || '',
+    writeUrl: normWriteUrl(document.getElementById('scfg-write') ? document.getElementById('scfg-write').value : prev.writeUrl),
     inventoryUrl: (document.getElementById('scfg-inv') ? document.getElementById('scfg-inv').value.trim() : prev.inventoryUrl) || DEFAULT_SHEETS_CFG.inventoryUrl,
     scheduleUrl: (document.getElementById('scfg-sched') ? document.getElementById('scfg-sched').value.trim() : prev.scheduleUrl) || DEFAULT_SHEETS_CFG.scheduleUrl,
     visitsUrl: (document.getElementById('scfg-visits') ? document.getElementById('scfg-visits').value.trim() : prev.visitsUrl) || DEFAULT_SHEETS_CFG.visitsUrl,
@@ -3161,11 +3165,48 @@ function queueWriteSync(sections) {
   flushWriteQueue(false);
 }
 
+function normWriteUrl(u) {
+  return String(u || '').trim().replace(/^https?:/i, m => m.toLowerCase());
+}
+
+async function testWriteApiUrl() {
+  const cfg = loadSheetsCfg();
+  const url = normWriteUrl(cfg.writeUrl);
+  if (!url) return showToast('Chưa có link /exec');
+  showToast('Đang kiểm tra link /exec...');
+  try {
+    const res = await fetch(url + (url.includes('?') ? '&' : '?') + '_ping=' + Date.now(), {
+      method: 'GET',
+      redirect: 'follow',
+      cache: 'no-store'
+    });
+    const txt = await res.text();
+    let j = null;
+    try { j = JSON.parse(txt); } catch (_) {}
+    if (j && j.ok) {
+      showToast('Kết nối /exec OK! Sẵn sàng ghi 2 chiều');
+    } else if (txt.toLowerCase().includes('accounts.google.com') || txt.toLowerCase().includes('servicelogin')) {
+      showToast('Lỗi: Link /exec chưa bật quyền "Bất kỳ ai (Anyone)"');
+    } else {
+      showToast('Phản hồi lạ từ /exec (HTTP ' + res.status + ')');
+    }
+  } catch (e) {
+    showToast('Không gọi được /exec — kiểm tra quyền Anyone trên Apps Script');
+  }
+}
+
+function clearOutboxAndSync() {
+  saveOutbox([]);
+  closeModal();
+  syncFromGoogleSheets(true);
+}
+
 async function flushWriteQueue(isManual) {
   const cfg = loadSheetsCfg();
   const pending = loadOutbox();
   if (!pending.length) return true;
-  if (!cfg.writeUrl) {
+  const url = normWriteUrl(cfg.writeUrl);
+  if (!url) {
     if (isManual) openSheetsConfigModal();
     return false;
   }
@@ -3173,13 +3214,13 @@ async function flushWriteQueue(isManual) {
     setSyncBar('pending', `Đang ngoại tuyến • ${pending.length} mục chờ đẩy lên Sheet`);
     return false;
   }
+  const payloadStr = JSON.stringify(buildWritePayload(pending));
   try {
     setSyncBar('pending', `Đang ghi ${pending.length} mục lên Google Sheets...`);
-    const payload = buildWritePayload(pending);
-    const res = await fetch(cfg.writeUrl, {
+    const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload),
+      body: payloadStr,
       redirect: 'follow'
     });
     const text = await res.text();
@@ -3188,8 +3229,8 @@ async function flushWriteQueue(isManual) {
     if (!res.ok || (jsonRes && jsonRes.ok === false)) {
       throw new Error((jsonRes && jsonRes.error) || ('HTTP ' + res.status));
     }
-    if (!jsonRes && text.toLowerCase().includes('accounts.google.com')) {
-      throw new Error('Link /exec chưa mở quyền Anyone');
+    if (!jsonRes && (text.toLowerCase().includes('accounts.google.com') || text.toLowerCase().includes('servicelogin'))) {
+      throw new Error('Link /exec chưa bật quyền Anyone');
     }
     saveOutbox([]);
     const now = new Date();
@@ -3199,8 +3240,28 @@ async function flushWriteQueue(isManual) {
     showToast('Đã đồng bộ thẳng lên Google Sheets!');
     return true;
   } catch (e) {
-    setSyncBar('err', `Chưa ghi được lên Sheet (${e.message || 'lỗi mạng'}) • Đã giữ trong hàng đợi`);
-    if (isManual) showToast('Lỗi ghi lên Sheet: ' + (e.message || 'kiểm tra link /exec'));
+    // Nếu lỗi CORS trên trình duyệt di động khi chuyển hướng 302: kiểm tra ping GET trước, nếu GET OK thì gửi lại dạng no-cors
+    try {
+      const pingRes = await fetch(url + (url.includes('?') ? '&' : '?') + '_ping=' + Date.now(), { method: 'GET', redirect: 'follow', cache: 'no-store' });
+      const pingTxt = await pingRes.text();
+      if (pingTxt.includes('Rentokil 2-Way Sync API Ready')) {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: payloadStr
+        });
+        saveOutbox([]);
+        const now = new Date();
+        const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        setSyncBar('ok', `Đã gửi lên Google Sheets lúc ${ts} • ${pending.join(', ')}`);
+        showToast('Đã đẩy dữ liệu lên Google Sheets!');
+        return true;
+      }
+    } catch (_) {}
+    const errMsg = e && e.message ? e.message : 'lỗi mạng/quyền Anyone';
+    setSyncBar('err', `Chưa ghi được lên Sheet (${errMsg}) • Đã giữ trong hàng đợi`);
+    if (isManual) showToast('Lỗi ghi lên Sheet: ' + errMsg);
     return false;
   }
 }
