@@ -684,6 +684,53 @@ details summary { cursor: pointer; font-weight: 700; color: var(--steel); font-s
   color: #92400E;
 }
 
+details.acc-card {
+  padding: 0;
+  overflow: hidden;
+}
+details.acc-card > summary {
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  cursor: pointer;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+  user-select: none;
+}
+details.acc-card > summary::-webkit-details-marker { display: none; }
+details.acc-card > summary .acc-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+details.acc-card > summary .acc-chev {
+  display: inline-block;
+  font-size: 12px;
+  color: var(--muted);
+  transition: transform 0.18s ease;
+}
+details.acc-card[open] > summary {
+  border-bottom: 1px solid var(--border);
+  background: #F8FAFC;
+}
+details.acc-card[open] > summary .acc-chev {
+  transform: rotate(180deg);
+}
+.acc-body {
+  padding: 11px 13px 13px;
+}
+details.acc-card.acc-high { border-left: 4px solid #DC2626; }
+details.acc-card.acc-med  { border-left: 4px solid #D97706; }
+details.acc-card.acc-low  { border-left: 4px solid #2563EB; }
+details.acc-card.acc-done { border-left: 4px solid #059669; }
+details.acc-card.acc-rep  { border-left: 4px solid var(--steel); }
+details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
+
 .today-block-lbl {
   font-size: 11.5px;
   font-weight: 700;
@@ -837,6 +884,7 @@ let ui = {
   qrDlFailed: 0,
   qrDlStop: false,
   reportDate: '2026-12-24',
+  repOpen: {},
   selectedBarDate: '2026-12-24',
   timerStart: null,
   timerDisplay: '00:00:00',
@@ -2065,7 +2113,7 @@ function renderMore(A) {
       : DEFAULT_QR_DRIVE_FOLDER;
 
     const quickChips = ['Circle K', 'TLJ', 'Royal City', 'Hàng Bài', 'Kho', 'Mã Phun'];
-    const limit = ui.qrShowAll ? matches.length : (rawQ ? 100 : 30);
+    const limit = ui.qrShowAll ? matches.length : (rawQ ? 100 : 10);
     const visibleMatches = matches.slice(0, limit);
     const remainCount = matches.length - visibleMatches.length;
 
@@ -2082,10 +2130,30 @@ function renderMore(A) {
     content = `
       <div class="card">
         <div class="card-title">
-          <span>Thư mục tìm kiếm Mã QR</span>
+          <span>Tìm kiếm Mã QR</span>
           <span class="badge b-teal">${matches.length}/${QR_ITEMS.length} mã</span>
         </div>
+        <div class="field" style="margin-bottom:8px">
+          <input type="search" id="qr-search" value="${esc(ui.qrSearch)}" placeholder="Gõ tên cửa hàng (không cần dấu cũng ra)..." oninput="onQrSearch(this.value)">
+        </div>
+        <div class="chips" style="margin-bottom:8px">
+          ${quickChips.map(ch => `<button class="chip ${normSearch(ui.qrSearch)===normSearch(ch)?'active':''}" onclick="onQrSearch('${esc(ch)}')">${esc(ch)}</button>`).join('')}
+          ${rawQ ? `<button class="chip" onclick="onQrSearch('')">Xóa lọc</button>` : ''}
+        </div>
+        <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:6px">
+          ${rawQ ? `Kết quả trùng khớp (${matches.length}) — bấm để mở ảnh:` : `Mã QR ví dụ (${visibleMatches.length}/${matches.length}) — gõ tên ở trên để tìm nhanh:`}
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          ${matchListHtml || '<div class="muted" style="padding:8px 0">Không tìm thấy mã QR nào khớp từ khóa.</div>'}
+        </div>
+        ${remainCount > 0 ? `<button class="btn btn-outline btn-sm btn-block" style="margin-top:10px" onclick="ui.qrShowAll=true;renderMore(computeAnalytics())">Hiện thêm ${remainCount} mã còn lại</button>` : ''}
+      </div>
 
+      <div class="card">
+        <div class="card-title">
+          <span>Cập nhật &amp; Tải ảnh QR offline</span>
+          <span class="badge ${ui.qrOfflineCount >= QR_ITEMS.length && QR_ITEMS.length > 0 ? 'b-green' : 'b-blue'}">${dlPct}%</span>
+        </div>
         <div class="qr-offline-box ${ui.qrDownloading ? 'busy' : ''}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
             <span style="font-size:12px;font-weight:700;color:${ui.qrDownloading ? '#1E3A8A' : '#065F46'}" id="qrOfflineLabel">
@@ -2093,7 +2161,6 @@ function renderMore(A) {
                 ? `Đang tải offline: ${ui.qrDlDone}/${ui.qrDlTotal} ảnh${ui.qrDlFailed ? ` (lỗi: ${ui.qrDlFailed})` : ''}...`
                 : `Ảnh QR đã lưu offline: ${ui.qrOfflineCount}/${QR_ITEMS.length} ảnh`}
             </span>
-            <span class="badge ${ui.qrOfflineCount >= QR_ITEMS.length && QR_ITEMS.length > 0 ? 'b-green' : 'b-blue'}">${dlPct}%</span>
           </div>
           <div class="prog-track sm" style="margin-bottom:8px">
             <div class="prog-bar" id="qrOfflineBar" style="width:${dlPct}%;background:${ui.qrDownloading ? '#1E4E79' : '#059669'}"></div>
@@ -2107,89 +2174,125 @@ function renderMore(A) {
               : ''}
           </div>
         </div>
-
-        <div class="field" style="margin-bottom:8px">
-          <input type="search" id="qr-search" value="${esc(ui.qrSearch)}" placeholder="Gõ tên cửa hàng (không cần dấu cũng ra)..." oninput="onQrSearch(this.value)">
-        </div>
-        <div class="chips" style="margin-bottom:8px">
-          ${quickChips.map(ch => `<button class="chip ${normSearch(ui.qrSearch)===normSearch(ch)?'active':''}" onclick="onQrSearch('${esc(ch)}')">${esc(ch)}</button>`).join('')}
-          ${rawQ ? `<button class="chip" onclick="onQrSearch('')">Xóa lọc</button>` : ''}
-        </div>
         <div class="btn-row" style="margin-bottom:8px">
           <button class="btn btn-primary btn-sm" style="flex:1" onclick="syncQrCatalog(true)">↻ Quét lại GitHub</button>
           <button class="btn btn-outline btn-sm" onclick="openQrGithubConfigModal()">Cấu hình Repo</button>
           <a class="btn btn-outline btn-sm" href="${esc(ghFolderUrl)}" target="_blank" rel="noopener">Thư mục QR</a>
         </div>
-        <div class="muted" style="line-height:1.45;margin-bottom:10px">
+        <div class="muted" style="line-height:1.45">
           Nguồn: <strong>${esc(QR_CATALOG_META.source)}</strong> • Bấm vào tên để xem ảnh QR ngay trong app (dùng được cả khi mất sóng).
         </div>
-        <div style="font-size:12px;font-weight:700;color:var(--navy);margin-bottom:6px">
-          ${rawQ ? `Kết quả trùng khớp (${matches.length}) — bấm để mở ảnh:` : `Danh sách Mã QR (${visibleMatches.length}/${matches.length}) — gõ tên để lọc nhanh:`}
-        </div>
-        <div style="display:flex;flex-direction:column;gap:6px">
-          ${matchListHtml || '<div class="muted" style="padding:8px 0">Không tìm thấy mã QR nào khớp từ khóa.</div>'}
-        </div>
-        ${remainCount > 0 ? `<button class="btn btn-outline btn-sm btn-block" style="margin-top:10px" onclick="ui.qrShowAll=true;renderMore(computeAnalytics())">Hiện thêm ${remainCount} mã còn lại</button>` : ''}
       </div>
     `;
   } else {
     const repTxt = buildDailyReportText(ui.reportDate, A);
+    const alertGroups = [
+      { key: 'al-high', sv: 'Cao',        title: '1. Cảnh báo mức Cao',        cardCls: 'acc-high', itemCls: 'high', bCls: 'b-red' },
+      { key: 'al-med',  sv: 'Trung bình', title: '2. Cảnh báo mức Trung bình', cardCls: 'acc-med',  itemCls: 'med',  bCls: 'b-amber' },
+      { key: 'al-low',  sv: 'Thấp',       title: '3. Cảnh báo mức Thấp',       cardCls: 'acc-low',  itemCls: '',     bCls: 'b-blue' },
+      { key: 'al-done', sv: 'Đã xong',    title: '4. Đã xử lý xong',           cardCls: 'acc-done', itemCls: 'done', bCls: 'b-green' }
+    ];
+
+    const alertAccordionsHtml = alertGroups.map(g => {
+      const items = state.alerts.filter(al => al.sv === g.sv);
+      if (!items.length) return '';
+      const uncheckedCnt = items.filter(al => !state.checkedAlerts[al.id]).length;
+      const badgeTxt = g.sv === 'Đã xong'
+        ? `${items.length} mục`
+        : `${uncheckedCnt}/${items.length} chưa xong`;
+      const isOpen = !!ui.repOpen[g.key];
+      return `
+        <details class="card acc-card ${g.cardCls}" ${isOpen ? 'open' : ''} ontoggle="ui.repOpen['${g.key}']=this.open">
+          <summary>
+            <span>${g.title}</span>
+            <span class="acc-right">
+              <span class="badge ${g.bCls}">${badgeTxt}</span>
+              <span class="acc-chev">▾</span>
+            </span>
+          </summary>
+          <div class="acc-body">
+            ${items.map(al => {
+              const checked = !!state.checkedAlerts[al.id];
+              return `<div class="alert-card ${g.itemCls} ${checked?'checked':''}" style="margin-bottom:8px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
+                  <span class="badge ${g.bCls}">${esc(al.sv)}</span>
+                  <span class="muted">${fmtDate(al.d)}</span>
+                </div>
+                <div style="font-weight:700;color:var(--navy);margin-bottom:4px">${esc(al.t)}</div>
+                <div style="font-size:12.5px;margin-bottom:4px">${esc(al.ds)}</div>
+                <div class="muted"><strong>Đề xuất:</strong> ${esc(al.ac)}</div>
+                <label class="checkbox-row" style="margin-top:4px;font-size:12px">
+                  <input type="checkbox" ${checked?'checked':''} onchange="toggleAlert(${al.id}, this.checked)">
+                  <span>Đã kiểm tra xong</span>
+                </label>
+              </div>`;
+            }).join('')}
+          </div>
+        </details>
+      `;
+    }).join('');
+
     content = `
-      <div class="card">
-        <div class="card-title"><span>Cảnh báo &amp; đối chiếu (${state.alerts.length})</span></div>
-        ${state.alerts.map(al => {
-          const checked = !!state.checkedAlerts[al.id];
-          const cls = al.sv === 'Cao' ? 'high' : (al.sv === 'Trung bình' ? 'med' : (al.sv === 'Đã xong' ? 'done' : ''));
-          const bCls = al.sv === 'Cao' ? 'b-red' : (al.sv === 'Trung bình' ? 'b-amber' : (al.sv === 'Đã xong' ? 'b-green' : 'b-blue'));
-          return `<div class="alert-card ${cls} ${checked?'checked':''}">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
-              <span class="badge ${bCls}">${esc(al.sv)}</span>
-              <span class="muted">${fmtDate(al.d)}</span>
-            </div>
-            <div style="font-weight:700;color:var(--navy);margin-bottom:4px">${esc(al.t)}</div>
-            <div style="font-size:12.5px;margin-bottom:4px">${esc(al.ds)}</div>
-            <div class="muted"><strong>Đề xuất:</strong> ${esc(al.ac)}</div>
-            <label class="checkbox-row" style="margin-top:4px;font-size:12px">
-              <input type="checkbox" ${checked?'checked':''} onchange="toggleAlert(${al.id}, this.checked)">
-              <span>Đã kiểm tra xong</span>
+      ${alertAccordionsHtml}
+
+      <details class="card acc-card acc-rep" ${ui.repOpen['rep-daily'] ? 'open' : ''} ontoggle="ui.repOpen['rep-daily']=this.open">
+        <summary>
+          <span>5. Báo cáo nhanh theo ngày (copy-paste)</span>
+          <span class="acc-right">
+            <span class="badge b-blue">${fmtDate(ui.reportDate)}</span>
+            <span class="acc-chev">▾</span>
+          </span>
+        </summary>
+        <div class="acc-body">
+          <div class="field"><label>Chọn ngày</label>
+            <input type="date" id="rep-date" value="${ui.reportDate}" onchange="ui.reportDate=this.value;renderMore(computeAnalytics())">
+          </div>
+          <pre class="report-box" id="rep-box">${esc(repTxt)}</pre>
+          <button class="btn btn-primary btn-block" onclick="copyText(document.getElementById('rep-box').textContent)">Copy báo cáo ngày</button>
+        </div>
+      </details>
+
+      <details class="card acc-card acc-tool" ${ui.repOpen['rep-csv'] ? 'open' : ''} ontoggle="ui.repOpen['rep-csv']=this.open">
+        <summary>
+          <span>6. Xuất file CSV (Excel chuẩn dấu)</span>
+          <span class="acc-right">
+            <span class="badge b-gray">3 file</span>
+            <span class="acc-chev">▾</span>
+          </span>
+        </summary>
+        <div class="acc-body">
+          <div class="btn-row">
+            <button class="btn btn-outline btn-sm" style="flex:1" onclick="exportCheckInCSV()">CheckIn_CheckOut.csv</button>
+            <button class="btn btn-outline btn-sm" style="flex:1" onclick="exportChemCSV()">Ton_Kho_HC_VT.csv</button>
+            <button class="btn btn-outline btn-sm" style="flex:1" onclick="exportParkingCSV()">Gui_Xe_T12.csv</button>
+          </div>
+        </div>
+      </details>
+
+      <details class="card acc-card acc-tool" ${ui.repOpen['rep-sync'] ? 'open' : ''} ontoggle="ui.repOpen['rep-sync']=this.open">
+        <summary>
+          <span>7. Đồng bộ 2 chiều &amp; Sao lưu dữ liệu</span>
+          <span class="acc-right">
+            <span class="badge b-teal">Cài đặt</span>
+            <span class="acc-chev">▾</span>
+          </span>
+        </summary>
+        <div class="acc-body">
+          <div class="btn-row" style="margin-bottom:8px">
+            <button class="btn btn-teal btn-sm" style="flex:1" onclick="exportJSON()">Tải bản sao lưu JSON</button>
+            <label class="btn btn-outline btn-sm" style="flex:1;margin:0">
+              Nhập file JSON
+              <input type="file" accept=".json" style="display:none" onchange="importJSON(event)">
             </label>
-          </div>`;
-        }).join('')}
-      </div>
-      <div class="card">
-        <div class="card-title"><span>Báo cáo nhanh theo ngày (copy-paste)</span></div>
-        <div class="field"><label>Chọn ngày</label>
-          <input type="date" id="rep-date" value="${ui.reportDate}" onchange="ui.reportDate=this.value;renderMore(computeAnalytics())">
+          </div>
+          <button class="btn btn-primary btn-sm btn-block" style="margin-bottom:8px" onclick="openSheetsConfigModal()">🔗 Cài đặt đồng bộ 2 chiều Google Sheets</button>
+          <button class="btn btn-gold btn-sm btn-block" style="margin-bottom:8px" onclick="pushAllToGoogleSheets()">⬆ Đẩy toàn bộ dữ liệu trên máy lên Sheet</button>
+          <button class="btn btn-danger btn-sm btn-block" onclick="resetOriginalData()">Khôi phục dữ liệu gốc (25/12/2026)</button>
+          <div class="muted" style="margin-top:10px;line-height:1.45">
+            <strong>Nguồn dữ liệu chính:</strong> Google Sheets <strong>${MASTER_SHEET_NAME}</strong> (đồng bộ tự động khi mở app &amp; lưu offline trên máy).
+          </div>
         </div>
-        <pre class="report-box" id="rep-box">${esc(repTxt)}</pre>
-        <button class="btn btn-primary btn-block" onclick="copyText(document.getElementById('rep-box').textContent)">Copy báo cáo ngày</button>
-      </div>
-
-      <div class="card">
-        <div class="card-title"><span>Xuất file CSV (UTF-8 mở Excel chuẩn dấu)</span></div>
-        <div class="btn-row">
-          <button class="btn btn-outline btn-sm" style="flex:1" onclick="exportCheckInCSV()">CheckIn_CheckOut.csv</button>
-          <button class="btn btn-outline btn-sm" style="flex:1" onclick="exportChemCSV()">Ton_Kho_HC_VT.csv</button>
-          <button class="btn btn-outline btn-sm" style="flex:1" onclick="exportParkingCSV()">Gui_Xe_T12.csv</button>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title"><span>Đồng bộ &amp; Sao lưu dữ liệu</span></div>
-        <div class="btn-row" style="margin-bottom:8px">
-          <button class="btn btn-teal btn-sm" style="flex:1" onclick="exportJSON()">Tải bản sao lưu JSON</button>
-          <label class="btn btn-outline btn-sm" style="flex:1;margin:0">
-            Nhập file JSON
-            <input type="file" accept=".json" style="display:none" onchange="importJSON(event)">
-          </label>
-        </div>
-        <button class="btn btn-primary btn-sm btn-block" style="margin-bottom:8px" onclick="openSheetsConfigModal()">🔗 Cài đặt đồng bộ 2 chiều Google Sheets</button>
-        <button class="btn btn-gold btn-sm btn-block" style="margin-bottom:8px" onclick="pushAllToGoogleSheets()">⬆ Đẩy toàn bộ dữ liệu trên máy lên Sheet</button>
-        <button class="btn btn-danger btn-sm btn-block" onclick="resetOriginalData()">Khôi phục dữ liệu gốc (25/12/2026)</button>
-        <div class="muted" style="margin-top:10px;line-height:1.45">
-          <strong>Nguồn dữ liệu chính:</strong> Google Sheets <strong>${MASTER_SHEET_NAME}</strong> (đồng bộ tự động khi mở app &amp; lưu offline trên máy).
-        </div>
-      </div>
+      </details>
     `;
   }
 
@@ -2197,7 +2300,7 @@ function renderMore(A) {
     <div class="subtabs three">
       <button class="subtab ${ui.moreTab==='parking'?'active':''}" onclick="ui.moreTab='parking';renderMore(computeAnalytics())">Gửi xe (${A.parkingCount})</button>
       <button class="subtab ${ui.moreTab==='qr'?'active':''}" onclick="ui.moreTab='qr';renderMore(computeAnalytics());refreshQrOfflineCount()">Mã QR (${QR_ITEMS.length})</button>
-      <button class="subtab ${ui.moreTab==='report'?'active':''}" onclick="ui.moreTab='report';renderMore(computeAnalytics())">Báo cáo &amp; CB</button>
+      <button class="subtab ${ui.moreTab==='report'?'active':''}" onclick="ui.moreTab='report';renderMore(computeAnalytics())">Báo cáo</button>
     </div>
     ${content}
   `;
