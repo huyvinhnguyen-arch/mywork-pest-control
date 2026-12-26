@@ -867,6 +867,52 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   color: #1E40AF;
 }
 .cd-box.done .cd-time { color: #065F46; }
+.cd-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+}
+.cd-btn {
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 1px solid #CBD5E1;
+  background: #fff;
+  color: #334155;
+}
+.cd-btn:active { opacity: 0.85; }
+.cd-btn.stop {
+  background: #DC2626;
+  border-color: #DC2626;
+  color: #fff;
+}
+.cd-btn.reset {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #B91C1C;
+}
+.loc-reset-btn {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #64748B;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.loc-reset-btn:active { background: #E2E8F0; }
 .loc-act-wrap {
   display: inline-flex;
   align-items: center;
@@ -1224,6 +1270,50 @@ function toggleSiteTimer(d, field, idx) {
     saveSchedTimer();
     showToast(`Bắt đầu tính giờ • ${cleanSchedSiteName(name) || name}`);
   }
+  renderWork(computeAnalytics());
+  const cardEl = document.getElementById('sc-' + d);
+  if (cardEl) cardEl.classList.add('open');
+}
+function stopDayTimer(d) {
+  const act = schedTimer.active;
+  if (!act || act.d !== d) return;
+  const elapsed = Math.max(1, Math.floor((Date.now() - act.startMs) / 1000));
+  const itemKey = `${act.d}|${act.field}|${act.idx}`;
+  schedTimer.daySec[d] = (Number(schedTimer.daySec[d]) || 0) + elapsed;
+  schedTimer.itemSec[itemKey] = (Number(schedTimer.itemSec[itemKey]) || 0) + elapsed;
+  schedTimer.active = null;
+  saveSchedTimer();
+  showToast(`Đã dừng đồng hồ (${fmtHMS(elapsed)})`);
+  renderWork(computeAnalytics());
+  const cardEl = document.getElementById('sc-' + d);
+  if (cardEl) cardEl.classList.add('open');
+}
+function resetDayTimer(d) {
+  if (!confirm(`Reset đồng hồ đếm lùi ngày ${fmtDate(d)} về lại ban đầu?`)) return;
+  if (schedTimer.active && schedTimer.active.d === d) schedTimer.active = null;
+  delete schedTimer.daySec[d];
+  Object.keys(schedTimer.itemSec).forEach(k => {
+    if (k.startsWith(d + '|')) delete schedTimer.itemSec[k];
+  });
+  saveSchedTimer();
+  showToast(`Đã reset đồng hồ ngày ${fmtDate(d)}`);
+  renderWork(computeAnalytics());
+  const cardEl = document.getElementById('sc-' + d);
+  if (cardEl) cardEl.classList.add('open');
+}
+function resetSiteTimer(d, field, idx) {
+  const itemKey = `${d}|${field}|${idx}`;
+  const oldSec = Number(schedTimer.itemSec[itemKey]) || 0;
+  if (schedTimer.active && schedTimer.active.d === d && schedTimer.active.field === field && schedTimer.active.idx === idx) {
+    schedTimer.active = null;
+  }
+  if (oldSec > 0) {
+    schedTimer.daySec[d] = Math.max(0, (Number(schedTimer.daySec[d]) || 0) - oldSec);
+    if (!schedTimer.daySec[d]) delete schedTimer.daySec[d];
+  }
+  delete schedTimer.itemSec[itemKey];
+  saveSchedTimer();
+  showToast('Đã reset giờ của điểm này');
   renderWork(computeAnalytics());
   const cardEl = document.getElementById('sc-' + d);
   if (cardEl) cardEl.classList.add('open');
@@ -2524,6 +2614,8 @@ function buildScheduleHtml(A) {
           const cd = getDayCountdownInfo(d);
           if (!cd.targetSec) return '';
           const hrsLbl = cd.targetSec / 3600;
+          const loggedSec = Number(schedTimer.daySec[d.d]) || 0;
+          const hasManual = cd.isRunningDay || loggedSec > 0;
           const boxCls = cd.remSec === 0 ? 'done' : (cd.isRunningDay ? 'running' : '');
           const barClrCd = cd.remSec === 0 ? '#059669' : (cd.isRunningDay ? '#2563EB' : '#0F766E');
           return `<div class="cd-box ${boxCls}" id="cd-box-${d.d}">
@@ -2532,6 +2624,10 @@ function buildScheduleHtml(A) {
               <span class="cd-time" id="cd-txt-${d.d}">${cd.remSec === 0 ? `✓ Đã đủ ${hrsLbl}h` : `Còn ${fmtHMS(cd.remSec)} / ${hrsLbl}h`}</span>
             </div>
             <div class="prog-track sm"><div class="prog-bar" id="cd-bar-${d.d}" style="width:${cd.pctRem}%;background:${barClrCd}"></div></div>
+            ${hasManual ? `<div class="cd-actions">
+              ${cd.isRunningDay ? `<button type="button" class="cd-btn stop" onclick="stopDayTimer('${d.d}')">⏹ Dừng lại</button>` : ''}
+              <button type="button" class="cd-btn reset" onclick="resetDayTimer('${d.d}')">↺ Reset</button>
+            </div>` : ''}
           </div>`;
         })()}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px">
@@ -2554,7 +2650,7 @@ function buildScheduleHtml(A) {
                   <div style="flex:1;min-width:0">
                     <div>• ${esc(t)}</div>
                     ${pdfAddr ? `<div class="loc-addr-sub">📍 ${esc(pdfAddr)}</div>` : ''}
-                    ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-dt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)}</div>` : '')}
+                    ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-dt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)} <button type="button" class="loc-reset-btn" onclick="resetSiteTimer('${d.d}','dt',${idx})">↺ Reset</button></div>` : '')}
                   </div>
                   <div class="loc-act-wrap">
                     ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(cRec.manager || cn)}">📞</a>` : ''}
@@ -2586,7 +2682,7 @@ function buildScheduleHtml(A) {
                   <div style="flex:1;min-width:0">
                     <div>• ${esc(t)}</div>
                     ${pdfAddr ? `<div class="loc-addr-sub">📍 ${esc(pdfAddr)}</div>` : ''}
-                    ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-nt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)}</div>` : '')}
+                    ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-nt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)} <button type="button" class="loc-reset-btn" onclick="resetSiteTimer('${d.d}','nt',${idx})">↺ Reset</button></div>` : '')}
                   </div>
                   <div class="loc-act-wrap">
                     ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(cRec.manager || cn)}">📞</a>` : ''}
@@ -2869,10 +2965,10 @@ function buildCheckinHtml(A) {
         <div class="timer-val" id="timerDisplay">${ui.timerDisplay}</div>
         <div style="font-size:11px;color:#A7F3D0">${ui.timerStart ? 'Bắt đầu lúc ' + ui.timerInStr : 'Chưa bắt đầu ca tại điểm'}</div>
       </div>
-      <div>
+      <div style="display:flex;gap:6px;align-items:center">
         ${ui.timerStart
-          ? `<button class="btn btn-gold btn-sm" onclick="stopTimer()">Kết thúc &amp; Điền</button>`
-          : `<button class="btn btn-outline btn-sm" onclick="startTimer()">Bắt đầu</button>`}
+          ? `<button class="btn btn-gold btn-sm" onclick="stopTimer()">⏹ Kết thúc</button><button class="btn btn-danger btn-sm" onclick="resetCheckinTimer()" title="Hủy &amp; Reset về 00:00:00">↺</button>`
+          : `<button class="btn btn-outline btn-sm" onclick="startTimer()">▶ Bắt đầu</button>${ui.timerDisplay !== '00:00:00' ? `<button class="btn btn-outline btn-sm" onclick="resetCheckinTimer()" title="Reset về 00:00:00">↺</button>` : ''}`}
       </div>
     </div>
 
@@ -3000,6 +3096,14 @@ function stopTimer() {
   document.getElementById('ci-in').value = inTime;
   document.getElementById('ci-out').value = outTime;
   showToast(`Đã điền giờ ${inTime} – ${outTime}`);
+}
+function resetCheckinTimer() {
+  clearInterval(ui.timerInterval);
+  ui.timerStart = null;
+  ui.timerInStr = '';
+  ui.timerDisplay = '00:00:00';
+  renderWork(computeAnalytics());
+  showToast('Đã reset đồng hồ về 00:00:00');
 }
 function startEditVisit(id) {
   ui.editVisitId = id;
