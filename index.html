@@ -882,6 +882,22 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   align-items: center;
   gap: 4px;
 }
+.route-opt-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid #99F6E4;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.route-opt-btn:active { background: #CCFBF1; }
 .loc-map-btn {
   height: 26px;
   padding: 0 7px;
@@ -1924,18 +1940,192 @@ function buildMapQuery(addr, siteName) {
   if (cleanName) return `${cleanName}, Hà Nội`;
   return '';
 }
+// Tọa độ tham chiếu các tuyến phố & khu vực Hà Nội để tối ưu lộ trình ngắn nhất (offline, không cần API key)
+const HN_STREET_COORDS = [
+  ['hang be', 21.0329, 105.8535],
+  ['hang thung', 21.0326, 105.8548],
+  ['hang dau', 21.0319, 105.8538],
+  ['lo su', 21.0309, 105.8551],
+  ['nguyen huu huan', 21.0338, 105.8545],
+  ['dinh tien hoang', 21.0288, 105.8534],
+  ['trang tien', 21.0247, 105.8556],
+  ['ly dao thanh', 21.0258, 105.8576],
+  ['hang bai', 21.0226, 105.8529],
+  ['ba trieu', 21.0195, 105.8497],
+  ['hai ba trung', 21.0252, 105.8485],
+  ['ly thuong kiet', 21.0235, 105.8480],
+  ['tran hung dao', 21.0217, 105.8515],
+  ['phan chu trinh', 21.0223, 105.8568],
+  ['quang trung', 21.0209, 105.8473],
+  ['quan su', 21.0265, 105.8453],
+  ['tho nhuom', 21.0255, 105.8465],
+  ['lien tri', 21.0198, 105.8462],
+  ['bui thi xuan', 21.0145, 105.8505],
+  ['mai hac de', 21.0132, 105.8512],
+  ['to hien thanh', 21.0135, 105.8501],
+  ['hang chuoi', 21.0167, 105.8588],
+  ['tran thanh tong', 21.0155, 105.8602],
+  ['lo duc', 21.0135, 105.8582],
+  ['tran khat chan', 21.0082, 105.8560],
+  ['pho hue', 21.0138, 105.8522],
+  ['bach mai', 21.0020, 105.8515],
+  ['le thanh nghi', 21.0018, 105.8475],
+  ['minh khai', 20.9965, 105.8645],
+  ['times city', 20.9955, 105.8685],
+  ['truong dinh', 20.9865, 105.8478],
+  ['tam trinh', 20.9840, 105.8655],
+  ['bach dang', 21.0180, 105.8648],
+  ['long bien', 21.0450, 105.8900],
+  ['nguyen van cu', 21.0455, 105.8780],
+  ['ocean park', 20.9935, 105.9445]
+];
+
+function estimateSiteCoord(rawSite, addr) {
+  const hay = normSearch((addr || '') + ' ' + (rawSite || ''));
+  for (const [kw, lat, lng] of HN_STREET_COORDS) {
+    if (hay.includes(kw)) return [lat, lng];
+  }
+  return null;
+}
+function haversineKm(c1, c2) {
+  if (!c1 || !c2) return 999;
+  const R = 6371;
+  const dLat = (c2[0] - c1[0]) * Math.PI / 180;
+  const dLng = (c2[1] - c1[1]) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(c1[0]*Math.PI/180)*Math.cos(c2[0]*Math.PI/180)*Math.sin(dLng/2)**2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+function extractFixedHour(rawSite) {
+  const m = String(rawSite || '').match(/(\d{1,2})h(\d{2})?/i);
+  if (!m) return 9999;
+  let h = parseInt(m[1], 10);
+  const min = m[2] ? parseInt(m[2], 10) : 0;
+  if (h < 6) h += 24;
+  return h * 60 + min;
+}
+function optimizeRouteItems(locs, startCoord) {
+  const items = locs.map((raw, idx) => {
+    const addr = findSiteAddressFromPdf(raw);
+    const coord = estimateSiteCoord(raw, addr);
+    const q = buildMapQuery(addr, raw);
+    const fixedTime = extractFixedHour(raw);
+    return { raw, idx, addr, coord, q, fixedTime };
+  });
+  if (items.length <= 1) return items;
+
+  const withCoord = items.filter(x => x.coord);
+  const noCoord = items.filter(x => !x.coord);
+  if (withCoord.length <= 1) return items;
+
+  // Chọn điểm xuất phát: gần vị trí hiện tại nhất (mặc định khu Tương Mai / Hai Bà Trưng)
+  const origin = startCoord || [20.9920, 105.8520];
+  const remaining = withCoord.slice();
+  const ordered = [];
+  let cur = origin;
+
+  while (remaining.length) {
+    let bestI = 0;
+    let bestDist = Infinity;
+    for (let i = 0; i < remaining.length; i++) {
+      const dist = haversineKm(cur, remaining[i].coord);
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestI = i;
+      }
+    }
+    const picked = remaining.splice(bestI, 1)[0];
+    ordered.push(picked);
+    cur = picked.coord;
+  }
+  return ordered.concat(noCoord);
+}
+function buildMultiStopMapsUrl(orderedItems) {
+  const valid = orderedItems.filter(x => x.q);
+  if (!valid.length) return '';
+  if (valid.length === 1) return buildGoogleMapsUrl(valid[0].addr, valid[0].raw);
+  const dest = encodeURIComponent(valid[valid.length - 1].q);
+  const wps = valid.slice(0, -1).map(x => encodeURIComponent(x.q)).join('|');
+  // Google Maps hỗ trợ mở thẳng tuyến nhiều điểm bằng xe máy (travelmode=two-wheeler)
+  return `https://www.google.com/maps/dir/?api=1&destination=${dest}&waypoints=${wps}&travelmode=two-wheeler`;
+}
+function openOptimizedRouteModal(d, field) {
+  const s = state.schedules.find(x => x.d === d);
+  if (!s) return;
+  const locs = splitLocations(s[field]);
+  if (locs.length < 2) return showToast('Cần ít nhất 2 điểm để tối ưu lộ trình');
+  const shiftLbl = field === 'nt' ? 'Ca tối' : 'Ca ngày';
+
+  const renderRouteModal = (startCoord, gpsLabel) => {
+    const ordered = optimizeRouteItems(locs, startCoord);
+    const multiUrl = buildMultiStopMapsUrl(ordered);
+    let totalKm = 0;
+    for (let i = 0; i < ordered.length - 1; i++) {
+      if (ordered[i].coord && ordered[i+1].coord) totalKm += haversineKm(ordered[i].coord, ordered[i+1].coord);
+    }
+    window._lastOptRoute = { d, field, ordered };
+
+    openModal(`
+      <h3 style="margin:0 0 6px;color:var(--navy)">🗺️ Tuyến xe máy ngắn nhất (${shiftLbl})</h3>
+      <div class="muted" style="margin-bottom:10px">
+        Ngày ${fmtDate(d)} • ${ordered.length} điểm${totalKm > 0 ? ` • Quãng đường ước tính ~<strong>${fmtNum(totalKm, 1)} km</strong>` : ''}<br>
+        Điểm xuất phát: <strong>${esc(gpsLabel)}</strong>
+      </div>
+      <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:8px 10px;margin-bottom:12px">
+        ${ordered.map((it, i) => `
+          <div style="padding:5px 0;${i < ordered.length - 1 ? 'border-bottom:1px dashed #E2E8F0;' : ''}">
+            <div style="font-weight:700;font-size:13px;color:var(--navy)">${i+1}. ${esc(it.raw)}</div>
+            ${it.addr ? `<div style="font-size:11.5px;color:#475569">📍 ${esc(it.addr)}</div>` : '<div style="font-size:11px;color:#94A3B8">Chưa có địa chỉ PDF (tìm theo tên)</div>'}
+          </div>
+        `).join('')}
+      </div>
+      <div class="btn-row" style="margin-bottom:8px">
+        <a class="btn btn-teal" style="flex:1;text-decoration:none" href="${esc(multiUrl)}" target="_blank" rel="noopener">🛵 Mở cả tuyến trên Google Maps</a>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary btn-sm" style="flex:1" onclick="applyOptimizedRouteOrder()">Lưu thứ tự này vào Lịch</button>
+        <button class="btn btn-outline btn-sm" onclick="closeModal()">Đóng</button>
+      </div>
+    `);
+  };
+
+  if (navigator.geolocation) {
+    showToast('Đang xác định vị trí để xếp tuyến ngắn nhất...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => renderRouteModal([pos.coords.latitude, pos.coords.longitude], 'Vị trí GPS hiện tại của bạn'),
+      () => renderRouteModal([20.9920, 105.8520], 'Khu vực Tương Mai / Hai Bà Trưng'),
+      { timeout: 3000, maximumAge: 60000 }
+    );
+  } else {
+    renderRouteModal([20.9920, 105.8520], 'Khu vực Tương Mai / Hai Bà Trưng');
+  }
+}
+function applyOptimizedRouteOrder() {
+  const ctx = window._lastOptRoute;
+  if (!ctx) return closeModal();
+  const s = state.schedules.find(x => x.d === ctx.d);
+  if (!s) return closeModal();
+  s[ctx.field] = ctx.ordered.map(x => x.raw).join('; ');
+  saveState();
+  closeModal();
+  showToast('Đã sắp xếp lại lịch theo tuyến ngắn nhất!');
+  renderCurrent();
+  const cardEl = document.getElementById('sc-' + ctx.d);
+  if (cardEl) cardEl.classList.add('open');
+  queueWriteSync(['schedules']);
+}
+
 function buildGoogleMapsUrl(addr, fallbackName) {
   const q = buildMapQuery(addr, fallbackName);
   if (!q) return '';
   const encQ = encodeURIComponent(q);
-  const webDir = 'https://www.google.com/maps/dir/?api=1&destination=' + encQ + '&dir_action=navigate';
+  const webDir = 'https://www.google.com/maps/dir/?api=1&destination=' + encQ + '&travelmode=two-wheeler&dir_action=navigate';
   const ua = navigator.userAgent || '';
   if (/Android/i.test(ua)) {
-    // Kích hoạt thẳng chế độ Dẫn đường (Turn-by-Turn Navigation) trên Google Maps, tự chạy luôn không cần bấm Bắt đầu
-    return 'google.navigation:q=' + encQ;
+    // mode=l là chế độ dẫn đường bằng xe máy (two-wheeler) trên Google Maps Android
+    return 'google.navigation:q=' + encQ + '&mode=l';
   }
   if (/iPhone|iPad|iPod/i.test(ua)) {
-    return 'comgooglemaps://?daddr=' + encQ + '&directionsmode=driving&nav=1';
+    return 'comgooglemaps://?daddr=' + encQ + '&directionsmode=two-wheeler&nav=1';
   }
   return webDir;
 }
@@ -2177,7 +2367,10 @@ function buildScheduleHtml(A) {
             <div class="prog-track sm"><div class="prog-bar" id="cd-bar-${d.d}" style="width:${cd.pctRem}%;background:${barClrCd}"></div></div>
           </div>`;
         })()}
-        <div><strong>Ca ngày:</strong></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px">
+          <strong>Ca ngày:</strong>
+          ${splitLocations(d.dt).length >= 2 ? `<button type="button" class="route-opt-btn" onclick="openOptimizedRouteModal('${d.d}','dt')">🗺️ Tuyến ngắn nhất</button>` : ''}
+        </div>
         ${(() => {
           const dLocs = splitLocations(d.dt);
           return dLocs.length
@@ -2202,7 +2395,10 @@ function buildScheduleHtml(A) {
               }).join('')}</div>`
             : '<div class="muted">Không có</div>';
         })()}
-        <div style="margin-top:6px"><strong>Ca tối:</strong></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;margin-bottom:3px">
+          <strong>Ca tối:</strong>
+          ${splitLocations(d.nt).length >= 2 ? `<button type="button" class="route-opt-btn" onclick="openOptimizedRouteModal('${d.d}','nt')">🗺️ Tuyến ngắn nhất</button>` : ''}
+        </div>
         ${(() => {
           const nLocs = splitLocations(d.nt);
           return nLocs.length
