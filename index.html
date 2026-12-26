@@ -3614,16 +3614,34 @@ async function syncFromGoogleSheets(isManual) {
         const targetVisits = newVisits || state.visits;
         targetVisits.forEach(v => { v.c = {}; });
         const vByFile = {};
-        targetVisits.forEach(v => { if (v.f) vByFile[v.f] = v; });
+        const vByDateShiftSite = {};
+        const vByDateSite = {};
+        targetVisits.forEach(v => {
+          if (v.f) vByFile[v.f.trim()] = v;
+          const dKey = normDateISO(v.d);
+          const nKey = normSearch(v.n);
+          const sKey = v.s === 'T' ? 'T' : 'N';
+          if (dKey && nKey) {
+            if (!vByDateShiftSite[`${dKey}|${sKey}|${nKey}`]) vByDateShiftSite[`${dKey}|${sKey}|${nKey}`] = v;
+            if (!vByDateSite[`${dKey}|${nKey}`]) vByDateSite[`${dKey}|${nKey}`] = v;
+          }
+        });
         let chemLines = 0;
         for (const r of rows) {
           if (!r[0] || !/^\d+$/.test(r[0].trim())) continue;
           const pname = (r[5] || '').trim();
           const k = keyMap[pname];
           const qty = parseVnNum(r[9]);
+          if (!k || qty <= 0) continue;
           const pf = (r[12] || '').trim();
-          if (k && pf && vByFile[pf] && qty > 0) {
-            vByFile[pf].c[k] = (vByFile[pf].c[k] || 0) + qty;
+          const dKey = normDateISO(r[1]);
+          const sKey = String(r[2] || '').toLowerCase().includes('tối') ? 'T' : 'N';
+          const nKey = normSearch(r[3]);
+          const matchedVisit = (pf && vByFile[pf])
+            || vByDateShiftSite[`${dKey}|${sKey}|${nKey}`]
+            || vByDateSite[`${dKey}|${nKey}`];
+          if (matchedVisit) {
+            matchedVisit.c[k] = (matchedVisit.c[k] || 0) + qty;
             chemLines++;
           }
         }
