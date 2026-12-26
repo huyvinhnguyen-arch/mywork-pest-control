@@ -1903,6 +1903,13 @@ function findSiteAddressFromPdf(rawSite) {
 function buildGoogleMapsUrl(addr, fallbackName) {
   const q = (addr && addr.trim()) ? addr.trim() : (cleanSchedSiteName(fallbackName) ? cleanSchedSiteName(fallbackName) + ', Hà Nội' : '');
   if (!q) return '';
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua)) {
+    return 'geo:0,0?q=' + encodeURIComponent(q);
+  }
+  if (/iPhone|iPad|iPod/i.test(ua)) {
+    return 'comgooglemaps://?q=' + encodeURIComponent(q);
+  }
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 }
 
@@ -2160,7 +2167,7 @@ function buildScheduleHtml(A) {
                     ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-dt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)}</div>` : '')}
                   </div>
                   <div class="loc-act-wrap">
-                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" target="_blank" rel="noopener" title="Mở chỉ đường Google Maps">📍 Map</a>` : ''}
+                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" title="Mở thẳng ứng dụng Google Maps">📍 Map</a>` : ''}
                     <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','dt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
                     <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','dt',${idx})">×</button>
                   </div>
@@ -2185,7 +2192,7 @@ function buildScheduleHtml(A) {
                     ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-nt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)}</div>` : '')}
                   </div>
                   <div class="loc-act-wrap">
-                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" target="_blank" rel="noopener" title="Mở chỉ đường Google Maps">📍 Map</a>` : ''}
+                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" title="Mở thẳng ứng dụng Google Maps">📍 Map</a>` : ''}
                     <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','nt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
                     <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','nt',${idx})">×</button>
                   </div>
@@ -2429,7 +2436,7 @@ function buildCheckinHtml(A) {
           <div class="visit-top">
             <div style="flex:1">
               <div class="visit-name">${esc(v.n)}</div>
-              <div class="visit-meta">${esc(v.a || '')}${v.a ? ` <a href="${esc(buildGoogleMapsUrl(v.a, v.n))}" target="_blank" rel="noopener" style="color:#1D4ED8;font-weight:700;text-decoration:none;white-space:nowrap">📍 Map</a>` : ''}</div>
+              <div class="visit-meta">${esc(v.a || '')}${v.a ? ` <a href="${esc(buildGoogleMapsUrl(v.a, v.n))}" style="color:#1D4ED8;font-weight:700;text-decoration:none;white-space:nowrap">📍 Map</a>` : ''}</div>
             </div>
             <span class="badge ${v.s==='T'?'b-indigo':'b-blue'}">${v.s==='T'?'Ca tối':'Ca ngày'}</span>
           </div>
