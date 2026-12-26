@@ -1837,7 +1837,7 @@ function renderOverview(A) {
               </div>
               ${(mapUrl || telHref) ? `<div class="loc-act-wrap">
                 ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(rec.manager || cn)}">📞</a>` : ''}
-                ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" target="_blank" rel="noopener" title="Dẫn đường xe máy">📍 Map</a>` : ''}
+                ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" onclick="return openMapSmart(this.href)" title="Dẫn đường xe máy">📍 Map</a>` : ''}
               </div>` : ''}
             </div>`;
           }).join('');
@@ -2282,6 +2282,16 @@ function buildGoogleMapsUrl(addr, fallbackName) {
   return webDir;
 }
 
+function openMapSmart(url) {
+  if (!url) return false;
+  if (isAndroidWebView() || url.startsWith('google.navigation:') || url.startsWith('comgooglemaps:')) {
+    window.location.href = url;
+    return false;
+  }
+  window.open(url, '_blank', 'noopener');
+  return false;
+}
+
 function findContactRecord(companyName) {
   const contacts = state.contacts || {};
   const key = normSearch(companyName);
@@ -2543,7 +2553,7 @@ function buildScheduleHtml(A) {
                   </div>
                   <div class="loc-act-wrap">
                     ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(cRec.manager || cn)}">📞</a>` : ''}
-                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" target="_blank" rel="noopener" title="Dẫn đường xe máy">📍 Map</a>` : ''}
+                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" onclick="return openMapSmart(this.href)" title="Dẫn đường xe máy">📍 Map</a>` : ''}
                     <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','dt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
                     <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','dt',${idx})">×</button>
                   </div>
@@ -2575,7 +2585,7 @@ function buildScheduleHtml(A) {
                   </div>
                   <div class="loc-act-wrap">
                     ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(cRec.manager || cn)}">📞</a>` : ''}
-                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" target="_blank" rel="noopener" title="Dẫn đường xe máy">📍 Map</a>` : ''}
+                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" onclick="return openMapSmart(this.href)" title="Dẫn đường xe máy">📍 Map</a>` : ''}
                     <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','nt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
                     <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','nt',${idx})">×</button>
                   </div>
@@ -5168,7 +5178,7 @@ function renderAiAgentModal() {
   const logHtml = aiAgent.messages.map(m => {
     let extra = '';
     if (m.mapUrl) {
-      extra = `<div style="margin-top:6px"><a class="btn btn-teal btn-sm" style="text-decoration:none;width:100%" href="${esc(m.mapUrl)}" target="_blank" rel="noopener">🛵 Mở Google Maps dẫn đường ngay</a></div>`;
+      extra = `<div style="margin-top:6px"><a class="btn btn-teal btn-sm" style="text-decoration:none;width:100%" href="${esc(m.mapUrl)}" onclick="return openMapSmart(this.href)">🛵 Mở Google Maps dẫn đường ngay</a></div>`;
     }
     return `<div class="ai-msg ${m.role}">${esc(m.text)}${extra}</div>`;
   }).join('') + (aiAgent.busy ? '<div class="ai-msg bot" style="opacity:0.75">⏳ Đang nghe &amp; xử lý...</div>' : '');
@@ -5498,13 +5508,7 @@ function executeAiAction(action, data) {
     const addr = String(data.address || '').trim() || findSiteAddressFromPdf(site);
     const mapUrl = buildGoogleMapsUrl(addr, site);
     if (!mapUrl) return { feedback: 'Chưa xác định được địa điểm cần dẫn đường.', mapUrl: '' };
-    setTimeout(() => {
-      if (mapUrl.startsWith('google.navigation:') || mapUrl.startsWith('comgooglemaps:')) {
-        window.location.href = mapUrl;
-      } else {
-        window.open(mapUrl, '_blank', 'noopener');
-      }
-    }, 300);
+    setTimeout(() => { openMapSmart(mapUrl); }, 250);
     return {
       feedback: `Đang mở Google Maps (xe máy) đến: ${site}${addr ? ' (' + addr + ')' : ''}`,
       mapUrl
