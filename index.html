@@ -1398,7 +1398,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v56</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v57</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -2763,7 +2763,16 @@ const HN_STREET_COORDS = [
   ['bach dang', 21.0180, 105.8648],
   ['long bien', 21.0450, 105.8900],
   ['nguyen van cu', 21.0455, 105.8780],
-  ['ocean park', 20.9935, 105.9445]
+  ['ocean park', 20.9935, 105.9445],
+  ['tran quang khai', 21.0285, 105.8592],
+  ['dao duy anh', 21.0128, 105.8345],
+  ['xuan thuy', 21.0375, 105.7825],
+  ['cau giay', 21.0335, 105.7980],
+  ['nguyen khanh toan', 21.0405, 105.8020],
+  ['phan dinh phung', 21.0385, 105.8440],
+  ['vo chi cong', 21.0645, 105.8180],
+  ['tran duy hung', 21.0075, 105.7980],
+  ['nguyen chi thanh', 21.0235, 105.8090]
 ];
 
 function estimateSiteCoord(rawSite, addr) {
@@ -7070,6 +7079,117 @@ function findScheduleSiteMatch(siteQuery, targetDate, targetShift) {
   return findNextSiteObj();
 }
 
+async function fetchRecentGmailViaExec(filterMode, limit) {
+  const cfg = loadSheetsCfg();
+  const url = normWriteUrl(cfg.writeUrl);
+  if (!url) throw new Error('Chưa có link /exec');
+  const sep = url.includes('?') ? '&' : '?';
+  const qUrl = `${url}${sep}action=check_mail&mode=${encodeURIComponent(filterMode || 'all')}&limit=${encodeURIComponent(limit || 12)}&_ts=${Date.now()}`;
+  const res = await fetch(qUrl, { method: 'GET', redirect: 'follow', cache: 'no-store' });
+  const txt = await res.text();
+  let json = null;
+  try { json = JSON.parse(txt); } catch (_) {}
+  if (!json || !json.ok) {
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng check_mail (cần dán bản Code.gs v57 và Triển khai lại)');
+  }
+  return json;
+}
+
+function planSmartRouteForDay(dateIso, field, startCoord) {
+  const d = (dateIso && /^\d{4}-\d{2}-\d{2}$/.test(dateIso)) ? dateIso : getTodayISO();
+  const sc = state.schedules.find(x => x.d === d);
+  if (!sc) return null;
+  const f = field === 'nt' ? 'nt' : 'dt';
+  const locs = splitLocations(sc[f]).filter(cleanSchedSiteName);
+  if (!locs.length) return { d, field: f, items: [], totalKm: 0, totalTravelMin: 0 };
+
+  const enriched = locs.map((raw, idx) => {
+    const addr = findSiteAddressFromPdf(raw);
+    const coord = estimateSiteCoord(raw, addr);
+    const fixedTime = extractFixedHour(raw);
+    return { raw, idx, name: cleanSchedSiteName(raw) || raw, addr, coord, fixedTime };
+  });
+
+  const fixed = enriched.filter(x => x.fixedTime < 9999).sort((a, b) => a.fixedTime - b.fixedTime);
+  const flex = enriched.filter(x => x.fixedTime >= 9999);
+  const origin = startCoord || [20.9920, 105.8520];
+
+  const ordered = [];
+  let cur = origin;
+  const flexPool = flex.slice();
+
+  const pickNearestFlex = (targetCoord) => {
+    if (!flexPool.length) return null;
+    if (!targetCoord) return flexPool.shift();
+    let bi = 0, bd = Infinity;
+    for (let i = 0; i < flexPool.length; i++) {
+      const dist = flexPool[i].coord ? haversineKm(cur, flexPool[i].coord) + haversineKm(flexPool[i].coord, targetCoord) * 0.35 : 999;
+      if (dist < bd) { bd = dist; bi = i; }
+    }
+    return flexPool.splice(bi, 1)[0];
+  };
+
+  if (!fixed.length) {
+    const rem = enriched.slice();
+    while (rem.length) {
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < rem.length; i++) {
+        const dist = rem[i].coord ? haversineKm(cur, rem[i].coord) : 999;
+        if (dist < bd) { bd = dist; bi = i; }
+      }
+      const p = rem.splice(bi, 1)[0];
+      ordered.push(p);
+      if (p.coord) cur = p.coord;
+    }
+  } else {
+    let curMin = f === 'nt' ? (20 * 60 + 30) : (9 * 60);
+    for (let fi = 0; fi < fixed.length; fi++) {
+      const fx = fixed[fi];
+      while (flexPool.length && (curMin + 65) < fx.fixedTime) {
+        const nxtF = pickNearestFlex(fx.coord);
+        if (!nxtF) break;
+        const legKm = (cur && nxtF.coord) ? haversineKm(cur, nxtF.coord) : 2.5;
+        const legMin = Math.max(8, Math.round(legKm * 3.5));
+        ordered.push({ ...nxtF, legKm, legMin, estInMin: curMin + legMin, locked: false });
+        curMin += legMin + 45;
+        if (nxtF.coord) cur = nxtF.coord;
+      }
+      const legKm = (cur && fx.coord) ? haversineKm(cur, fx.coord) : 2.5;
+      const legMin = Math.max(8, Math.round(legKm * 3.5));
+      const estInMin = Math.max(fx.fixedTime, curMin + legMin);
+      ordered.push({ ...fx, legKm, legMin, estInMin, locked: true });
+      curMin = estInMin + 45;
+      if (fx.coord) cur = fx.coord;
+    }
+    while (flexPool.length) {
+      const nxtF = pickNearestFlex(null);
+      if (!nxtF) break;
+      const legKm = (cur && nxtF.coord) ? haversineKm(cur, nxtF.coord) : 2.5;
+      const legMin = Math.max(8, Math.round(legKm * 3.5));
+      ordered.push({ ...nxtF, legKm, legMin, estInMin: curMin + legMin, locked: false });
+      curMin += legMin + 45;
+      if (nxtF.coord) cur = nxtF.coord;
+    }
+  }
+
+  let totalKm = 0, totalTravelMin = 0;
+  const fmtM = (mins) => {
+    const mm = ((mins % 1440) + 1440) % 1440;
+    return `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`;
+  };
+  const items = ordered.map((it, i) => {
+    const legKm = it.legKm != null ? it.legKm : ((i === 0 ? haversineKm(origin, it.coord) : haversineKm(ordered[i-1].coord, it.coord)) || 2.5);
+    const legMin = it.legMin != null ? it.legMin : Math.max(8, Math.round(legKm * 3.5));
+    if (i > 0) { totalKm += legKm; totalTravelMin += legMin; }
+    const estIn = it.estInMin != null ? fmtM(it.estInMin) : '';
+    const estOut = it.estInMin != null ? fmtM(it.estInMin + 45) : '';
+    return { ...it, legKm: Math.round(legKm * 10) / 10, legMin, estIn, estOut };
+  });
+
+  window._lastOptRoute = { d, field: f, ordered: items.map(x => ({ raw: x.raw, addr: x.addr, coord: x.coord, q: buildMapQuery(x.addr, x.raw) })) };
+  return { d, field: f, items, totalKm: Math.round(totalKm * 10) / 10, totalTravelMin, mapUrl: buildMultiStopMapsUrl(window._lastOptRoute.ordered) };
+}
+
 function executeAiAction(action, data) {
   data = data || {};
   if (!action || action === 'NONE') return { feedback: '', mapUrl: '' };
@@ -7110,6 +7230,56 @@ function executeAiAction(action, data) {
       if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     });
     return { feedback: 'Đang đồng bộ dữ liệu mới nhất từ Google Sheet...', mapUrl: '' };
+  }
+
+  if (action === 'CHECK_MAIL') {
+    const mode = (data && data.mode === 'rentokil') ? 'rentokil' : 'all';
+    const limit = Math.min(20, Math.max(5, Number(data && data.limit) || 12));
+    fetchRecentGmailViaExec(mode, limit).then(res => {
+      const mails = Array.isArray(res.mails) ? res.mails : [];
+      const summary = mails.length
+        ? (`📬 ${mails.length} mail mới nhất (${mode === 'rentokil' ? 'Rentokil' : 'Hộp thư đến'}):\n` +
+           mails.slice(0, 8).map((m, idx) => `${idx + 1}. [${m.date || ''}] ${m.subject || '(không tiêu đề)'} — ${m.from || ''}`).join('\n'))
+        : 'Không có email mới phù hợp.';
+      aiAgent.messages.push({ role: 'bot', text: summary, mapUrl: '' });
+      if (res.stockSummary) aiAgent.messages.push({ role: 'sys', text: '✅ ' + res.stockSummary });
+      syncFromGoogleSheets(false);
+      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      speakAiVietnamese(`Đã kiểm tra Gmail, có ${mails.length} thư mới.`);
+    }).catch(err => {
+      aiAgent.messages.push({ role: 'bot', text: '⚠️ Chưa check được mail: ' + err.message, mapUrl: '' });
+      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+    });
+    return { feedback: 'Đang gọi Apps Script đọc Gmail...', mapUrl: '' };
+  }
+
+  if (action === 'PLAN_ROUTE') {
+    const d = (data && data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date)) ? data.date : getTodayISO();
+    const f = (data && data.shift === 'nt') ? 'nt' : 'dt';
+    const runPlan = (coord, srcLbl) => {
+      const plan = planSmartRouteForDay(d, f, coord);
+      if (!plan || !plan.items.length) {
+        aiAgent.messages.push({ role: 'bot', text: `Ngày ${fmtDate(d)} không có điểm nào trong ${f === 'nt' ? 'ca tối' : 'ca ngày'}.`, mapUrl: '' });
+      } else {
+        const lines = [
+          `🗺️ Lộ trình hợp lý ${f === 'nt' ? 'ca tối' : 'ca ngày'} (${fmtDate(d)}) • ~${plan.totalKm} km • di chuyển ~${plan.totalTravelMin}p (${srcLbl}):`,
+          ...plan.items.map((it, idx) => `${idx + 1}. ${it.name}${it.locked ? ' [Hẹn cứng]' : ''}${it.estIn ? ` (${it.estIn}–${it.estOut})` : ''}${idx > 0 ? ` • +${it.legKm}km` : ''}`)
+        ];
+        aiAgent.messages.push({ role: 'bot', text: lines.join('\n'), mapUrl: plan.mapUrl || '' });
+        aiAgent.messages.push({ role: 'sys', text: '💡 Bạn có thể nói "Lưu thứ tự này vào lịch" hoặc bấm nút bản đồ bên trên.' });
+      }
+      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+    };
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        pos => runPlan([pos.coords.latitude, pos.coords.longitude], 'GPS hiện tại'),
+        () => runPlan([20.9920, 105.8520], 'khu Tương Mai/HBT'),
+        { timeout: 2500, maximumAge: 60000 }
+      );
+    } else {
+      runPlan([20.9920, 105.8520], 'khu Tương Mai/HBT');
+    }
+    return { feedback: 'Đang phân tích lộ trình & giờ hẹn...', mapUrl: '' };
   }
 
   if (action === 'OPEN_TAB') {
@@ -7415,6 +7585,7 @@ async function sendAiPrompt(userText, audio) {
       '- FINISH_BOTTLE {code} (báo hết chai hóa chất đang dùng -> tự chuyển lô dự phòng lên làm lô chính & đồng bộ Sheet)',
       '- ADD_CHEM_LOT {code,lot,mode:"backup|replace"} (thêm số lô dự phòng hoặc thay lô đang dùng cho hóa chất & đồng bộ Sheet)',
       '- ADD_SCHEDULE {date,shift:"dt|nt",site} | REMOVE_SCHEDULE {date,shift:"dt|nt|all",site} (thêm hoặc hủy/xóa điểm khỏi lịch & đồng bộ Sheet)',
+      '- CHECK_MAIL {mode:"all|rentokil",limit:12} (đọc Gmail mới nhất qua Apps Script & quét kho) | PLAN_ROUTE {date,shift:"dt|nt"} (phân tích lộ trình ngắn nhất có tính giờ hẹn cứng & km)',
       '- SAVE_CONTACT {site,manager,phone,addr,note} (lưu hoặc cập nhật SĐT quản lý cơ sở & đồng bộ Sheet)',
       '- OPEN_TAB {tab:"work|chem|recs|more|overview", subTab:"schedule|checkin|contacts|parking|qr|report", date:"YYYY-MM-DD", query:""}',
       'QUY TẮC ĐIỀU HƯỚNG:',
@@ -7426,15 +7597,22 @@ async function sendAiPrompt(userText, audio) {
     ].join('\n');
 
     const parts = audio ? [{ inlineData: await toWav16k(audio) }, { text: 'Nghe và thực hiện.' }] : [{ text: userText }];
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [...history, { role: 'user', parts }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.35 }
-      })
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const reqBody = JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [...history, { role: 'user', parts }],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.35 }
     });
-    if (!res.ok) throw new Error(`API lỗi (${res.status}): ${(await res.text()).slice(0, 140)}`);
+    let res = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      res = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: reqBody });
+      if (res.ok || (res.status !== 503 && res.status !== 429 && res.status !== 500)) break;
+      await new Promise(r => setTimeout(r, 900 * (attempt + 1)));
+    }
+    if (!res || !res.ok) {
+      const errTxt = res ? (await res.text()).slice(0, 140) : 'không phản hồi';
+      throw new Error(`API lỗi (${res ? res.status : 'net'}): ${errTxt}`);
+    }
     const cand = (await res.json()).candidates[0];
     const raw = cand.content.parts.filter(p => !p.thought).map(p => p.text || '').join('');
     let out;
