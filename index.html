@@ -3942,6 +3942,7 @@ function openModal(html) {
   document.getElementById('modalBackdrop').classList.add('open');
 }
 function closeModal() {
+  stopAiVoiceRecognition();
   document.getElementById('modalBackdrop').classList.remove('open');
 }
 function onQrSearch(val) {
@@ -5076,23 +5077,25 @@ if (_cachedQrInit && Array.isArray(_cachedQrInit.items) && _cachedQrInit.items.l
 
 
 // ------------------------------------------------------------------
-// IN-APP AI VOICE AGENT (GEMINI API + WEB SPEECH API + 2-WAY SHEETS SYNC)
+// IN-APP AI VOICE AGENT v2 (OPEN MAP + HANDS-FREE WAKE WORD + 2-WAY SHEETS)
 // ------------------------------------------------------------------
 const AI_AGENT_CFG_KEY = 'rentokil_vinh_ai_agent_cfg_v1';
 const DEFAULT_AI_AGENT_CFG = {
-  apiKey: 'AIzaSyBESs9ZRW_R7t2CElqOft-ukV8cIkPKbFs',
+  apiKey: '', // Nhập trong nút ⚙️ (lưu riêng trên máy, không lộ lên GitHub)
   model: 'gemini-3.5-flash-lite',
-  speakReply: true
+  speakReply: true,
+  handsFree: false
 };
 
 let aiAgent = {
   messages: [
-    { role: 'bot', text: 'Chào Vinh! Bấm nút 🎙️ để nói lệnh trực tiếp (VD: "Hôm nay đi đâu?", "Ghi gửi xe Mvillage 10k từ 10h đến 11h", "Nhập thêm 1000ml Bithor", "Tồn kho nào sắp hết?").' }
+    { role: 'bot', text: 'Chào Vinh! Bấm 🎙️ để nói lệnh, hoặc bật 🎧 Rảnh tay để tự nghe & tự trả lời liên tục (VD: "Mở map đến Bệnh viện Lạc Việt", "Ghi gửi xe Mvillage 10k", "Tồn kho nào sắp hết?").' }
   ],
   busy: false,
   listening: false,
   recognition: null,
-  cfgOpen: false
+  cfgOpen: false,
+  silenceTimer: null
 };
 
 function loadAiAgentCfg() {
@@ -5104,6 +5107,7 @@ function loadAiAgentCfg() {
       if (saved && typeof saved.apiKey === 'string' && saved.apiKey.trim()) out.apiKey = saved.apiKey.trim();
       if (saved && typeof saved.model === 'string' && saved.model.trim()) out.model = saved.model.trim();
       if (saved && typeof saved.speakReply === 'boolean') out.speakReply = saved.speakReply;
+      if (saved && typeof saved.handsFree === 'boolean') out.handsFree = saved.handsFree;
     }
   } catch (e) {}
   return out;
@@ -5114,26 +5118,44 @@ function saveAiAgentCfg(cfg) {
 
 function openAiAgentModal() {
   renderAiAgentModal();
+  const cfg = loadAiAgentCfg();
+  if (cfg.handsFree && !aiAgent.listening && !aiAgent.busy) {
+    setTimeout(() => startAiVoiceRecognition(true), 250);
+  }
+}
+
+function stopAiVoiceRecognition() {
+  clearTimeout(aiAgent.silenceTimer);
+  aiAgent.listening = false;
+  if (aiAgent.recognition) {
+    try { aiAgent.recognition.onend = null; aiAgent.recognition.stop(); } catch (e) {}
+    aiAgent.recognition = null;
+  }
 }
 
 function renderAiAgentModal() {
   const cfg = loadAiAgentCfg();
   const quickCmds = [
+    'Mở map đến Bệnh viện Lạc Việt',
     'Hôm nay tôi có lịch đi những đâu?',
-    'Tồn kho hóa chất nào đang thiếu hoặc âm?',
-    'Tổng kết giờ làm và tiền gửi xe tháng này',
-    'Ghi gửi xe Mvillage Hồ Gươm 10k từ 10h00 đến 11h00'
+    'Tồn kho hóa chất nào đang thiếu?',
+    'Ghi gửi xe Mvillage Hồ Gươm 10k'
   ];
 
-  const logHtml = aiAgent.messages.map(m =>
-    `<div class="ai-msg ${m.role}">${esc(m.text)}</div>`
-  ).join('') + (aiAgent.busy ? '<div class="ai-msg bot" style="opacity:0.75">⏳ Đang phân tích &amp; xử lý...</div>' : '');
+  const logHtml = aiAgent.messages.map(m => {
+    let extra = '';
+    if (m.mapUrl) {
+      extra = `<div style="margin-top:6px"><a class="btn btn-teal btn-sm" style="text-decoration:none;width:100%" href="${esc(m.mapUrl)}" target="_blank" rel="noopener">🛵 Mở Google Maps dẫn đường ngay</a></div>`;
+    }
+    return `<div class="ai-msg ${m.role}">${esc(m.text)}${extra}</div>`;
+  }).join('') + (aiAgent.busy ? '<div class="ai-msg bot" style="opacity:0.75">⏳ Đang phân tích &amp; xử lý...</div>' : '');
 
   openModal(`
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
-      <h3 style="margin:0;color:var(--navy);font-size:15px">🎙️ Trợ lý AI Giọng Nói</h3>
-      <div style="display:flex;gap:6px;align-items:center">
-        <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="toggleAiSpeak()">${cfg.speakReply ? '🔊 Đang bật đọc' : '🔇 Tắt đọc'}</button>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+      <h3 style="margin:0;color:var(--navy);font-size:15px">🎙️ Trợ lý AI</h3>
+      <div style="display:flex;gap:5px;align-items:center">
+        <button type="button" class="btn ${cfg.handsFree ? 'btn-teal' : 'btn-outline'} btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="toggleAiHandsFree()">${cfg.handsFree ? '🎧 Rảnh tay: BẬT' : '🎧 Rảnh tay'}</button>
+        <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="toggleAiSpeak()">${cfg.speakReply ? '🔊 Đọc' : '🔇 Tắt'}</button>
         <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="aiAgent.cfgOpen=!aiAgent.cfgOpen;renderAiAgentModal()">⚙️</button>
       </div>
     </div>
@@ -5141,7 +5163,7 @@ function renderAiAgentModal() {
     ${aiAgent.cfgOpen ? `
       <div class="card" style="background:#F8FAFC;padding:10px;margin-bottom:10px">
         <div class="field" style="margin-bottom:6px">
-          <label>Gemini API Key</label>
+          <label>Gemini API Key (lưu riêng trên điện thoại)</label>
           <input type="text" id="ai-cfg-key" value="${esc(cfg.apiKey)}" placeholder="AIzaSy...">
         </div>
         <div class="field" style="margin-bottom:8px">
@@ -5150,7 +5172,7 @@ function renderAiAgentModal() {
         </div>
         <div class="btn-row">
           <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="saveAiCfgFromModal()">Lưu cấu hình</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="aiAgent.messages=[aiAgent.messages[0]];aiAgent.cfgOpen=false;renderAiAgentModal()">Xóa lịch sử chat</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="aiAgent.messages=[aiAgent.messages[0]];aiAgent.cfgOpen=false;renderAiAgentModal()">Xóa chat</button>
         </div>
       </div>
     ` : ''}
@@ -5170,12 +5192,28 @@ function renderAiAgentModal() {
     </div>
 
     <div class="muted" style="text-align:center">
-      ${aiAgent.listening ? '🔴 Đang thu âm giọng nói tiếng Việt — nói xong dừng 1 giây app tự gửi' : 'Tự động lưu vào App &amp; đồng bộ 2 chiều lên Google Sheets'}
+      ${cfg.handsFree
+        ? (aiAgent.listening ? '🎧 Chế độ Rảnh tay đang nghe liên tục — nói xong dừng 1 giây là tự gửi & tự đọc' : '🎧 Chế độ Rảnh tay đang BẬT (tự nghe lại sau khi AI đọc xong)')
+        : (aiAgent.listening ? '🔴 Đang thu âm — nói xong dừng 1 giây app tự gửi' : 'Bật "🎧 Rảnh tay" để nói chuyện liên tục không cần bấm nút')}
     </div>
   `);
 
   const logEl = document.getElementById('aiChatLog');
   if (logEl) logEl.scrollTop = logEl.scrollHeight;
+}
+
+function toggleAiHandsFree() {
+  const cfg = loadAiAgentCfg();
+  cfg.handsFree = !cfg.handsFree;
+  saveAiAgentCfg(cfg);
+  if (cfg.handsFree) {
+    showToast('Đã bật chế độ Rảnh tay — cứ nói trực tiếp!');
+    startAiVoiceRecognition(true);
+  } else {
+    stopAiVoiceRecognition();
+    showToast('Đã tắt chế độ Rảnh tay');
+    renderAiAgentModal();
+  }
 }
 
 function toggleAiSpeak() {
@@ -5200,44 +5238,69 @@ function saveAiCfgFromModal() {
   renderAiAgentModal();
 }
 
-function speakAiVietnamese(text) {
+function speakAiVietnamese(text, onDone) {
   const cfg = loadAiAgentCfg();
-  if (!cfg.speakReply || !window.speechSynthesis || !text) return;
+  if (!cfg.speakReply || !window.speechSynthesis || !text) {
+    if (onDone) onDone();
+    return;
+  }
   try {
     window.speechSynthesis.cancel();
     const clean = String(text).replace(/[*_`#]/g, '').replace(/\n+/g, '. ');
     const ut = new SpeechSynthesisUtterance(clean);
     ut.lang = 'vi-VN';
     ut.rate = 1.05;
+    ut.onend = () => { if (onDone) onDone(); };
+    ut.onerror = () => { if (onDone) onDone(); };
     window.speechSynthesis.speak(ut);
-  } catch (e) {}
+  } catch (e) {
+    if (onDone) onDone();
+  }
 }
 
 function toggleAiVoiceInput() {
+  if (aiAgent.listening) {
+    stopAiVoiceRecognition();
+    renderAiAgentModal();
+    return;
+  }
+  startAiVoiceRecognition(loadAiAgentCfg().handsFree);
+}
+
+function startAiVoiceRecognition(isHandsFree) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    showToast('Trình duyệt chưa hỗ trợ thu âm trực tiếp — hãy dùng nút Micro trên bàn phím điện thoại');
+    showToast('Trình duyệt chưa hỗ trợ thu âm trực tiếp — hãy dùng nút Micro trên bàn phím');
     const inp = document.getElementById('aiPromptInput');
     if (inp) inp.focus();
     return;
   }
-  if (aiAgent.listening && aiAgent.recognition) {
-    try { aiAgent.recognition.stop(); } catch (e) {}
-    aiAgent.listening = false;
-    renderAiAgentModal();
-    return;
-  }
+  stopAiVoiceRecognition();
 
   try {
     const rec = new SR();
     rec.lang = 'vi-VN';
     rec.interimResults = true;
-    rec.continuous = false;
+    rec.continuous = !!isHandsFree;
     aiAgent.recognition = rec;
     aiAgent.listening = true;
-    renderAiAgentModal();
+    if (document.getElementById('modalBackdrop').classList.contains('open')) {
+      renderAiAgentModal();
+    }
 
     let finalTranscript = '';
+    let sentAlready = false;
+
+    const triggerAutoSend = (txt) => {
+      const cleaned = String(txt || '').trim()
+        .replace(/^(?:hey\s+siri|ok\s+google|trợ\s+lý\s+ơi|ê\s+trợ\s+lý|alo\s+trợ\s+lý)[,.\s]*/i, '')
+        .trim();
+      if (!cleaned || sentAlready) return;
+      sentAlready = true;
+      stopAiVoiceRecognition();
+      sendAiPrompt(cleaned);
+    };
+
     rec.onresult = (ev) => {
       let interim = '';
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
@@ -5245,22 +5308,46 @@ function toggleAiVoiceInput() {
         if (ev.results[i].isFinal) finalTranscript += t + ' ';
         else interim += t;
       }
+      const combined = (finalTranscript + interim).trim();
       const inp = document.getElementById('aiPromptInput');
-      if (inp) inp.value = (finalTranscript + interim).trim();
+      if (inp) inp.value = combined;
+
+      clearTimeout(aiAgent.silenceTimer);
+      if (combined) {
+        aiAgent.silenceTimer = setTimeout(() => {
+          triggerAutoSend(combined);
+        }, 1200);
+      }
     };
+
     rec.onerror = (ev) => {
       aiAgent.listening = false;
-      renderAiAgentModal();
-      if (ev.error === 'not-allowed') showToast('Hãy cấp quyền Micro cho trình duyệt để nói lệnh');
-      else if (ev.error !== 'no-speech') showToast('Lỗi thu âm: ' + ev.error);
+      if (ev.error === 'not-allowed') {
+        const c = loadAiAgentCfg(); c.handsFree = false; saveAiAgentCfg(c);
+        showToast('Hãy cấp quyền Micro cho trình duyệt để dùng giọng nói');
+      } else if (ev.error !== 'no-speech' && ev.error !== 'aborted') {
+        showToast('Lỗi thu âm: ' + ev.error);
+      }
+      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     };
+
     rec.onend = () => {
-      const wasListening = aiAgent.listening;
-      aiAgent.listening = false;
+      clearTimeout(aiAgent.silenceTimer);
       const textToSend = finalTranscript.trim() || ((document.getElementById('aiPromptInput') || {}).value || '').trim();
-      if (wasListening && textToSend) {
-        sendAiPrompt(textToSend);
-      } else {
+      aiAgent.listening = false;
+      if (!sentAlready && textToSend) {
+        triggerAutoSend(textToSend);
+        return;
+      }
+      // Nếu bật Rảnh tay & modal vẫn đang mở & AI không bận -> tự bật nghe lại
+      const modalOpen = document.getElementById('modalBackdrop').classList.contains('open');
+      if (loadAiAgentCfg().handsFree && modalOpen && !aiAgent.busy && !sentAlready) {
+        setTimeout(() => {
+          if (loadAiAgentCfg().handsFree && document.getElementById('modalBackdrop').classList.contains('open') && !aiAgent.busy) {
+            startAiVoiceRecognition(true);
+          }
+        }, 400);
+      } else if (modalOpen) {
         renderAiAgentModal();
       }
     };
@@ -5268,7 +5355,7 @@ function toggleAiVoiceInput() {
   } catch (e) {
     aiAgent.listening = false;
     showToast('Không bật được Micro: ' + e.message);
-    renderAiAgentModal();
+    if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
   }
 }
 
@@ -5276,6 +5363,7 @@ function submitAiInput() {
   const inp = document.getElementById('aiPromptInput');
   const txt = inp ? inp.value.trim() : '';
   if (!txt || aiAgent.busy) return;
+  stopAiVoiceRecognition();
   sendAiPrompt(txt);
 }
 
@@ -5312,12 +5400,30 @@ function buildLocalAppContextForAi() {
 }
 
 function executeAiAction(action, data) {
-  if (!action || action === 'NONE' || !data) return '';
+  if (!action || action === 'NONE' || !data) return { feedback: '', mapUrl: '' };
+
+  if (action === 'OPEN_MAP') {
+    const site = String(data.site || '').trim();
+    const addr = String(data.address || '').trim() || findSiteAddressFromPdf(site);
+    const mapUrl = buildGoogleMapsUrl(addr, site);
+    if (!mapUrl) return { feedback: 'Chưa xác định được địa điểm cần dẫn đường.', mapUrl: '' };
+    setTimeout(() => {
+      if (mapUrl.startsWith('google.navigation:') || mapUrl.startsWith('comgooglemaps:')) {
+        window.location.href = mapUrl;
+      } else {
+        window.open(mapUrl, '_blank', 'noopener');
+      }
+    }, 350);
+    return {
+      feedback: `Đang mở Google Maps (xe máy) đến: ${site}${addr ? ' (' + addr + ')' : ''}`,
+      mapUrl
+    };
+  }
 
   if (action === 'ADD_PARKING') {
     const d = data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date) ? data.date : getTodayISO();
     const site = String(data.site || '').trim();
-    if (!site) return 'Thiếu tên địa điểm gửi xe.';
+    if (!site) return { feedback: 'Thiếu tên địa điểm gửi xe.', mapUrl: '' };
     const fee = Number(data.fee) || 10000;
     const nextId = Math.max(0, ...state.parking.map(p => p.id)) + 1;
     state.parking.push({
@@ -5332,26 +5438,26 @@ function executeAiAction(action, data) {
     saveState();
     renderCurrent();
     queueWriteSync(['parking']);
-    return `Đã ghi gửi xe: ${site} (${fmtVnd(fee)}) ngày ${fmtDate(d)} & đang đồng bộ Sheet.`;
+    return { feedback: `Đã ghi gửi xe: ${site} (${fmtVnd(fee)}) ngày ${fmtDate(d)} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
   if (action === 'UPDATE_INVENTORY') {
     const code = String(data.code || '').trim().toUpperCase();
     const cd = CHEM_DEFS.find(c => c.code.toUpperCase() === code || c.key.toUpperCase() === code);
-    if (!cd) return `Không tìm thấy mã vật tư "${code}".`;
+    if (!cd) return { feedback: `Không tìm thấy mã vật tư "${code}".`, mapUrl: '' };
     const curIn = Number(state.inventory[cd.key]) || 0;
     const newIn = data.setQty != null ? Math.max(0, Number(data.setQty) || 0) : Math.max(0, curIn + (Number(data.addQty) || 0));
     state.inventory[cd.key] = newIn;
     saveState();
     renderCurrent();
     queueWriteSync(['inventory']);
-    return `Đã cập nhật Tổng nhập ${cd.short} (${cd.code}): ${curIn} → ${newIn} ${cd.unit} & đang đồng bộ Sheet.`;
+    return { feedback: `Đã cập nhật Tổng nhập ${cd.short} (${cd.code}): ${curIn} → ${newIn} ${cd.unit} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
   if (action === 'ADD_SCHEDULE') {
     const d = data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date) ? data.date : getTodayISO();
     const site = String(data.site || '').trim();
-    if (!site) return 'Thiếu tên điểm cần thêm vào lịch.';
+    if (!site) return { feedback: 'Thiếu tên điểm cần thêm vào lịch.', mapUrl: '' };
     const field = data.shift === 'nt' ? 'nt' : 'dt';
     let sc = state.schedules.find(x => x.d === d);
     if (!sc) {
@@ -5364,7 +5470,7 @@ function executeAiAction(action, data) {
     saveState();
     renderCurrent();
     queueWriteSync(['schedules']);
-    return `Đã thêm "${site}" vào ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} & đang đồng bộ Sheet.`;
+    return { feedback: `Đã thêm "${site}" vào ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
   if (action === 'OPEN_TAB') {
@@ -5372,10 +5478,10 @@ function executeAiAction(action, data) {
     if (valid.includes(data.tab)) {
       closeModal();
       switchTab(data.tab);
-      return '';
+      return { feedback: '', mapUrl: '' };
     }
   }
-  return '';
+  return { feedback: '', mapUrl: '' };
 }
 
 async function sendAiPrompt(userText) {
@@ -5388,7 +5494,7 @@ async function sendAiPrompt(userText) {
   }
   if (!navigator.onLine) {
     aiAgent.messages.push({ role: 'user', text: userText });
-    aiAgent.messages.push({ role: 'bot', text: '⚠️ Đang mất mạng nên chưa gọi được AI. Bạn có thể nhập thủ công trên App, khi có mạng App sẽ tự đồng bộ.' });
+    aiAgent.messages.push({ role: 'bot', text: '⚠️ Đang mất mạng nên chưa gọi được AI.' });
     renderAiAgentModal();
     return;
   }
@@ -5411,11 +5517,12 @@ async function sendAiPrompt(userText) {
       'BẮT BUỘC TRẢ VỀ ĐÚNG JSON THUẦN:',
       '{"reply":"Câu trả lời tiếng Việt ngắn gọn","action":"NONE","data":{}}',
       'Các action hỗ trợ:',
+      '- Mở Google Maps dẫn đường xe máy đến 1 địa điểm (VD: "bật map đến bệnh viện Lạc Việt", "dẫn đường đến Mvillage"): action="OPEN_MAP", data={"site":"Tên đầy đủ địa điểm","address":"Địa chỉ nếu biết"}',
       '- Ghi gửi xe: action="ADD_PARKING", data={"date":"YYYY-MM-DD","site":"Tên địa điểm","inTime":"10h00","outTime":"11h00","fee":10000,"note":""}',
-      '- Cộng thêm hoặc đặt lại số nhập kho: action="UPDATE_INVENTORY", data={"code":"BIT|KCS|PRO|MXT|OPC|ADV|MAA|RDO|STS|TPC|RAS|RAL|HOI|LMC|DCG|LS1/LS2","addQty":1000} (hoặc "setQty" nếu bảo đặt thành X)',
-      '- Thêm điểm vào lịch làm việc: action="ADD_SCHEDULE", data={"date":"YYYY-MM-DD","shift":"dt|nt","site":"Tên điểm (kèm giờ nếu có)"}',
+      '- Cộng thêm hoặc đặt lại số nhập kho: action="UPDATE_INVENTORY", data={"code":"BIT|KCS|PRO|MXT|OPC|ADV|MAA|RDO|STS|TPC|RAS|RAL|HOI|LMC|DCG|LS1/LS2","addQty":1000} (hoặc "setQty")',
+      '- Thêm điểm vào lịch làm việc: action="ADD_SCHEDULE", data={"date":"YYYY-MM-DD","shift":"dt|nt","site":"Tên điểm"}',
       '- Mở tab trong app: action="OPEN_TAB", data={"tab":"overview|work|chem|recs|more"}',
-      '- Nếu chỉ hỏi thông tin / phân tích: action="NONE", data={}'
+      '- Nếu chỉ hỏi thông tin: action="NONE", data={}'
     ].join('\n');
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
@@ -5439,15 +5546,25 @@ async function sendAiPrompt(userText) {
     const parsed = JSON.parse(rawText);
 
     const replyTxt = parsed.reply || 'Đã xử lý xong yêu cầu của bạn.';
-    const actFeedback = executeAiAction(parsed.action, parsed.data);
+    const actRes = executeAiAction(parsed.action, parsed.data);
 
-    aiAgent.messages.push({ role: 'bot', text: replyTxt });
-    if (actFeedback) aiAgent.messages.push({ role: 'sys', text: '✅ ' + actFeedback });
-    speakAiVietnamese(replyTxt);
-  } catch (err) {
-    aiAgent.messages.push({ role: 'bot', text: '⚠️ Lỗi Trợ lý AI: ' + err.message });
-  } finally {
+    aiAgent.messages.push({ role: 'bot', text: replyTxt, mapUrl: actRes.mapUrl || '' });
+    if (actRes.feedback) aiAgent.messages.push({ role: 'sys', text: '✅ ' + actRes.feedback });
+
     aiAgent.busy = false;
+    if (document.getElementById('modalBackdrop').classList.contains('open')) {
+      renderAiAgentModal();
+    }
+
+    speakAiVietnamese(replyTxt, () => {
+      // Nếu bật Rảnh tay & không phải vừa chuyển sang app Maps -> tự mở lại mic nghe câu tiếp theo
+      if (loadAiAgentCfg().handsFree && parsed.action !== 'OPEN_MAP' && document.getElementById('modalBackdrop').classList.contains('open')) {
+        setTimeout(() => startAiVoiceRecognition(true), 350);
+      }
+    });
+  } catch (err) {
+    aiAgent.busy = false;
+    aiAgent.messages.push({ role: 'bot', text: '⚠️ Lỗi Trợ lý AI: ' + err.message });
     if (document.getElementById('modalBackdrop').classList.contains('open')) {
       renderAiAgentModal();
     }
