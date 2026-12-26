@@ -917,6 +917,142 @@ const PREV_STORAGE_KEY = 'rentokil_vinh_t12_2026_v17';
 const QR_IMG_CACHE_NAME = 'rentokil-qr-images-v1';
 const OUTBOX_KEY = 'rentokil_vinh_outbox_v1';
 const MASTER_SHEET_NAME = 'Tong_Hop_Cong_Viec_Rentokil_T12_2026_Nguyen_Huy_Vinh';
+const PDF_IDB_NAME = 'rentokil_pdf_files_v1';
+const PDF_IDB_STORE = 'pdfs';
+const PDF_DRIVE_FOLDER_URL = 'https://drive.google.com/drive/folders/1nN6bYHVqWTuqdNz8rZ-bzEyZdGY_VRbV';
+const PRELOADED_PDF_LINKS = {"24.12.26-tongwei.pdf":"https://drive.google.com/file/d/1X9OGHT_khW5btAL8tXVNN4cJgxYkOKG0/view?usp=drivesdk","24.12.26-stb.pdf":"https://drive.google.com/file/d/1CuQL0E6HhhsRKUVQ4zXZeZrbqRqoxEgx/view?usp=drivesdk","24.12.26-BV lạc việt.pdf":"https://drive.google.com/file/d/1XyHAXVWbFhjEQQ36B3C1t-TbQosYJqp_/view?usp=drivesdk","24.12.2026-BV lạc việt.pdf":"https://drive.google.com/file/d/1XyHAXVWbFhjEQQ36B3C1t-TbQosYJqp_/view?usp=drivesdk","24.12.26-Tea.pdf":"https://drive.google.com/file/d/1OIjAaJkva_yrH9zYNBUYVBGbT3eaz90C/view?usp=drivesdk","24.12.2026-Tea.pdf":"https://drive.google.com/file/d/1OIjAaJkva_yrH9zYNBUYVBGbT3eaz90C/view?usp=drivesdk","24.12.26-Bồdechay.pdf":"https://drive.google.com/file/d/1Q3M94UXPRSzZ-0DVTGC9ez5nX4htJ5sF/view?usp=drivesdk","24.12.2026-Bồdechay.pdf":"https://drive.google.com/file/d/1Q3M94UXPRSzZ-0DVTGC9ez5nX4htJ5sF/view?usp=drivesdk","24.12.2026-Gom.pdf":"https://drive.google.com/file/d/1aEg4KVGexRipA022VCwk6Ky4mVGN1KjL/view?usp=drivesdk","23.12.26-TCFH.pdf":"https://drive.google.com/file/d/1bZC7w3wpLqowXmXMq2OSoobpS8yGQXjA/view?usp=drivesdk","19.12.2026-Nhakhachthanhnien.pdf":"https://drive.google.com/file/d/1BPcsC0ZPfH_BbcPhMBkfi-MD7yvuQo0G/view?usp=drivesdk","18.12.26-Toànhà VP.pdf":"https://drive.google.com/file/d/1Jzvw78QZXOLN65oiTmkyU7Sa6jD71VFF/view?usp=drivesdk","14.12.26-Lasita hàng thùng.pdf":"https://drive.google.com/file/d/1JAQbaMfnWKbbmThkYu4kfEqalsgSFDmZ/view?usp=drivesdk","14.12.26-sincetea.pdf":"https://drive.google.com/file/d/1VXag5n-hB-EeMAbHFsvyMxavLETk0oMi/view?usp=drivesdk","10.11.26-gom.pdf":"https://drive.google.com/file/d/1DZY1LUeIYBhoz_MouG0795mamtYZ_CAX/view?usp=drivesdk","9.12.26-Cicrl k.pdf":"https://drive.google.com/file/d/15aJrxAkDRi9FHLDdafK8cknvT_RuRRRb/view?usp=drivesdk","8.12.26-tljquangtrung.pdf":"https://drive.google.com/file/d/1hWtp1J6hvfabEVKkQ4_j7t1BT1IsT2jx/view?usp=drivesdk","7.12.26-GS25 hàng dầu.pdf":"https://drive.google.com/file/d/1naZ05UesLcDSEzGbC7xAE6lP3f69OeH_/view?usp=drivesdk","7.12.26-VNVC Minh Khai.pdf":"https://drive.google.com/file/d/14aQQRZQVINlPAuAUxZaUn_jbGjJdVmM9/view?usp=drivesdk","4.12.26-Lasita.pdf":"https://drive.google.com/file/d/1V-_gCvGmhtSzLznkPvHBpRMK37hL7VUL/view?usp=drivesdk","2.12.26-Millage Hồ Gươm.pdf":"https://drive.google.com/file/d/1woegBGPtcopyF6JbKA8rUTRZC9tEcZtH/view?usp=drivesdk","1.12.26-KS Conifer Hà Nội.pdf":"https://drive.google.com/file/d/12qO3blUjQWXL1bktaaqAD-vWyUlxSqSU/view?usp=drivesdk","1.12.26-Unicb.pdf":"https://drive.google.com/file/d/1PZpkgXP0YoQsuElQO_97elXXaf98qy0a/view?usp=drivesdk"};
+let _localPdfIds = new Set();
+
+function openPdfDb() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+    const req = indexedDB.open(PDF_IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(PDF_IDB_STORE)) db.createObjectStore(PDF_IDB_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function saveLocalPdfBlob(visitId, file, stdName) {
+  const db = await openPdfDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PDF_IDB_STORE, 'readwrite');
+    tx.objectStore(PDF_IDB_STORE).put({ name: stdName || file.name, blob: file, savedAt: Date.now() }, String(visitId));
+    tx.oncomplete = () => { _localPdfIds.add(String(visitId)); resolve(); };
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function getLocalPdfRecord(visitId) {
+  const db = await openPdfDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(PDF_IDB_STORE, 'readonly');
+    const req = tx.objectStore(PDF_IDB_STORE).get(String(visitId));
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function deleteLocalPdfBlob(visitId) {
+  try {
+    const db = await openPdfDb();
+    await new Promise((resolve) => {
+      const tx = db.transaction(PDF_IDB_STORE, 'readwrite');
+      tx.objectStore(PDF_IDB_STORE).delete(String(visitId));
+      tx.oncomplete = () => { _localPdfIds.delete(String(visitId)); resolve(); };
+      tx.onerror = () => resolve();
+    });
+  } catch (e) {}
+}
+async function loadLocalPdfKeys() {
+  try {
+    const db = await openPdfDb();
+    const keys = await new Promise((resolve) => {
+      const tx = db.transaction(PDF_IDB_STORE, 'readonly');
+      const req = tx.objectStore(PDF_IDB_STORE).getAllKeys();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => resolve([]);
+    });
+    _localPdfIds = new Set(keys.map(String));
+    if (ui.tab === 'work') renderWork(computeAnalytics());
+  } catch (e) {}
+}
+function getStdPdfName(v) {
+  if (!v) return '';
+  const d = String(v.d || '').trim();
+  let datePart = '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    const [y, m, day] = d.split('-');
+    datePart = `${day}.${m}.${y.slice(2)}`;
+  }
+  const site = String(v.n || 'Bien_Ban').trim().replace(/[\\/:*?"<>|]/g, '-');
+  const shiftTag = v.s === 'T' ? ' (Ca toi)' : '';
+  return datePart ? `${datePart} - ${site}${shiftTag}.pdf` : `${site}${shiftTag}.pdf`;
+}
+
+function getVisitPdfDriveUrl(v) {
+  if (!v) return '';
+  if (v.pdfUrl && String(v.pdfUrl).trim()) return String(v.pdfUrl).trim();
+  const fn = String(v.f || '').trim();
+  if (fn && PRELOADED_PDF_LINKS[fn]) return PRELOADED_PDF_LINKS[fn];
+  if (fn && fn.toLowerCase().endsWith('.pdf')) {
+    return 'https://drive.google.com/drive/search?q=' + encodeURIComponent(fn);
+  }
+  return '';
+}
+function triggerAttachPdf(visitId) {
+  let inp = document.getElementById('hidden-pdf-picker');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.type = 'file';
+    inp.id = 'hidden-pdf-picker';
+    inp.accept = 'application/pdf,.pdf';
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+  }
+  inp.value = '';
+  inp.onchange = async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    try {
+      const v = state.visits.find(x => x.id === visitId);
+      const stdName = v ? getStdPdfName(v) : file.name;
+      await saveLocalPdfBlob(visitId, file, stdName);
+      if (v) {
+        v.f = stdName;
+        saveState();
+      }
+      showToast('Đã đính kèm: ' + stdName);
+      renderCurrent();
+    } catch (e) {
+      showToast('Không lưu được file PDF trên trình duyệt này');
+    }
+  };
+  inp.click();
+}
+async function openVisitPdf(visitId) {
+  const v = state.visits.find(x => x.id === visitId);
+  if (!v) return;
+  // 1. Ưu tiên mở file PDF đã đính kèm offline trên máy (IndexedDB)
+  if (_localPdfIds.has(String(visitId))) {
+    try {
+      const rec = await getLocalPdfRecord(visitId);
+      if (rec && rec.blob) {
+        const url = URL.createObjectURL(rec.blob);
+        window.open(url, '_blank', 'noopener');
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        return;
+      }
+    } catch (e) {}
+  }
+  // 2. Mở link Google Drive (trực tiếp hoặc tìm kiếm đúng tên file)
+  const dUrl = getVisitPdfDriveUrl(v);
+  if (dUrl) {
+    window.open(dUrl, '_blank', 'noopener');
+    return;
+  }
+  showToast('Điểm này chưa có file PDF — bấm 📎 Kèm PDF để gắn file');
+}
 
 const CHEM_DEFS = [{"key":"bit","name":"Bithor Dual Action Insecticide","short":"Bithor","cat":"chem","group":"Hóa chất phun","code":"BIT","unit":"ml","pack":""},{"key":"kcs","name":"Cyper Super 600EC","short":"Cyper Super","cat":"chem","group":"Hóa chất phun","code":"KCS","unit":"ml","pack":""},{"key":"pro","name":"Perado 50EC","short":"Perado","cat":"chem","group":"Hóa chất phun","code":"PRO","unit":"ml","pack":""},{"key":"mxt","name":"Maxxthor","short":"Maxxthor","cat":"chem","group":"Hóa chất phun","code":"MXT","unit":"ml","pack":""},{"key":"opc","name":"Optigard C Bait","short":"Optigard Bả gián","cat":"chem","group":"Bả gián","code":"OPC","unit":"g","pack":"tuyp30"},{"key":"adv","name":"Advion Cockroach Gel","short":"Advion Gel","cat":"chem","group":"Bả gián","code":"ADV","unit":"g","pack":"tuyp30"},{"key":"maa","name":"Maxforce Quantum","short":"Maxforce Quantum","cat":"chem","group":"Bả kiến","code":"MAA","unit":"g","pack":"tuyp30"},{"key":"rdo","name":"Rado Ruồi Xanh","short":"Rado Ruồi","cat":"chem","group":"Bả ruồi","code":"RDO","unit":"g","pack":""},{"key":"sts","name":"Storm 0.005% Block Bait (viên 20g)","short":"Storm (20g)","cat":"chem","group":"Bả chuột","code":"STS","unit":"g","pack":"vien20"},{"key":"tpc","name":"Keo Chuột Trapcoll ABS","short":"Keo Trapcoll","cat":"supply","group":"Vật tư chuột","code":"TPC","unit":"g","pack":"tuyp135"},{"key":"ras","name":"Khay Chuột Nhỏ ABS","short":"Khay Chuột Nhỏ","cat":"supply","group":"Vật tư chuột","code":"RAS","unit":"pcs","pack":""},{"key":"ral","name":"Khay Chuột Lớn ABS","short":"Khay Chuột Lớn","cat":"supply","group":"Vật tư chuột","code":"RAL","unit":"pcs","pack":""},{"key":"hoi","name":"Bẫy Gián HoiHoi","short":"Bẫy Gián HoiHoi","cat":"supply","group":"Bẫy gián","code":"HOI","unit":"pcs","pack":""},{"key":"lmc","name":"Bảng Keo Đèn Lumnia Compact","short":"Keo Lumn Compact","cat":"supply","group":"Bảng keo đèn","code":"LMC","unit":"pcs","pack":""},{"key":"dcg","name":"Bảng Keo Cento","short":"Keo Cento","cat":"supply","group":"Bảng keo đèn","code":"DCG","unit":"pcs","pack":""},{"key":"ls","name":"Bảng Keo Đèn Lumnia Slim","short":"Keo Lumn Slim","cat":"supply","group":"Bảng keo đèn","code":"LS1/LS2","unit":"pcs","pack":""}];
 const INITIAL_INVENTORY = {"bit":1600,"kcs":2000,"pro":240,"mxt":0,"opc":0,"adv":0,"maa":0,"rdo":0,"sts":1000,"tpc":2295,"ras":110,"ral":10,"hoi":24,"lmc":20,"dcg":10,"ls":10};
@@ -962,6 +1098,7 @@ let state = loadState();
 let ui = {
   tab: 'overview',
   workSubTab: 'schedule',
+  workMonth: getTodayISO().slice(0, 7),
   contactDate: '',
   contactMode: 'day',
   contactSearch: '',
@@ -1442,12 +1579,39 @@ function selectBar(d) {
 // ------------------------------------------------------------------
 // TAB 2: LỊCH LÀM VIỆC (GỘP LỊCH CA + CHECK-IN)
 // ------------------------------------------------------------------
+function getAvailableWorkMonths(A) {
+  const set = new Set([getTodayISO().slice(0, 7)]);
+  A.daySummaries.forEach(x => { if (x.d && x.d.length >= 7) set.add(x.d.slice(0, 7)); });
+  state.visits.forEach(v => { if (v.d && v.d.length >= 7) set.add(v.d.slice(0, 7)); });
+  if (ui.workMonth && ui.workMonth !== 'all') set.add(ui.workMonth);
+  return Array.from(set).sort().reverse();
+}
+function fmtMonthVN(ym) {
+  if (!ym || ym === 'all') return 'Tất cả các tháng';
+  const [y, m] = ym.split('-');
+  return `Tháng ${m}/${y}`;
+}
 function renderWork(A) {
+  const curM = ui.workMonth || getTodayISO().slice(0, 7);
+  const months = getAvailableWorkMonths(A);
+  const schedInMonth = curM === 'all' ? A.daySummaries : A.daySummaries.filter(x => (x.d || '').startsWith(curM));
+  const visitsInMonth = curM === 'all' ? state.visits : state.visits.filter(v => (v.d || '').startsWith(curM));
   const savedCnt = Object.values(state.contacts || {}).filter(c => c && (c.manager || c.phone)).length;
+
+  const monthBarHtml = ui.workSubTab !== 'contacts' ? `
+    <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc tháng / năm:</span>
+      <select aria-label="Lọc theo tháng năm" onchange="ui.workMonth=this.value;renderWork(computeAnalytics())" style="flex:1;min-height:34px;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px;font-size:13px;font-weight:700;color:var(--navy);background:#fff;font-family:inherit">
+        ${months.map(m => `<option value="${m}" ${curM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
+        <option value="all" ${curM==='all'?'selected':''}>Tất cả các tháng</option>
+      </select>
+    </div>
+  ` : '';
+
   const subHtml = `
     <div class="subtabs three">
-      <button class="subtab ${ui.workSubTab==='schedule'?'active':''}" onclick="ui.workSubTab='schedule';renderWork(computeAnalytics())">Lịch ca (${A.daySummaries.length})</button>
-      <button class="subtab ${ui.workSubTab==='checkin'?'active':''}" onclick="ui.workSubTab='checkin';renderWork(computeAnalytics())">Check-in (${A.totalPdf})</button>
+      <button class="subtab ${ui.workSubTab==='schedule'?'active':''}" onclick="ui.workSubTab='schedule';renderWork(computeAnalytics())">Lịch ca (${schedInMonth.length})</button>
+      <button class="subtab ${ui.workSubTab==='checkin'?'active':''}" onclick="ui.workSubTab='checkin';renderWork(computeAnalytics())">Check-in (${visitsInMonth.length})</button>
       <button class="subtab ${ui.workSubTab==='contacts'?'active':''}" onclick="ui.workSubTab='contacts';renderWork(computeAnalytics())">Liên hệ (${savedCnt})</button>
     </div>
   `;
@@ -1455,7 +1619,7 @@ function renderWork(A) {
   if (ui.workSubTab === 'schedule') inner = buildScheduleHtml(A);
   else if (ui.workSubTab === 'checkin') inner = buildCheckinHtml(A);
   else inner = buildContactsHtml(A);
-  document.getElementById('tab-work').innerHTML = subHtml + inner;
+  document.getElementById('tab-work').innerHTML = subHtml + monthBarHtml + inner;
 }
 
 function cleanSchedSiteName(raw) {
@@ -1662,7 +1826,8 @@ function buildScheduleHtml(A) {
     ['pass','Đạt ≥5,5h'],
     ['short','Thiếu/Sắp đủ']
   ];
-  let list = [...A.daySummaries];
+  const curM = ui.workMonth || getTodayISO().slice(0, 7);
+  let list = curM === 'all' ? [...A.daySummaries] : A.daySummaries.filter(x => (x.d || '').startsWith(curM));
   if (ui.schedFilter === 'full') list = list.filter(x => x.type === 'Lịch ngày (Full ngày)');
   else if (ui.schedFilter === 'ot') list = list.filter(x => x.otStatus === 'CÓ - Tăng ca tối');
   else if (ui.schedFilter === 'split') list = list.filter(x => x.type === 'Sáng đêm' || x.type === 'Chiều đêm');
@@ -1706,7 +1871,10 @@ function buildScheduleHtml(A) {
         })()}
         ${d.no ? `<div style="margin-top:4px;color:#475569"><strong>Ghi chú:</strong> ${esc(d.no)}</div>` : ''}
         ${d.visits.length ? `<div style="margin-top:8px"><strong>Biên bản PDF (${d.visits.length}):</strong>
-          <ul style="margin:4px 0 0;padding-left:18px">${d.visits.map(v => `<li>${v.s==='T'?'[Tối] ':''}<strong>${esc(v.n)}</strong> (${v.i}–${v.o}, ${v._mins}p${v._err?' ⚠️ lỗi giờ':''})</li>`).join('')}</ul>
+          <ul style="margin:4px 0 0;padding-left:18px">${d.visits.map(v => {
+            const hasPdf = _localPdfIds.has(String(v.id)) || !!getVisitPdfDriveUrl(v);
+            return `<li style="margin-bottom:4px">${v.s==='T'?'[Tối] ':''}<strong>${esc(v.n)}</strong> (${v.i}–${v.o}, ${v._mins}p${v._err?' ⚠️ lỗi giờ':''}) ${hasPdf ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:22px;padding:1px 7px;font-size:11px;margin-left:4px" onclick="openVisitPdf(${v.id})">📄 PDF</button>` : `<button type="button" class="btn btn-outline btn-sm" style="min-height:22px;padding:1px 7px;font-size:11px;margin-left:4px" onclick="triggerAttachPdf(${v.id})">📎 Kèm PDF</button>`}</li>`;
+          }).join('')}</ul>
         </div>` : ''}
         <div class="visit-actions" style="margin-top:8px">
           <button class="btn btn-primary btn-sm" style="flex:1" onclick="openEditDayModal('${d.d}')">Sửa lịch ngày</button>
@@ -1797,10 +1965,30 @@ function removeScheduleItem(d, field, itemIdx) {
   const list = splitLocations(s[field]);
   const target = list[itemIdx];
   if (!target) return;
-  if (!confirm(`Xóa điểm "${target}" khỏi lịch ngày ${fmtDate(d)}?`)) return;
+  const shiftLbl = field === 'nt' ? 'Ca tối' : 'Ca ngày';
+  openModal(`
+    <h3 style="margin:0 0 8px;color:#991B1B">⚠️ Xác nhận xóa điểm khỏi lịch</h3>
+    <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px;color:#7F1D1D">
+      <div><strong>Ngày:</strong> ${fmtDate(d)} (${esc(s.wd || getVnWeekday(d))})</div>
+      <div style="margin-top:3px"><strong>Buổi:</strong> ${shiftLbl}</div>
+      <div style="margin-top:3px"><strong>Điểm sắp xóa:</strong> ${esc(target)}</div>
+    </div>
+    <div class="muted" style="margin-bottom:12px">Sau khi đồng ý, điểm này sẽ bị xóa khỏi lịch và tự động đồng bộ lên Google Sheets.</div>
+    <div class="btn-row">
+      <button class="btn btn-outline" style="flex:1" onclick="closeModal()">Hủy (Giữ lại)</button>
+      <button class="btn btn-danger" style="flex:1;background:#DC2626;color:#fff" onclick="confirmRemoveScheduleItem('${d}','${field}',${itemIdx})">Đồng ý xóa</button>
+    </div>
+  `);
+}
+function confirmRemoveScheduleItem(d, field, itemIdx) {
+  const s = state.schedules.find(x => x.d === d);
+  if (!s) return closeModal();
+  const list = splitLocations(s[field]);
+  if (!list[itemIdx]) return closeModal();
   list.splice(itemIdx, 1);
   s[field] = list.length ? list.join('; ') : 'Không có';
   saveState();
+  closeModal();
   showToast('Đã xóa điểm & đang đồng bộ...');
   renderCurrent();
   const cardEl = document.getElementById('sc-' + d);
@@ -1808,7 +1996,21 @@ function removeScheduleItem(d, field, itemIdx) {
   queueWriteSync(['schedules']);
 }
 function deleteScheduleDay(d) {
-  if (!confirm(`Xóa toàn bộ lịch phân công ngày ${fmtDate(d)}?`)) return;
+  const s = state.schedules.find(x => x.d === d);
+  openModal(`
+    <h3 style="margin:0 0 8px;color:#991B1B">⚠️ Xác nhận xóa toàn bộ lịch ngày</h3>
+    <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px;color:#7F1D1D">
+      <div><strong>Ngày:</strong> ${fmtDate(d)} (${esc((s && s.wd) || getVnWeekday(d))})</div>
+      ${s && s.t ? `<div style="margin-top:3px"><strong>Loại ca:</strong> ${esc(s.t)}</div>` : ''}
+    </div>
+    <div class="muted" style="margin-bottom:12px">Thao tác này sẽ xóa toàn bộ lịch phân công của ngày này và đồng bộ lên Google Sheets.</div>
+    <div class="btn-row">
+      <button class="btn btn-outline" style="flex:1" onclick="closeModal()">Hủy (Giữ lại)</button>
+      <button class="btn btn-danger" style="flex:1;background:#DC2626;color:#fff" onclick="confirmDeleteScheduleDay('${d}')">Đồng ý xóa</button>
+    </div>
+  `);
+}
+function confirmDeleteScheduleDay(d) {
   state.schedules = state.schedules.filter(x => x.d !== d);
   if (ui.overviewDate === d) ui.overviewDate = '';
   saveState();
@@ -1869,8 +2071,11 @@ function buildCheckinHtml(A) {
     </div>
   `).join('');
 
+  const curM = ui.workMonth || getTodayISO().slice(0, 7);
+  const monthVisits = curM === 'all' ? state.visits : state.visits.filter(v => (v.d || '').startsWith(curM));
+  const monthValidMin = monthVisits.filter(v => !v._err).reduce((a, b) => a + (b._mins || 0), 0);
   const q = normSearch(ui.ciSearch.trim());
-  const filtered = state.visits.filter(v => {
+  const filtered = monthVisits.filter(v => {
     if (ui.ciShift !== 'all' && v.s !== ui.ciShift) return false;
     if (!q) return true;
     return normSearch(v.n).includes(q) || normSearch(v.a).includes(q) || v.d.includes(q) || fmtDate(v.d).includes(q);
@@ -1909,8 +2114,13 @@ function buildCheckinHtml(A) {
             ${v._err ? '<span class="badge b-red">Lỗi giờ (&gt;3h)</span>' : `<span class="muted">${esc(v.sv || '')}</span>`}
           </div>
           ${cText ? `<div class="visit-chems">${esc(cText)}</div>` : ''}
+          ${(_localPdfIds.has(String(v.id)) || getVisitPdfDriveUrl(v)) ? `<div class="muted" style="margin-top:4px;color:#0F766E;font-weight:700">📄 ${esc(getStdPdfName(v))}</div>` : ''}
           ${v.nt ? `<div class="muted" style="margin-top:4px;color:${v._err?'#991B1B':'#475569'}">${esc(v.nt)}</div>` : ''}
-          <div class="visit-actions">
+          <div class="visit-actions" style="flex-wrap:wrap">
+            ${(_localPdfIds.has(String(v.id)) || getVisitPdfDriveUrl(v))
+              ? `<button class="btn btn-teal btn-sm" title="${esc(getStdPdfName(v))}" onclick="openVisitPdf(${v.id})">📄 Xem PDF${_localPdfIds.has(String(v.id))?' (Offline)':''}</button>`
+              : ''}
+            <button class="btn btn-outline btn-sm" onclick="triggerAttachPdf(${v.id})">📎 ${_localPdfIds.has(String(v.id))?'Đổi PDF':'Kèm PDF'}</button>
             <button class="btn btn-outline btn-sm" onclick="startEditVisit(${v.id})">Sửa</button>
             <button class="btn btn-danger btn-sm" onclick="deleteVisit(${v.id})">Xóa</button>
           </div>
@@ -1965,7 +2175,13 @@ function buildCheckinHtml(A) {
         </div>
         <div class="grid-2">
           <div class="field"><label>Dịch vụ</label><input type="text" id="ci-sv" value="${editV?esc(editV.sv):'GP, RT'}" placeholder="GP, RT, MOS..."></div>
-          <div class="field"><label>Ghi chú / PDF</label><input type="text" id="ci-note" value="${editV?esc(editV.nt):''}" placeholder="Ghi chú thêm..."></div>
+          <div class="field"><label>Ghi chú</label><input type="text" id="ci-note" value="${editV?esc(editV.nt):''}" placeholder="Ghi chú thêm..."></div>
+        </div>
+        <div class="field"><label>Link biên bản PDF trên Google Drive (tùy chọn)</label>
+          <input type="url" id="ci-pdf-url" value="${editV?esc(editV.pdfUrl||''):''}" placeholder="Dán link Google Drive hoặc bấm 📎 Kèm PDF sau khi lưu...">
+        </div>
+        <div class="field"><label>Hoặc chọn file PDF từ điện thoại (lưu xem offline)</label>
+          <input type="file" id="ci-pdf-file" accept="application/pdf,.pdf" style="padding:6px 8px">
         </div>
         <details style="margin-bottom:10px" ${editV?'open':''}>
           <summary>Chọn hóa chất &amp; vật tư đã dùng (16 loại)</summary>
@@ -1988,8 +2204,8 @@ function buildCheckinHtml(A) {
     </div>
 
     <div class="month-total-bar">
-      <span>TỔNG THÁNG: ${A.totalPdf} biên bản</span>
-      <span>${fmtNum(A.totalValidMin)}p (${fmtNum(A.totalValidHrs,2)}h)</span>
+      <span>${curM === 'all' ? 'TỔNG TẤT CẢ' : 'TỔNG ' + fmtMonthVN(curM).toUpperCase()}: ${monthVisits.length} biên bản</span>
+      <span>${fmtNum(monthValidMin)}p (${fmtNum(monthValidMin/60,2)}h)</span>
     </div>
 
     <div class="card" style="padding:10px 12px">
@@ -2066,12 +2282,13 @@ function startEditVisit(id) {
 function deleteVisit(id) {
   if (!confirm('Xóa biên bản #' + id + '?')) return;
   state.visits = state.visits.filter(v => v.id !== id);
+  deleteLocalPdfBlob(id);
   saveState();
   showToast('Đã xóa biên bản');
   renderWork(computeAnalytics());
   queueWriteSync(['visits']);
 }
-function saveVisit() {
+async function saveVisit() {
   const d = document.getElementById('ci-date').value;
   const s = document.getElementById('ci-shift').value;
   const n = document.getElementById('ci-name').value.trim();
@@ -2080,6 +2297,9 @@ function saveVisit() {
   const o = document.getElementById('ci-out').value;
   const sv = document.getElementById('ci-sv').value.trim();
   const nt = document.getElementById('ci-note').value.trim();
+  const pdfUrl = (document.getElementById('ci-pdf-url') ? document.getElementById('ci-pdf-url').value.trim() : '');
+  const pdfFileEl = document.getElementById('ci-pdf-file');
+  const pdfFile = (pdfFileEl && pdfFileEl.files && pdfFileEl.files[0]) ? pdfFileEl.files[0] : null;
   if (!d || !n || !i || !o) return showToast('Nhập đủ Ngày, Tên khách, Giờ vào và Giờ ra');
   const m = calcMinutes(i, o);
   const c = {};
@@ -2089,16 +2309,19 @@ function saveVisit() {
     if (val > 0) c[cd.key] = val;
   });
 
+  let savedId = ui.editVisitId;
   if (ui.editVisitId) {
     const idx = state.visits.findIndex(v => v.id === ui.editVisitId);
     if (idx >= 0) {
-      state.visits[idx] = { ...state.visits[idx], d, s, n, a, sv, i, o, m, nt, c };
+      const fName = pdfFile ? getStdPdfName({ d, n, s }) : state.visits[idx].f;
+      state.visits[idx] = { ...state.visits[idx], d, s, n, a, sv, i, o, m, f: fName, nt, c, pdfUrl };
     }
     ui.editVisitId = null;
     showToast('Đã cập nhật biên bản');
   } else {
     const nextId = Math.max(0, ...state.visits.map(v => v.id)) + 1;
-    state.visits.push({ id: nextId, d, s, n, a, sv, i, o, m, f: 'Nhập trên app', nt, c });
+    savedId = nextId;
+    state.visits.push({ id: nextId, d, s, n, a, sv, i, o, m, f: pdfFile ? getStdPdfName({ d, n, s }) : 'Nhập trên app', nt, c, pdfUrl });
     const pkChk = document.getElementById('ci-park-chk');
     if (pkChk && pkChk.checked) {
       const fee = parseInt(document.getElementById('ci-park-fee').value) || 10000;
@@ -2115,6 +2338,9 @@ function saveVisit() {
     const pkChk2 = document.getElementById('ci-park-chk');
     if (pkChk2 && pkChk2.checked) sectionsToPush.push('parking');
     sectionsToPush.push('schedules');
+  }
+  if (pdfFile && savedId) {
+    try { await saveLocalPdfBlob(savedId, pdfFile, getStdPdfName({ d, n, s })); } catch (e) {}
   }
   ui.ciFormOpen = false;
   saveState();
