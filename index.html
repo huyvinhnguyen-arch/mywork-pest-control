@@ -1398,7 +1398,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v54</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v56</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -4008,19 +4008,13 @@ function renderChem(A) {
   }
 
   document.getElementById('tab-chem').innerHTML = `
-    <div class="card" style="padding:10px 12px;margin-bottom:10px">
-      <div class="btn-row">
-        <button type="button" class="btn btn-teal" style="flex:1" onclick="openChemScanModal('')">📷 Quét số lô hóa chất</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="copyAllChemLots()">📋 Copy số lô</button>
-      </div>
-    </div>
     <div class="subtabs three">
       <button class="subtab ${ui.chemFilter==='all'?'active':''}" onclick="ui.chemFilter='all';renderChem(computeAnalytics())">Tất cả (16)</button>
       <button class="subtab ${ui.chemFilter==='chem'?'active':''}" onclick="ui.chemFilter='chem';renderChem(computeAnalytics())">Hóa chất (9)</button>
       <button class="subtab ${ui.chemFilter==='supply'?'active':''}" onclick="ui.chemFilter='supply';renderChem(computeAnalytics())">Vật tư khác (7)</button>
     </div>
     <div class="muted" style="margin:-4px 2px 10px">
-      Nhận chai mới bấm <strong>📷 Quét số lô</strong> để xếp vào <strong>Dự phòng</strong>; khi dùng cạn chai cũ bấm <strong>✓ Hết chai</strong> app sẽ tự bật mã lô mới lên.
+      Chạm <strong>+ 📷</strong> dưới từng hóa chất để quét thêm lô dự phòng; bấm <strong>✓ Hết chai</strong> để tự chuyển sang lô mới.
     </div>
     ${cards}
     <button class="btn btn-primary btn-block" onclick="copyChemSummary()">Copy báo cáo Tồn kho Hóa chất &amp; Vật tư</button>
@@ -5310,7 +5304,18 @@ async function fetchCSV(url) {
   return parseCSVText(await res.text());
 }
 
+let _isSyncingSheets = false;
+let _lastSheetsSyncMs = 0;
+
+function isUserEditingForm() {
+  if (ui.ciFormOpen || ui.recFormOpen || ui.editParkId) return true;
+  const ae = document.activeElement;
+  if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) && !ae.closest('#modalBody')) return true;
+  return false;
+}
+
 async function syncFromGoogleSheets(isManual) {
+  if (_isSyncingSheets) return;
   const cfg = loadSheetsCfg();
   const hasAny = !!(cfg.visitsUrl || cfg.scheduleUrl || cfg.inventoryUrl || cfg.recsUrl || cfg.parkingUrl);
   if (!hasAny) {
@@ -5322,6 +5327,7 @@ async function syncFromGoogleSheets(isManual) {
     setSyncBar('err', 'Đang mất mạng • Đang dùng bản lưu trên máy');
     return;
   }
+  _isSyncingSheets = true;
   const btn = document.getElementById('syncBtn');
   if (btn) { btn.disabled = true; btn.textContent = 'Đang đồng bộ...'; }
   // Ưu tiên đẩy các thay đổi mới nhập trên app lên Google Sheets TRƯỚC khi kéo dữ liệu về
@@ -5332,6 +5338,7 @@ async function syncFromGoogleSheets(isManual) {
     if (!pushedOk) {
       setSyncBar('err', `Chưa đẩy được ${pendingBefore.length} mục lên Sheet (giữ nguyên dữ liệu máy)`);
       if (btn) { btn.disabled = false; btn.textContent = '↻ Đồng bộ'; }
+      _isSyncingSheets = false;
       if (isManual) showToast('Lỗi đẩy dữ liệu lên Sheet — kiểm tra link /exec');
       return;
     }
@@ -5450,6 +5457,7 @@ async function syncFromGoogleSheets(isManual) {
         CHEM_DEFS.forEach(cd => { codeMap[cd.code.toUpperCase()] = cd.key; });
         const rows = await fetchCSV(cfg.inventoryUrl);
         let invCnt = 0;
+        const hasLotCol = rows.some(r => r.length >= 13 && /s[ốo]\s*l[ôo]|lot/i.test(String(r[12] || '')));
         for (const r of rows) {
           if (!r[0] || !/^\d+$/.test(r[0].trim())) continue;
           const code = String(r[3] || '').trim().toUpperCase();
@@ -5460,6 +5468,8 @@ async function syncFromGoogleSheets(isManual) {
               const sLot = String(r[12] || '').trim();
               if (sLot) {
                 setChemLotList(k, parseLotStringToArr(sLot));
+              } else if (hasLotCol) {
+                setChemLotList(k, []);
               }
             }
             invCnt++;
@@ -5590,8 +5600,9 @@ async function syncFromGoogleSheets(isManual) {
     const now = new Date();
     const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
     saveState();
-    renderCurrent();
+    if (isManual || !isUserEditingForm()) renderCurrent();
     if (updatedParts.length) {
+      _lastSheetsSyncMs = Date.now();
       const warn = failedParts.length ? ` (bỏ qua: ${failedParts.join(', ')})` : '';
       setSyncBar('ok', `Đã đồng bộ lúc ${ts} • ${updatedParts.join(' • ')}${warn}`);
       if (isManual) showToast('Đồng bộ Google Sheets thành công!');
@@ -5600,9 +5611,24 @@ async function syncFromGoogleSheets(isManual) {
       if (isManual) showToast('Không tải được Google Sheets (kiểm tra quyền xem của file)');
     }
   } finally {
+    _isSyncingSheets = false;
     if (btn) { btn.disabled = false; btn.textContent = '↻ Đồng bộ'; }
   }
 }
+
+function triggerResumeAutoSync() {
+  if (!navigator.onLine || _isSyncingSheets) return;
+  if (Date.now() - _lastSheetsSyncMs < 20000 && !loadOutbox().length) return;
+  syncFromGoogleSheets(false);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    setTimeout(triggerResumeAutoSync, 350);
+  }
+});
+window.addEventListener('focus', () => {
+  setTimeout(triggerResumeAutoSync, 450);
+});
 
 function openSheetsConfigModal() {
   const cfg = loadSheetsCfg();
@@ -5867,9 +5893,7 @@ async function pushAllToGoogleSheets() {
 }
 
 window.addEventListener('online', () => {
-  if (loadOutbox().length > 0 && loadSheetsCfg().writeUrl) {
-    setTimeout(() => flushWriteQueue(false), 600);
-  }
+  setTimeout(() => syncFromGoogleSheets(false), 700);
 });
 
 // ------------------------------------------------------------------
@@ -6486,6 +6510,9 @@ async function toWav16k(audio) {
 
 function openAiAgentModal() {
   renderAiAgentModal();
+  if (navigator.onLine && !_isSyncingSheets && Date.now() - _lastSheetsSyncMs > 30000) {
+    syncFromGoogleSheets(false);
+  }
   const cfg = loadAiAgentCfg();
   if (cfg.handsFree && !isAndroidWebView() && !aiAgent.listening && !aiAgent.busy) {
     setTimeout(() => startAiVoiceRecognition(true), 250);
@@ -7194,10 +7221,25 @@ function executeAiAction(action, data) {
     return { feedback: `Đã ghi gửi xe: ${site} (${fmtVnd(fee)}) ngày ${fmtDate(d)} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
+  const findChemDefFuzzy = (q) => {
+    const raw = String(q || '').trim();
+    if (!raw) return null;
+    const up = raw.toUpperCase();
+    const norm = normSearch(raw);
+    return CHEM_DEFS.find(c =>
+      c.code.toUpperCase() === up ||
+      c.key.toUpperCase() === up ||
+      normSearch(c.short) === norm ||
+      normSearch(c.name) === norm ||
+      normSearch(c.short).includes(norm) ||
+      normSearch(c.name).includes(norm)
+    ) || null;
+  };
+
   if (action === 'UPDATE_INVENTORY') {
-    const code = String(data.code || '').trim().toUpperCase();
-    const cd = CHEM_DEFS.find(c => c.code.toUpperCase() === code || c.key.toUpperCase() === code);
-    if (!cd) return { feedback: `Không tìm thấy mã vật tư "${code}".`, mapUrl: '' };
+    const qChem = data.code || data.name || data.chem || '';
+    const cd = findChemDefFuzzy(qChem);
+    if (!cd) return { feedback: `Không tìm thấy mã vật tư "${qChem}".`, mapUrl: '' };
     const curIn = Number(state.inventory[cd.key]) || 0;
     const newIn = data.setQty != null ? Math.max(0, Number(data.setQty) || 0) : Math.max(0, curIn + (Number(data.addQty) || 0));
     state.inventory[cd.key] = newIn;
@@ -7205,6 +7247,51 @@ function executeAiAction(action, data) {
     renderCurrent();
     queueWriteSync(['inventory']);
     return { feedback: `Đã cập nhật Tổng nhập ${cd.short} (${cd.code}): ${curIn} → ${newIn} ${cd.unit} & đang đồng bộ Sheet.`, mapUrl: '' };
+  }
+
+  if (action === 'FINISH_BOTTLE') {
+    const qChem = data.code || data.name || data.chem || '';
+    const cd = findChemDefFuzzy(qChem);
+    if (!cd) return { feedback: `Không tìm thấy hóa chất "${qChem}" để chuyển lô.`, mapUrl: '' };
+    const lots = getChemLotList(cd.key);
+    if (!lots.length) return { feedback: `${cd.short} hiện chưa có số lô đang dùng.`, mapUrl: '' };
+    const oldLot = lots[0];
+    const nextLot = lots[1] || '';
+    setChemLotList(cd.key, lots.slice(1));
+    saveState();
+    renderCurrent();
+    queueWriteSync(['inventory']);
+    if (nextLot) {
+      return { feedback: `Đã báo hết chai ${cd.short} (lô ${oldLot}) → tự chuyển sang lô mới ${nextLot} & đang đồng bộ Sheet.`, mapUrl: '' };
+    }
+    return { feedback: `Đã xóa lô cũ ${oldLot} của ${cd.short} (chưa có lô dự phòng) & đang đồng bộ Sheet.`, mapUrl: '' };
+  }
+
+  if (action === 'ADD_CHEM_LOT') {
+    const qChem = data.code || data.name || data.chem || '';
+    const cd = findChemDefFuzzy(qChem);
+    const lot = String(data.lot || '').trim();
+    if (!cd) return { feedback: `Không tìm thấy hóa chất "${qChem}".`, mapUrl: '' };
+    if (!lot) return { feedback: `Thiếu mã số lô cần lưu cho ${cd.short}.`, mapUrl: '' };
+    const curLots = getChemLotList(cd.key);
+    const mode = String(data.mode || (curLots.length ? 'backup' : 'replace')).toLowerCase();
+    if (mode === 'backup' && curLots.length > 0) {
+      if (curLots.some(x => x.toLowerCase() === lot.toLowerCase())) {
+        return { feedback: `Lô ${lot} đã có sẵn trong danh sách của ${cd.short}.`, mapUrl: '' };
+      }
+      curLots.push(lot);
+      setChemLotList(cd.key, curLots);
+      saveState();
+      renderCurrent();
+      queueWriteSync(['inventory']);
+      return { feedback: `Đã lưu lô dự phòng ${lot} cho ${cd.short} (đang dùng: ${curLots[0]}) & đang đồng bộ Sheet.`, mapUrl: '' };
+    }
+    const rest = curLots.slice(1).filter(x => x.toLowerCase() !== lot.toLowerCase());
+    setChemLotList(cd.key, [lot, ...rest]);
+    saveState();
+    renderCurrent();
+    queueWriteSync(['inventory']);
+    return { feedback: `Đã đặt lô đang dùng của ${cd.short} thành ${lot} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
   if (action === 'ADD_SCHEDULE') {
@@ -7224,6 +7311,52 @@ function executeAiAction(action, data) {
     renderCurrent();
     queueWriteSync(['schedules']);
     return { feedback: `Đã thêm "${site}" vào ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} & đang đồng bộ Sheet.`, mapUrl: '' };
+  }
+
+  if (action === 'REMOVE_SCHEDULE') {
+    const d = data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date) ? data.date : getTodayISO();
+    const siteQ = expandSiteAbbrev(cleanSchedSiteName(data.site || ''));
+    if (!siteQ) return { feedback: 'Thiếu tên điểm cần xóa khỏi lịch.', mapUrl: '' };
+    const sc = state.schedules.find(x => x.d === d);
+    if (!sc) return { feedback: `Không có lịch ngày ${fmtDate(d)}.`, mapUrl: '' };
+    const fields = data.shift === 'nt' ? ['nt'] : (data.shift === 'dt' ? ['dt'] : ['dt', 'nt']);
+    const removedList = [];
+    fields.forEach(f => {
+      const locs = splitLocations(sc[f]);
+      const kept = [];
+      locs.forEach(loc => {
+        const ln = expandSiteAbbrev(cleanSchedSiteName(loc));
+        if (ln && (ln.includes(siteQ) || siteQ.includes(ln))) {
+          removedList.push(`${loc} (${f === 'nt' ? 'Ca tối' : 'Ca ngày'})`);
+        } else {
+          kept.push(loc);
+        }
+      });
+      if (kept.length !== locs.length) sc[f] = kept.length ? kept.join('; ') : 'Không có';
+    });
+    if (!removedList.length) return { feedback: `Không tìm thấy điểm "${data.site}" trong lịch ngày ${fmtDate(d)}.`, mapUrl: '' };
+    saveState();
+    renderCurrent();
+    queueWriteSync(['schedules']);
+    return { feedback: `Đã xóa ${removedList.join(', ')} khỏi lịch ngày ${fmtDate(d)} & đang đồng bộ Sheet.`, mapUrl: '' };
+  }
+
+  if (action === 'SAVE_CONTACT') {
+    const site = String(data.site || data.name || '').trim();
+    if (!site) return { feedback: 'Thiếu tên cơ sở cần lưu liên hệ.', mapUrl: '' };
+    if (!state.contacts || typeof state.contacts !== 'object') state.contacts = {};
+    const prev = findContactRecord(site);
+    const key = prev ? prev.key : normSearch(site);
+    const name = (prev && prev.name) ? prev.name : site;
+    const manager = String(data.manager || (prev ? prev.manager : '') || '').trim();
+    const phone = String(data.phone || (prev ? prev.phone : '') || '').trim();
+    const addr = String(data.addr || data.address || (prev ? prev.addr : '') || findSiteAddressFromPdf(site) || '').trim();
+    const note = String(data.note || (prev ? prev.note : '') || '').trim();
+    state.contacts[key] = { name, manager, phone, addr, note };
+    saveState();
+    renderCurrent();
+    queueWriteSync(['contacts']);
+    return { feedback: `Đã lưu liên hệ ${name}${manager ? ' (' + manager + ')' : ''}${phone ? ' - ' + phone : ''} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
   return { feedback: '', mapUrl: '' };
@@ -7278,7 +7411,11 @@ async function sendAiPrompt(userText, audio) {
       '- START_TIMER {site,date,shift:"dt|nt"} (bắt đầu bấm giờ 1 điểm hoặc để site rỗng cho điểm tiếp theo)',
       '- STOP_TIMER {openCheckin:true/false} (dừng đồng hồ đang chạy) | RESET_TIMER {date}',
       '- COMPLETE_VISIT {site,date,shift:"dt|nt",inTime,outTime,chemicals:{"BIT":20,"KCS":40,"RAS":2,"TPC":40},parkingFee:10000,note:""} (chốt xong điểm, dừng đồng hồ, trừ kho hóa chất và ghi gửi xe cùng lúc!)',
-      '- ADD_PARKING {date,site,inTime,outTime,fee,note} | UPDATE_INVENTORY {code,addQty hoặc setQty} | ADD_SCHEDULE {date,shift,site} | SYNC_SHEETS {}',
+      '- ADD_PARKING {date,site,inTime,outTime,fee,note} | UPDATE_INVENTORY {code,addQty hoặc setQty} | SYNC_SHEETS {}',
+      '- FINISH_BOTTLE {code} (báo hết chai hóa chất đang dùng -> tự chuyển lô dự phòng lên làm lô chính & đồng bộ Sheet)',
+      '- ADD_CHEM_LOT {code,lot,mode:"backup|replace"} (thêm số lô dự phòng hoặc thay lô đang dùng cho hóa chất & đồng bộ Sheet)',
+      '- ADD_SCHEDULE {date,shift:"dt|nt",site} | REMOVE_SCHEDULE {date,shift:"dt|nt|all",site} (thêm hoặc hủy/xóa điểm khỏi lịch & đồng bộ Sheet)',
+      '- SAVE_CONTACT {site,manager,phone,addr,note} (lưu hoặc cập nhật SĐT quản lý cơ sở & đồng bộ Sheet)',
       '- OPEN_TAB {tab:"work|chem|recs|more|overview", subTab:"schedule|checkin|contacts|parking|qr|report", date:"YYYY-MM-DD", query:""}',
       'QUY TẮC ĐIỀU HƯỚNG:',
       '- Khi Vinh muốn xem dữ liệu/lịch của 1 ngày cụ thể -> dùng OPEN_TAB với tab:"work", subTab:"schedule", date:"YYYY-MM-DD" (KHÔNG về overview).',
