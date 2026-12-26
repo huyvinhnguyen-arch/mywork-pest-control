@@ -882,6 +882,30 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   align-items: center;
   gap: 4px;
 }
+.loc-map-btn {
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid #BFDBFE;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.loc-map-btn:active { background: #DBEAFE; }
+.loc-addr-sub {
+  font-size: 11px;
+  color: #475569;
+  margin-top: 2px;
+  line-height: 1.3;
+}
 .loc-timer-btn.start {
   background: #0F766E;
   color: #fff;
@@ -1818,6 +1842,70 @@ function cleanSchedSiteName(raw) {
   return s;
 }
 
+function expandSiteAbbrev(s) {
+  return normSearch(s)
+    .replace(/\bvcb\b/g, 'vietcombank')
+    .replace(/\bbv\b/g, 'benh vien')
+    .replace(/\bks\b/g, 'khach san')
+    .replace(/\bvp\b/g, 'van phong')
+    .replace(/\bdsq\b/g, 'dai su quan')
+    .replace(/\bthd\b/g, 'tran hung dao')
+    .replace(/\bhbt\b/g, 'hai ba trung')
+    .replace(/\bltn\b/g, 'le thanh nghi')
+    .replace(/\bqt\b/g, 'quang trung')
+    .replace(/\bnhh\b/g, 'nguyen huu huan')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function findSiteAddressFromPdf(rawSite) {
+  const clean = cleanSchedSiteName(rawSite);
+  if (!clean) return '';
+  const qNorm = expandSiteAbbrev(clean);
+  if (!qNorm) return '';
+
+  // 1. Ưu tiên tìm địa chỉ thực tế từ biên bản PDF (state.visits)
+  const known = getKnownCustomers();
+  let bestAddr = '';
+  let bestScore = 0;
+
+  const checkCandidate = (name, addr, bonus) => {
+    if (!addr || !addr.trim()) return;
+    const cNorm = expandSiteAbbrev(name);
+    if (!cNorm) return;
+    if (cNorm === qNorm) {
+      if (100 + bonus > bestScore) { bestScore = 100 + bonus; bestAddr = addr.trim(); }
+      return;
+    }
+    if (cNorm.includes(qNorm) || qNorm.includes(cNorm)) {
+      const sc = 80 + bonus;
+      if (sc > bestScore) { bestScore = sc; bestAddr = addr.trim(); }
+      return;
+    }
+    const qTokens = qNorm.split(' ').filter(w => w.length >= 2);
+    if (qTokens.length >= 2) {
+      const hit = qTokens.filter(w => cNorm.includes(w)).length;
+      const ratio = hit / qTokens.length;
+      if (ratio >= 0.7 && (ratio * 70 + bonus) > bestScore) {
+        bestScore = ratio * 70 + bonus;
+        bestAddr = addr.trim();
+      }
+    }
+  };
+
+  Object.entries(known).forEach(([n, a]) => checkCandidate(n, a, 5));
+  Object.values(state.contacts || {}).forEach(c => {
+    if (c && c.name && c.addr) checkCandidate(c.name, c.addr, 0);
+  });
+
+  return bestScore >= 50 ? bestAddr : '';
+}
+function buildGoogleMapsUrl(addr, fallbackName) {
+  const q = (addr && addr.trim()) ? addr.trim() : (cleanSchedSiteName(fallbackName) ? cleanSchedSiteName(fallbackName) + ', Hà Nội' : '');
+  if (!q) return '';
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+}
+
 function findContactRecord(companyName) {
   const contacts = state.contacts || {};
   const key = normSearch(companyName);
@@ -2063,12 +2151,16 @@ function buildScheduleHtml(A) {
                 const isAct = schedTimer.active && schedTimer.active.d === d.d && schedTimer.active.field === 'dt' && schedTimer.active.idx === idx;
                 const doneS = Number(schedTimer.itemSec[`${d.d}|dt|${idx}`]) || 0;
                 const elNow = isAct ? Math.max(0, Math.floor((Date.now() - schedTimer.active.startMs) / 1000)) : 0;
+                const pdfAddr = findSiteAddressFromPdf(t);
+                const mapUrl = pdfAddr ? buildGoogleMapsUrl(pdfAddr, t) : '';
                 return `<div class="today-loc-row">
                   <div style="flex:1;min-width:0">
                     <div>• ${esc(t)}</div>
+                    ${pdfAddr ? `<div class="loc-addr-sub">📍 ${esc(pdfAddr)}</div>` : ''}
                     ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-dt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)}</div>` : '')}
                   </div>
                   <div class="loc-act-wrap">
+                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" target="_blank" rel="noopener" title="Mở chỉ đường Google Maps">📍 Map</a>` : ''}
                     <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','dt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
                     <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','dt',${idx})">×</button>
                   </div>
@@ -2084,12 +2176,16 @@ function buildScheduleHtml(A) {
                 const isAct = schedTimer.active && schedTimer.active.d === d.d && schedTimer.active.field === 'nt' && schedTimer.active.idx === idx;
                 const doneS = Number(schedTimer.itemSec[`${d.d}|nt|${idx}`]) || 0;
                 const elNow = isAct ? Math.max(0, Math.floor((Date.now() - schedTimer.active.startMs) / 1000)) : 0;
+                const pdfAddr = findSiteAddressFromPdf(t);
+                const mapUrl = pdfAddr ? buildGoogleMapsUrl(pdfAddr, t) : '';
                 return `<div class="today-loc-row">
                   <div style="flex:1;min-width:0">
                     <div>• ${esc(t)}</div>
+                    ${pdfAddr ? `<div class="loc-addr-sub">📍 ${esc(pdfAddr)}</div>` : ''}
                     ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-nt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)}</div>` : '')}
                   </div>
                   <div class="loc-act-wrap">
+                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" target="_blank" rel="noopener" title="Mở chỉ đường Google Maps">📍 Map</a>` : ''}
                     <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','nt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
                     <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','nt',${idx})">×</button>
                   </div>
@@ -2333,7 +2429,7 @@ function buildCheckinHtml(A) {
           <div class="visit-top">
             <div style="flex:1">
               <div class="visit-name">${esc(v.n)}</div>
-              <div class="visit-meta">${esc(v.a || '')}</div>
+              <div class="visit-meta">${esc(v.a || '')}${v.a ? ` <a href="${esc(buildGoogleMapsUrl(v.a, v.n))}" target="_blank" rel="noopener" style="color:#1D4ED8;font-weight:700;text-decoration:none;white-space:nowrap">📍 Map</a>` : ''}</div>
             </div>
             <span class="badge ${v.s==='T'?'b-indigo':'b-blue'}">${v.s==='T'?'Ca tối':'Ca ngày'}</span>
           </div>
