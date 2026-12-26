@@ -5210,6 +5210,10 @@ function renderAiAgentModal() {
           <label>TomTom API Key (xem giao thông, miễn phí)</label>
           <input type="text" value="${esc(getTomTomKey())}" onchange="localStorage.setItem(TOMTOM_KEY, this.value.trim());showToast('Đã lưu TomTom Key')">
         </div>
+        <div class="field" style="margin-bottom:8px">
+          <label>Google Sheet bổ sung cho AI đọc (mỗi dòng 1 link, bật Chia sẻ: Bất kỳ ai có đường liên kết - Người xem)</label>
+          <textarea id="ai-cfg-extra-sheets" style="min-height:54px;font-size:12px" placeholder="Dán link Google Sheet khác muốn AI đọc thêm (tùy chọn)...">${esc(getExtraSheetsRaw())}</textarea>
+        </div>
         <div class="btn-row">
           <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="saveAiCfgFromModal()">Lưu cấu hình</button>
           <button type="button" class="btn btn-outline btn-sm" onclick="aiAgent.messages=[aiAgent.messages[0]];aiAgent.cfgOpen=false;renderAiAgentModal()">Xóa chat</button>
@@ -5277,6 +5281,11 @@ function saveAiCfgFromModal() {
   if (k) cfg.apiKey = k;
   if (m) cfg.model = m;
   saveAiAgentCfg(cfg);
+  const exEl = document.getElementById('ai-cfg-extra-sheets');
+  if (exEl && typeof saveExtraSheetsRaw === 'function') {
+    saveExtraSheetsRaw(exEl.value || '');
+    if (typeof fetchExtraSheetsForAi === 'function') fetchExtraSheetsForAi(true);
+  }
   aiAgent.cfgOpen = false;
   showToast('Đã lưu cấu hình Trợ lý AI');
   renderAiAgentModal();
@@ -6028,6 +6037,151 @@ sendAiPrompt = async function (text, audio) {
   renderAiAgentModal();
   return showSiteInfo('');
 };
+</script>
+<script>
+// ===== v6: Cấp toàn quyền đọc dữ liệu Google Sheet (6 tab chính + Sheet bổ sung) & tự đồng bộ cho AI =====
+const AI_EXTRA_SHEETS_KEY = 'rentokil_vinh_ai_extra_sheets_v1';
+const AI_EXTRA_SHEETS_CACHE_KEY = 'rentokil_vinh_ai_extra_sheets_cache_v1';
+
+function getExtraSheetsRaw() {
+  try { return localStorage.getItem(AI_EXTRA_SHEETS_KEY) || ''; } catch (e) { return ''; }
+}
+function saveExtraSheetsRaw(val) {
+  try { localStorage.setItem(AI_EXTRA_SHEETS_KEY, String(val || '').trim()); } catch (e) {}
+}
+function getExtraSheetsCache() {
+  try { return JSON.parse(localStorage.getItem(AI_EXTRA_SHEETS_CACHE_KEY) || '[]'); } catch (e) { return []; }
+}
+function toGoogleSheetCsvUrl(rawUrl) {
+  const u = String(rawUrl || '').trim();
+  if (!u) return '';
+  if (u.includes('tqx=out:csv') || u.includes('output=csv')) return u;
+  const m = u.match(/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+  if (!m) return u;
+  const id = m[1];
+  const gidM = u.match(/[?#&]gid=(\d+)/);
+  const sheetM = u.match(/[?&]sheet=([^&#]+)/);
+  if (sheetM) return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&sheet=${sheetM[1]}`;
+  if (gidM) return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&gid=${gidM[1]}`;
+  return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv`;
+}
+async function fetchExtraSheetsForAi(showNotify) {
+  const lines = getExtraSheetsRaw().split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  if (!lines.length) {
+    try { localStorage.removeItem(AI_EXTRA_SHEETS_CACHE_KEY); } catch (e) {}
+    return [];
+  }
+  if (!navigator.onLine) return getExtraSheetsCache();
+  const results = [];
+  for (let i = 0; i < lines.length; i++) {
+    const csvUrl = toGoogleSheetCsvUrl(lines[i]);
+    try {
+      const rows = await fetchCSV(csvUrl);
+      const compact = rows
+        .map(r => r.map(c => String(c || '').trim()).join(' | '))
+        .filter(line => line.replace(/\|/g, '').trim())
+        .slice(0, 180)
+        .join('\n');
+      results.push({ idx: i + 1, url: lines[i], ok: true, text: compact.slice(0, 12000) });
+    } catch (e) {
+      results.push({ idx: i + 1, url: lines[i], ok: false, error: e.message || 'Không đọc được (kiểm tra quyền Chia sẻ: Bất kỳ ai có đường liên kết - Người xem)' });
+    }
+  }
+  try { localStorage.setItem(AI_EXTRA_SHEETS_CACHE_KEY, JSON.stringify(results)); } catch (e) {}
+  if (showNotify) {
+    const okCnt = results.filter(x => x.ok).length;
+    showToast(`Đã nạp ${okCnt}/${results.length} Google Sheet bổ sung cho AI`);
+  }
+  return results;
+}
+
+// Nâng cấp ngữ cảnh để AI đọc ĐẦY ĐỦ 100% dữ liệu đã đồng bộ từ Google Sheet (không bị cắt chỉ 10 ngày / 8 gửi xe / bỏ sót PDF)
+buildLocalAppContextForAi = function () {
+  const A = computeAnalytics();
+  const today = getTodayISO();
+  const curYm = today.slice(0, 7);
+
+  const allSched = [...state.schedules]
+    .sort((a, b) => a.d.localeCompare(b.d))
+    .map(s => `${s.d} (${s.wd}, ${s.t}): Ngày=[${s.dt}] | Tối=[${s.nt}]${s.no ? ' | GC: ' + s.no : ''}`)
+    .join('\n');
+
+  const invLines = CHEM_DEFS.map(cd => {
+    const inp = Number(state.inventory[cd.key]) || 0;
+    const used = Number(A.chemTotals[cd.key]) || 0;
+    return `${cd.code} (${cd.short}): Nhập=${inp}, Dùng=${used}, Tồn=${inp - used} ${cd.unit}`;
+  }).join('\n');
+
+  const allVisits = [...state.visits]
+    .sort((a, b) => a.d.localeCompare(b.d) || (a.id - b.id))
+    .map(v => {
+      const cTxt = chemListText(v.c);
+      return `${v.d} [${v.s === 'T' ? 'Tối' : 'Ngày'}] ${v.n} (${v.i || '?'}-${v.o || '?'}, ${v._mins || 0}p${v._err ? ' LỖI GIỜ' : ''})${cTxt ? ' | ' + cTxt : ''}${v.nt ? ' | ' + v.nt : ''}`;
+    }).join('\n');
+
+  const pkMonth = state.parking.filter(p => (p.d || '').startsWith(curYm));
+  const pkMonthSum = pkMonth.reduce((a, b) => a + (Number(b.fee) || 0), 0);
+  const allPk = [...state.parking]
+    .sort((a, b) => a.d.localeCompare(b.d) || (a.id - b.id))
+    .map(p => `${p.d} | ${p.site} | ${p.i}-${p.o} | ${p.fee}đ${p.no ? ' | ' + p.no : ''}`).join('\n');
+
+  const allAlerts = (state.alerts || [])
+    .map(al => `[${al.sv}] ${al.d} - ${al.t}: ${al.ds}`).join('\n');
+
+  const extraSheets = getExtraSheetsCache();
+  const extraTxt = extraSheets.length
+    ? '\n=== GOOGLE SHEET BỔ SUNG ĐÃ CẤP QUYỀN ===\n' + extraSheets.map(s =>
+        s.ok ? `--- Sheet bổ sung #${s.idx} ---\n${s.text}` : `--- Sheet bổ sung #${s.idx}: LỖI (${s.error}) ---`
+      ).join('\n')
+    : '';
+
+  return [
+    `NGUỒN DỮ LIỆU: Đã kết nối & đồng bộ 2 chiều trực tiếp với Google Sheet "${MASTER_SHEET_NAME}" (6 tab: CheckIn_CheckOut, Chi_Tiet_Hoa_Chat, Ton_Kho_Hoa_Chat_Vat_Tu, Khuyen_Nghi, Lich_Ca_Tang_Ca, Gui_Xe).`,
+    `LƯU Ý QUAN TRỌNG CHO AI: Bạn ĐÃ CÓ ĐẦY ĐỦ dữ liệu Google Sheet ở ngay bên dưới — KHÔNG được nói "không có quyền truy cập Google Sheet". Khi Vinh hỏi tra cứu trên Google Sheet, hãy đọc và trả lời trực tiếp từ dữ liệu này. Nếu Vinh yêu cầu tải lại/đồng bộ mới nhất từ Google Sheet, hãy thêm action {"action":"SYNC_SHEETS","data":{}}.`,
+    `Hôm nay: ${today} (${getVnWeekday(today)})`,
+    `Tổng quan: ${A.totalPdf} biên bản PDF (${A.totalDayPdf} ngày, ${A.totalNightPdf} tối), Tổng giờ hợp lệ: ${fmtNum(A.totalValidHrs, 2)}h, Tăng ca tối đủ ĐK: ${A.otConfirmedDays} buổi.`,
+    `Gửi xe tháng ${curYm}: ${pkMonth.length} lượt, Tổng ${fmtVnd(pkMonthSum)}.`,
+    `\n=== TOÀN BỘ LỊCH CA (${state.schedules.length} ngày) ===\n${allSched}`,
+    `\n=== TỒN KHO HÓA CHẤT & VẬT TƯ (16 loại) ===\n${invLines}`,
+    `\n=== TOÀN BỘ BIÊN BẢN CHECK-IN & HÓA CHẤT TỪNG ĐIỂM (${state.visits.length} dòng) ===\n${allVisits}`,
+    `\n=== TOÀN BỘ GỬI XE (${state.parking.length} lượt) ===\n${allPk}`,
+    allAlerts ? `\n=== CẢNH BÁO ĐỐI CHIẾU ===\n${allAlerts}` : '',
+    extraTxt
+  ].filter(Boolean).join('\n');
+};
+
+// Thêm action SYNC_SHEETS để AI tự đồng bộ lại Google Sheet khi cần
+const actionV5 = executeAiAction;
+executeAiAction = function (action, data) {
+  if (action === 'SYNC_SHEETS') {
+    Promise.all([syncFromGoogleSheets(false), fetchExtraSheetsForAi(false)]).then(() => {
+      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+    });
+    return { feedback: 'Đang đồng bộ dữ liệu mới nhất từ Google Sheet...', mapUrl: '' };
+  }
+  return actionV5(action, data);
+};
+
+// Tự động kéo dữ liệu Google Sheet mới nhất trước khi AI trả lời nếu Vinh hỏi kiểm tra/đồng bộ trên Sheet
+const promptV5 = sendAiPrompt;
+sendAiPrompt = async function (text, audio) {
+  if (navigator.onLine) {
+    const wantsSheet = typeof text === 'string' && /(google\s*sheet|sheet|bảng\s*tính|đồng\s*bộ|mới\s*nhất|cập\s*nhật)/i.test(text);
+    const hasExtraNotLoaded = !!getExtraSheetsRaw().trim() && !getExtraSheetsCache().length;
+    if (wantsSheet || hasExtraNotLoaded) {
+      try {
+        await Promise.all([
+          wantsSheet ? syncFromGoogleSheets(false) : Promise.resolve(),
+          getExtraSheetsRaw().trim() ? fetchExtraSheetsForAi(false) : Promise.resolve()
+        ]);
+      } catch (e) {}
+    }
+  }
+  return promptV5(text, audio);
+};
+window.addEventListener('load', () => {
+  setTimeout(() => { if (getExtraSheetsRaw().trim()) fetchExtraSheetsForAi(false); }, 600);
+});
 </script>
 </body>
 </html>
