@@ -1368,6 +1368,8 @@ let ui = {
   recFormOpen: false,
   editRecId: null,
   moreTab: 'parking',
+  parkingMonth: getTodayISO().slice(0, 7),
+  reportMonth: getTodayISO().slice(0, 7),
   editParkId: null,
   qrSearch: '',
   qrShowAll: false,
@@ -1377,7 +1379,7 @@ let ui = {
   qrDlTotal: 0,
   qrDlFailed: 0,
   qrDlStop: false,
-  reportDate: '2026-12-24',
+  reportDate: getTodayISO(),
   repOpen: {},
   selectedBarDate: '2026-12-24',
   timerStart: null,
@@ -1784,11 +1786,17 @@ function renderOverview(A) {
         <div class="kpi-val">${fmtNum(A.totalValidHrs, 1)}h</div>
         <div class="kpi-sub">TB T2–T6: ${fmtNum(A.wkAvgHrs, 2)}h (${A.passDays} Đạt / ${A.nearDays} Sắp đủ)</div>
       </div>
-      <div class="kpi-card teal">
-        <div class="kpi-label">Tiền gửi xe T12</div>
-        <div class="kpi-val">${fmtVnd(A.parkingTotal)}</div>
-        <div class="kpi-sub">${A.parkingCount} lượt đã ghi</div>
-      </div>
+      ${(() => {
+        const curYm = getTodayISO().slice(0, 7);
+        const curPk = state.parking.filter(p => (p.d || '').startsWith(curYm));
+        const curPkSum = curPk.reduce((a, b) => a + (Number(b.fee) || 0), 0);
+        const [yy, mm] = curYm.split('-');
+        return `<div class="kpi-card teal">
+          <div class="kpi-label">Tiền gửi xe T${mm}/${yy.slice(2)}</div>
+          <div class="kpi-val">${fmtVnd(curPkSum)}</div>
+          <div class="kpi-sub">${curPk.length} lượt tháng này</div>
+        </div>`;
+      })()}
     </div>
 
     <div class="card">
@@ -3339,20 +3347,84 @@ function getQrGithubLinks(it, fname) {
   return { localImg, rawImg, blobUrl, folderUrl };
 }
 
+function getAvailableParkingMonths() {
+  const set = new Set([getTodayISO().slice(0, 7)]);
+  state.parking.forEach(p => { if (p.d && p.d.length >= 7) set.add(p.d.slice(0, 7)); });
+  if (ui.parkingMonth && ui.parkingMonth !== 'all') set.add(ui.parkingMonth);
+  return Array.from(set).sort().reverse();
+}
+function getAlertMonthKey(al) {
+  if (!al) return '';
+  if (al.ym && /^\d{4}-\d{2}$/.test(al.ym)) return al.ym;
+  const ds = String(al.d || '').trim();
+  if (/^\d{4}-\d{2}/.test(ds)) return ds.slice(0, 7);
+  const mFull = ds.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (mFull) return `${mFull[3]}-${mFull[2].padStart(2, '0')}`;
+  const mShort = ds.match(/\d{1,2}\/(\d{1,2})/);
+  if (mShort) return `2026-${mShort[1].padStart(2, '0')}`;
+  return '2026-12';
+}
+function getAvailableReportMonths(A) {
+  const set = new Set([getTodayISO().slice(0, 7)]);
+  A.daySummaries.forEach(x => { if (x.d && x.d.length >= 7) set.add(x.d.slice(0, 7)); });
+  state.visits.forEach(v => { if (v.d && v.d.length >= 7) set.add(v.d.slice(0, 7)); });
+  state.parking.forEach(p => { if (p.d && p.d.length >= 7) set.add(p.d.slice(0, 7)); });
+  state.alerts.forEach(al => { const k = getAlertMonthKey(al); if (k) set.add(k); });
+  if (ui.reportMonth && ui.reportMonth !== 'all') set.add(ui.reportMonth);
+  return Array.from(set).sort().reverse();
+}
+function onReportMonthChange(newYm) {
+  ui.reportMonth = newYm;
+  if (newYm !== 'all') {
+    const curDates = Array.from(new Set([
+      ...state.visits.filter(v => (v.d || '').startsWith(newYm)).map(v => v.d),
+      ...state.schedules.filter(s => (s.d || '').startsWith(newYm)).map(s => s.d),
+      ...state.parking.filter(p => (p.d || '').startsWith(newYm)).map(p => p.d)
+    ])).sort();
+    const today = getTodayISO();
+    if (curDates.length) {
+      ui.reportDate = curDates[curDates.length - 1];
+    } else if (today.startsWith(newYm)) {
+      ui.reportDate = today;
+    } else {
+      ui.reportDate = newYm + '-01';
+    }
+  }
+  renderMore(computeAnalytics());
+}
+function fmtMonthShortTag(ym) {
+  if (!ym || ym === 'all') return 'TẤT CẢ';
+  const [y, m] = ym.split('-');
+  return `T${m}/${y.slice(2)}`;
+}
+
 function renderMore(A) {
+  const curPkM = ui.parkingMonth || getTodayISO().slice(0, 7);
+  const pkInMonth = curPkM === 'all' ? state.parking : state.parking.filter(p => (p.d || '').startsWith(curPkM));
+  const pkMonthTotal = pkInMonth.reduce((a, b) => a + (Number(b.fee) || 0), 0);
+
   let content = '';
   if (ui.moreTab === 'parking') {
+    const pkMonths = getAvailableParkingMonths();
     const editP = ui.editParkId ? state.parking.find(p => p.id === ui.editParkId) : null;
-    const sortedP = [...state.parking].sort((a,b) => b.d.localeCompare(a.d) || b.id - a.id);
+    const sortedP = [...pkInMonth].sort((a,b) => b.d.localeCompare(a.d) || b.id - a.id);
+    const defaultPkDate = editP ? editP.d : (curPkM !== 'all' && !getTodayISO().startsWith(curPkM) ? (curPkM + '-01') : getTodayISO());
     content = `
+      <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc tháng / năm:</span>
+        <select aria-label="Lọc gửi xe theo tháng năm" onchange="ui.parkingMonth=this.value;renderMore(computeAnalytics())" style="flex:1;min-height:34px;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px;font-size:13px;font-weight:700;color:var(--navy);background:#fff;font-family:inherit">
+          ${pkMonths.map(m => `<option value="${m}" ${curPkM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
+          <option value="all" ${curPkM==='all'?'selected':''}>Tất cả các tháng</option>
+        </select>
+      </div>
       <div class="month-total-bar">
-        <span>GỬI XE T12/26: ${A.parkingCount} lượt</span>
-        <span>${fmtVnd(A.parkingTotal)}</span>
+        <span>GỬI XE ${fmtMonthShortTag(curPkM)}: ${pkInMonth.length} lượt</span>
+        <span>${fmtVnd(pkMonthTotal)}</span>
       </div>
       <div class="card">
         <div class="card-title"><span>${editP ? 'Sửa lượt gửi xe #' + editP.id : '+ Thêm lượt gửi xe'}</span></div>
         <div class="grid-2">
-          <div class="field"><label>Ngày</label><input type="date" id="pk-date" value="${editP?editP.d:getTodayISO()}"></div>
+          <div class="field"><label>Ngày</label><input type="date" id="pk-date" value="${defaultPkDate}"></div>
           <div class="field"><label>Tiền (VNĐ)</label><input type="number" id="pk-fee" value="${editP?editP.fee:10000}" step="1000"></div>
         </div>
         <div class="field"><label>Tên địa điểm chính xác (theo PDF)</label><input type="text" id="pk-site" value="${editP?esc(editP.site):''}" placeholder="VD: Mvillage Hồ Gươm"></div>
@@ -3366,7 +3438,7 @@ function renderMore(A) {
           ${editP ? `<button class="btn btn-outline" onclick="ui.editParkId=null;renderMore(computeAnalytics())">Hủy</button>` : `<button class="btn btn-outline" onclick="copyParking()">Copy bảng</button>`}
         </div>
       </div>
-      ${sortedP.map(p => {
+      ${sortedP.length ? sortedP.map(p => {
         const missPdf = !p.i || !p.o || (p.no && (p.no.includes('PDF') || p.no.includes('Nội bộ')));
         return `<div class="visit-item" style="${missPdf?'border-left:4px solid #D97706;background:#FFFBEB':''}">
           <div class="visit-top">
@@ -3382,7 +3454,7 @@ function renderMore(A) {
             <button class="btn btn-danger btn-sm" onclick="deleteParking(${p.id})">Xóa</button>
           </div>
         </div>`;
-      }).join('')}
+      }).join('') : `<div class="card muted">Chưa có lượt gửi xe nào trong <strong>${fmtMonthVN(curPkM)}</strong>.</div>`}
     `;
   } else if (ui.moreTab === 'qr') {
     const rawQ = (ui.qrSearch || '').trim();
@@ -3471,6 +3543,18 @@ function renderMore(A) {
       </div>
     `;
   } else {
+    const curRepM = ui.reportMonth || getTodayISO().slice(0, 7);
+    const repMonths = getAvailableReportMonths(A);
+    const alertsInMonth = curRepM === 'all'
+      ? state.alerts
+      : state.alerts.filter(al => getAlertMonthKey(al) === curRepM);
+
+    const repDatesInMonth = Array.from(new Set([
+      ...state.visits.filter(v => curRepM === 'all' || (v.d || '').startsWith(curRepM)).map(v => v.d),
+      ...state.schedules.filter(s => curRepM === 'all' || (s.d || '').startsWith(curRepM)).map(s => s.d),
+      ...state.parking.filter(p => curRepM === 'all' || (p.d || '').startsWith(curRepM)).map(p => p.d)
+    ])).sort().reverse();
+
     const repTxt = buildDailyReportText(ui.reportDate, A);
     const alertGroups = [
       { key: 'al-high', sv: 'Cao',        title: '1. Cảnh báo mức Cao',        cardCls: 'acc-high', itemCls: 'high', bCls: 'b-red' },
@@ -3480,24 +3564,23 @@ function renderMore(A) {
     ];
 
     const alertAccordionsHtml = alertGroups.map(g => {
-      const items = state.alerts.filter(al => al.sv === g.sv);
-      if (!items.length) return '';
+      const items = alertsInMonth.filter(al => al.sv === g.sv);
       const uncheckedCnt = items.filter(al => !state.checkedAlerts[al.id]).length;
-      const badgeTxt = g.sv === 'Đã xong'
-        ? `${items.length} mục`
-        : `${uncheckedCnt}/${items.length} chưa xong`;
+      const badgeTxt = !items.length
+        ? '0 mục'
+        : (g.sv === 'Đã xong' ? `${items.length} mục` : `${uncheckedCnt}/${items.length} chưa xong`);
       const isOpen = !!ui.repOpen[g.key];
       return `
         <details class="card acc-card ${g.cardCls}" ${isOpen ? 'open' : ''} ontoggle="ui.repOpen['${g.key}']=this.open">
           <summary>
             <span>${g.title}</span>
             <span class="acc-right">
-              <span class="badge ${g.bCls}">${badgeTxt}</span>
+              <span class="badge ${items.length ? g.bCls : 'b-gray'}">${badgeTxt}</span>
               <span class="acc-chev">▾</span>
             </span>
           </summary>
           <div class="acc-body">
-            ${items.map(al => {
+            ${items.length ? items.map(al => {
               const checked = !!state.checkedAlerts[al.id];
               return `<div class="alert-card ${g.itemCls} ${checked?'checked':''}" style="margin-bottom:8px">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
@@ -3512,13 +3595,23 @@ function renderMore(A) {
                   <span>Đã kiểm tra xong</span>
                 </label>
               </div>`;
-            }).join('')}
+            }).join('') : `<div class="muted">Không có mục nào trong <strong>${fmtMonthVN(curRepM)}</strong>.</div>`}
           </div>
         </details>
       `;
     }).join('');
 
+    const csvTag = curRepM === 'all' ? 'Tất cả' : fmtMonthShortTag(curRepM);
+
     content = `
+      <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc tháng / năm (1–5):</span>
+        <select aria-label="Lọc báo cáo theo tháng năm" onchange="onReportMonthChange(this.value)" style="flex:1;min-height:34px;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px;font-size:13px;font-weight:700;color:var(--navy);background:#fff;font-family:inherit">
+          ${repMonths.map(m => `<option value="${m}" ${curRepM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
+          <option value="all" ${curRepM==='all'?'selected':''}>Tất cả các tháng</option>
+        </select>
+      </div>
+
       ${alertAccordionsHtml}
 
       <details class="card acc-card acc-rep" ${ui.repOpen['rep-daily'] ? 'open' : ''} ontoggle="ui.repOpen['rep-daily']=this.open">
@@ -3530,7 +3623,14 @@ function renderMore(A) {
           </span>
         </summary>
         <div class="acc-body">
-          <div class="field"><label>Chọn ngày</label>
+          ${repDatesInMonth.length ? `
+            <div class="field"><label>Chọn nhanh ngày có dữ liệu (${fmtMonthVN(curRepM)})</label>
+              <select onchange="ui.reportDate=this.value;renderMore(computeAnalytics())" style="min-height:36px;font-size:13px;font-weight:700;color:var(--navy)">
+                ${repDatesInMonth.map(d => `<option value="${d}" ${ui.reportDate===d?'selected':''}>${fmtDate(d)} (${getVnWeekday(d)})</option>`).join('')}
+              </select>
+            </div>
+          ` : `<div class="muted" style="margin-bottom:8px">Chưa có dữ liệu ngày nào trong <strong>${fmtMonthVN(curRepM)}</strong>.</div>`}
+          <div class="field"><label>Hoặc chọn ngày bất kỳ</label>
             <input type="date" id="rep-date" value="${ui.reportDate}" onchange="ui.reportDate=this.value;renderMore(computeAnalytics())">
           </div>
           <pre class="report-box" id="rep-box">${esc(repTxt)}</pre>
@@ -3540,7 +3640,7 @@ function renderMore(A) {
 
       <details class="card acc-card acc-tool" ${ui.repOpen['rep-csv'] ? 'open' : ''} ontoggle="ui.repOpen['rep-csv']=this.open">
         <summary>
-          <span>6. Xuất file CSV (Excel chuẩn dấu)</span>
+          <span>6. Xuất file CSV (${csvTag})</span>
           <span class="acc-right">
             <span class="badge b-gray">3 file</span>
             <span class="acc-chev">▾</span>
@@ -3548,9 +3648,9 @@ function renderMore(A) {
         </summary>
         <div class="acc-body">
           <div class="btn-row">
-            <button class="btn btn-outline btn-sm" style="flex:1" onclick="exportCheckInCSV()">CheckIn_CheckOut.csv</button>
+            <button class="btn btn-outline btn-sm" style="flex:1" onclick="exportCheckInCSV()">CheckIn_${csvTag}.csv</button>
             <button class="btn btn-outline btn-sm" style="flex:1" onclick="exportChemCSV()">Ton_Kho_HC_VT.csv</button>
-            <button class="btn btn-outline btn-sm" style="flex:1" onclick="exportParkingCSV()">Gui_Xe_T12.csv</button>
+            <button class="btn btn-outline btn-sm" style="flex:1" onclick="exportParkingCSV()">Gui_Xe_${csvTag}.csv</button>
           </div>
         </div>
       </details>
@@ -3581,7 +3681,7 @@ function renderMore(A) {
 
   document.getElementById('tab-more').innerHTML = `
     <div class="subtabs three">
-      <button class="subtab ${ui.moreTab==='parking'?'active':''}" onclick="ui.moreTab='parking';renderMore(computeAnalytics())">Gửi xe (${A.parkingCount})</button>
+      <button class="subtab ${ui.moreTab==='parking'?'active':''}" onclick="ui.moreTab='parking';renderMore(computeAnalytics())">Gửi xe (${pkInMonth.length})</button>
       <button class="subtab ${ui.moreTab==='qr'?'active':''}" onclick="ui.moreTab='qr';renderMore(computeAnalytics());refreshQrOfflineCount()">Mã QR (${QR_ITEMS.length})</button>
       <button class="subtab ${ui.moreTab==='report'?'active':''}" onclick="ui.moreTab='report';renderMore(computeAnalytics())">Báo cáo</button>
     </div>
@@ -3620,11 +3720,14 @@ function deleteParking(id) {
   queueWriteSync(['parking']);
 }
 function copyParking() {
-  const lines = ['BẢNG GỬI XE T12/2026 - NGUYỄN HUY VINH'];
-  state.parking.forEach((p, idx) => {
+  const curPkM = ui.parkingMonth || getTodayISO().slice(0, 7);
+  const list = curPkM === 'all' ? state.parking : state.parking.filter(p => (p.d || '').startsWith(curPkM));
+  const titleTag = curPkM === 'all' ? 'TẤT CẢ CÁC THÁNG' : fmtMonthVN(curPkM).toUpperCase();
+  const lines = [`BẢNG GỬI XE ${titleTag} - NGUYỄN HUY VINH`];
+  list.forEach((p, idx) => {
     lines.push(`${idx+1}. ${fmtDate(p.d)} | ${p.site} | ${p.i}-${p.o} | ${fmtVnd(p.fee)}`);
   });
-  lines.push(`TỔNG: ${fmtVnd(state.parking.reduce((a,b)=>a+(Number(b.fee)||0),0))}`);
+  lines.push(`TỔNG: ${fmtVnd(list.reduce((a,b)=>a+(Number(b.fee)||0),0))}`);
   copyText(lines.join('\n'));
 }
 function toggleAlert(id, checked) {
@@ -3686,12 +3789,15 @@ function csvEsc(v) {
   return /[" ,\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 function exportCheckInCSV() {
+  const ym = ui.reportMonth || getTodayISO().slice(0, 7);
+  const list = ym === 'all' ? state.visits : state.visits.filter(v => (v.d || '').startsWith(ym));
+  const tag = ym === 'all' ? 'Tat_Ca' : ('T' + ym.slice(5, 7) + '_' + ym.slice(0, 4));
   const header = ['STT','Ngày','Buổi','Khách hàng','Địa chỉ','Dịch vụ','Giờ vào','Giờ ra','Phút','Lỗi giờ','Hóa chất/Vật tư','File PDF','Ghi chú'];
-  const rows = state.visits.map(v => {
+  const rows = list.map((v, idx) => {
     const m = v.m != null ? v.m : calcMinutes(v.i, v.o);
-    return [v.id, fmtDate(v.d), v.s==='T'?'Ca tối':'Ca ngày', v.n, v.a, v.sv, v.i, v.o, m, m>180?'Có':'', chemListText(v.c), v.f, v.nt];
+    return [idx+1, fmtDate(v.d), v.s==='T'?'Ca tối':'Ca ngày', v.n, v.a, v.sv, v.i, v.o, m, m>180?'Có':'', chemListText(v.c), v.f, v.nt];
   });
-  downloadBlob('CheckIn_CheckOut_T12_2026.csv', '\uFEFF' + [header, ...rows].map(r=>r.map(csvEsc).join(',')).join('\n'), 'text/csv;charset=utf-8');
+  downloadBlob(`CheckIn_CheckOut_${tag}.csv`, '\uFEFF' + [header, ...rows].map(r=>r.map(csvEsc).join(',')).join('\n'), 'text/csv;charset=utf-8');
 }
 function exportChemCSV() {
   const A = computeAnalytics();
@@ -3704,9 +3810,12 @@ function exportChemCSV() {
   downloadBlob('Ton_Kho_Hoa_Chat_Vat_Tu_T12_2026.csv', '\uFEFF' + [header, ...rows].map(r=>r.map(csvEsc).join(',')).join('\n'), 'text/csv;charset=utf-8');
 }
 function exportParkingCSV() {
+  const ym = ui.reportMonth || getTodayISO().slice(0, 7);
+  const list = ym === 'all' ? state.parking : state.parking.filter(p => (p.d || '').startsWith(ym));
+  const tag = ym === 'all' ? 'Tat_Ca' : ('T' + ym.slice(5, 7) + '_' + ym.slice(0, 4));
   const header = ['STT','Ngày','Khách hàng','Giờ vào','Giờ ra','Tiền gửi xe (VND)','Ghi chú'];
-  const rows = state.parking.map((p,i) => [i+1, fmtDate(p.d), p.site, p.i, p.o, p.fee, p.no]);
-  downloadBlob('Gui_Xe_T12_2026.csv', '\uFEFF' + [header, ...rows].map(r=>r.map(csvEsc).join(',')).join('\n'), 'text/csv;charset=utf-8');
+  const rows = list.map((p,i) => [i+1, fmtDate(p.d), p.site, p.i, p.o, p.fee, p.no]);
+  downloadBlob(`Gui_Xe_${tag}.csv`, '\uFEFF' + [header, ...rows].map(r=>r.map(csvEsc).join(',')).join('\n'), 'text/csv;charset=utf-8');
 }
 function exportJSON() {
   downloadBlob('Rentokil_Vinh_Backup_T12_2026.json', JSON.stringify(state, null, 2), 'application/json');
