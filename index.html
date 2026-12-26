@@ -5683,5 +5683,218 @@ window.addEventListener('load', () => {
   setTimeout(() => { syncFromGoogleSheets(false); syncQrCatalog(false).then(() => refreshQrOfflineCount()); }, 350);
 });
 </script>
+<script>
+// ===== NÂNG CẤP: Google Maps + giọng nói APK + AI thông minh hơn =====
+
+// --- 1. Google Maps: luôn dùng link https (tránh ERR_UNKNOWN_URL_SCHEME trong APK) ---
+function buildGoogleMapsUrl(addr, fallbackName) {
+  const q = buildMapQuery(addr, fallbackName);
+  return q ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q) + '&travelmode=two-wheeler' : '';
+}
+function openMapSmart(url) {
+  if (!url) return false;
+  const inApp = isAndroidWebView() || /Android|iPhone|iPad/i.test(navigator.userAgent);
+  if (inApp || !window.open(url, '_blank')) window.location.href = url;
+  return false;
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href*="google.com/maps"]');
+  if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  openMapSmart(a.href);
+}, true);
+
+// --- 2. Âm thanh: mở khoá loa khi chạm, đọc bằng Gemini TTS nếu APK không có giọng Việt ---
+let aiAudioCtx = null, aiAudioSrc = null, aiSpeakSeq = 0;
+function getAiAudioCtx() {
+  const C = window.AudioContext || window.webkitAudioContext;
+  if (!C) return null;
+  if (!aiAudioCtx) aiAudioCtx = new C();
+  if (aiAudioCtx.state === 'suspended') aiAudioCtx.resume().catch(() => {});
+  return aiAudioCtx;
+}
+document.addEventListener('click', () => getAiAudioCtx(), true);
+function stopAiSpeech() {
+  aiSpeakSeq++;
+  try { aiAudioSrc && aiAudioSrc.stop(); } catch (e) {}
+  try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
+}
+const b64ToBytes = b => Uint8Array.from(atob(b), c => c.charCodeAt(0));
+function speakAiVietnamese(text, onDone) {
+  const done = () => { if (onDone) onDone(); };
+  const cfg = loadAiAgentCfg();
+  stopAiSpeech();
+  if (!cfg.speakReply || !text) return done();
+  const clean = String(text).replace(/[*_`#]/g, '').replace(/\n+/g, '. ');
+  const synth = window.speechSynthesis;
+  const viVoice = synth && synth.getVoices().some(v => /^vi/i.test(v.lang));
+  if (!isAndroidWebView() && viVoice) {
+    const ut = new SpeechSynthesisUtterance(clean);
+    ut.lang = 'vi-VN'; ut.onend = done; ut.onerror = done;
+    return synth.speak(ut);
+  }
+  speakByGemini(clean, cfg, done).catch(e => { showToast('Không đọc được giọng nói: ' + e.message); done(); });
+}
+async function speakByGemini(text, cfg, done) {
+  const seq = aiSpeakSeq, ctx = getAiAudioCtx();
+  if (!ctx) return done();
+  const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-lite-tts:generateContent?key=' + encodeURIComponent(cfg.apiKey), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: text.slice(0, 700) }] }],
+      generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } } }
+    })
+  });
+  if (!res.ok) throw new Error('TTS ' + res.status);
+  const part = (await res.json()).candidates[0].content.parts[0].inlineData;
+  const bytes = b64ToBytes(part.data);
+  let buf;
+  if (/l16|pcm/i.test(part.mimeType)) {
+    const pcm = new Int16Array(bytes.buffer);
+    buf = ctx.createBuffer(1, pcm.length, 24000);
+    buf.getChannelData(0).set(Float32Array.from(pcm, v => v / 32768));
+  } else buf = await ctx.decodeAudioData(bytes.buffer);
+  if (seq !== aiSpeakSeq) return;
+  aiAudioSrc = ctx.createBufferSource();
+  aiAudioSrc.buffer = buf; aiAudioSrc.connect(ctx.destination);
+  aiAudioSrc.onended = done; aiAudioSrc.start();
+}
+
+// --- 3. Thu âm: tự gửi khi ngừng nói 1,6 giây ---
+const aiOrigRecord = startApkAudioRecording;
+startApkAudioRecording = async function () {
+  stopAiSpeech();
+  await aiOrigRecord();
+  const ctx = getAiAudioCtx(), rec = aiAgent.mediaRecorder, stream = aiAgent.audioStream;
+  if (!ctx || !rec || !stream) return;
+  const an = ctx.createAnalyser(), src = ctx.createMediaStreamSource(stream);
+  src.connect(an);
+  const data = new Uint8Array(an.fftSize), start = Date.now();
+  let lastVoice = 0;
+  const timer = setInterval(() => {
+    if (aiAgent.mediaRecorder !== rec || rec.state !== 'recording') { clearInterval(timer); src.disconnect(); return; }
+    an.getByteTimeDomainData(data);
+    const rms = Math.sqrt(data.reduce((s, v) => s + (v - 128) ** 2, 0) / data.length);
+    const now = Date.now();
+    if (rms > 6) lastVoice = now;
+    if ((lastVoice && now - lastVoice > 1600) || now - start > 30000) rec.stop();
+  }, 150);
+};
+// Đổi âm thanh sang WAV 16kHz (định dạng Gemini đọc ổn định)
+async function toWav16k(audio) {
+  try {
+    const ab = await getAiAudioCtx().decodeAudioData(b64ToBytes(audio.data).buffer);
+    const off = new OfflineAudioContext(1, Math.ceil(ab.duration * 16000), 16000);
+    const s = off.createBufferSource(); s.buffer = ab; s.connect(off.destination); s.start();
+    const pcm = (await off.startRendering()).getChannelData(0);
+    const v = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+    const str = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVEfmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    str(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+    pcm.forEach((x, i) => v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x)) * 32767, true));
+    const bytes = new Uint8Array(v.buffer);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return { mimeType: 'audio/wav', data: btoa(bin) };
+  } catch (e) { return audio; }
+}
+
+// --- 4. AI thông minh hơn: nhớ hội thoại, biết địa chỉ/SĐT, gọi điện, mở cả tuyến ---
+function buildSmartContext() {
+  const today = getTodayISO();
+  const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('sv-SE');
+  const day = d => { const s = state.schedules.find(x => x.d === d); return s ? `${s.t}. Ca ngày: ${s.dt}. Ca tối: ${s.nt}. Ghi chú: ${s.no || ''}` : 'chưa có lịch'; };
+  const sites = new Map();
+  Object.entries(getKnownCustomers()).forEach(([n, a]) => sites.set(normSearch(n), `${n} | ${a}`));
+  Object.values(state.contacts || {}).forEach(c => c && c.name && sites.set(normSearch(c.name), `${c.name} | ${c.addr || ''} | QL: ${c.manager || ''} | ${c.phone || ''} | ${c.note || ''}`));
+  return [
+    buildLocalAppContextForAi(),
+    `\nHÔM NAY ${today}: ${day(today)}`,
+    `NGÀY MAI ${tomorrow}: ${day(tomorrow)}`,
+    `\n=== CƠ SỞ (tên | địa chỉ | liên hệ) ===\n${[...sites.values()].join('\n')}`,
+    `\n=== KHUYẾN NGHỊ ===\n${state.recs.map(r => `[${r.cat}] ${r.t}`).join('\n')}`
+  ].join('\n');
+}
+const aiOrigAction = executeAiAction;
+executeAiAction = function (action, data) {
+  data = data || {};
+  if (action === 'OPEN_ROUTE') {
+    const s = state.schedules.find(x => x.d === (data.date || getTodayISO()));
+    const locs = s ? splitLocations(s[data.shift === 'nt' ? 'nt' : 'dt']).filter(cleanSchedSiteName) : [];
+    if (!locs.length) return { feedback: 'Ca này chưa có điểm nào.', mapUrl: '' };
+    const mapUrl = buildMultiStopMapsUrl(optimizeRouteItems(locs));
+    setTimeout(() => openMapSmart(mapUrl), 1200);
+    return { feedback: `Mở tuyến ${locs.length} điểm trên Google Maps`, mapUrl };
+  }
+  if (action === 'CALL') {
+    const c = findContactRecord(String(data.site || ''));
+    if (!c || !c.phone) return { feedback: 'Chưa lưu số điện thoại của cơ sở này.', mapUrl: '' };
+    const tel = c.phone.replace(/[^\d+]/g, '');
+    setTimeout(() => { window.location.href = 'tel:' + tel; }, 1200);
+    return { feedback: `Gọi ${c.name}: ${c.phone}`, mapUrl: '' };
+  }
+  return aiOrigAction(action, data);
+};
+sendAiPrompt = async function (userText, audio) {
+  if (aiAgent.busy) return;
+  const cfg = loadAiAgentCfg();
+  if (!cfg.apiKey) { showToast('Vui lòng nhập Gemini API Key trong nút ⚙️'); aiAgent.cfgOpen = true; return renderAiAgentModal(); }
+  const isOpen = () => document.getElementById('modalBackdrop').classList.contains('open');
+  const history = aiAgent.messages.slice(1).filter(m => m.role !== 'sys').slice(-10)
+    .map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
+  const userMsg = { role: 'user', text: userText || '🎙️ Đang nhận diện giọng nói...' };
+  aiAgent.messages.push(userMsg);
+  aiAgent.busy = true;
+  stopAiSpeech();
+  renderAiAgentModal();
+  try {
+    if (!navigator.onLine) throw new Error('Đang mất mạng');
+    const system = [
+      'Bạn là trợ lý AI của kỹ thuật viên kiểm soát dịch hại Rentokil Nguyễn Huy Vinh tại Hà Nội.',
+      'Trả lời tiếng Việt tự nhiên, ngắn gọn (sẽ được đọc thành tiếng). Dùng dữ liệu bên dưới; không bịa địa chỉ, số điện thoại, số liệu. Hiểu cách nói tắt, không dấu, và câu nối tiếp ("gọi cho chỗ đó"). Nếu lệnh ghi/sửa dữ liệu còn mơ hồ thì hỏi lại, chưa thực hiện.',
+      'Trả về JSON: {"transcript":"lời người dùng nếu là âm thanh","reply":"...","actions":[{"action":"...","data":{}}]}. Không có lệnh thì actions=[].',
+      'OPEN_MAP {site,address} | OPEN_ROUTE {date,shift:"dt|nt"} (dẫn đường cả ca) | CALL {site}',
+      'ADD_PARKING {date,site,inTime,outTime,fee,note} | UPDATE_INVENTORY {code,addQty hoặc setQty} | ADD_SCHEDULE {date,shift,site} | OPEN_TAB {tab:"overview|work|chem|recs|more"}',
+      '', buildSmartContext()
+    ].join('\n');
+    const parts = audio ? [{ inlineData: await toWav16k(audio) }, { text: 'Nghe và thực hiện.' }] : [{ text: userText }];
+    const call = thinking => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [...history, { role: 'user', parts }],
+        generationConfig: { responseMimeType: 'application/json', ...(thinking ? { thinkingConfig: { thinkingLevel: 'low' } } : {}) }
+      })
+    });
+    let res = await call(true);
+    if (res.status === 400) res = await call(false);
+    if (!res.ok) throw new Error(`API lỗi (${res.status}): ${(await res.text()).slice(0, 140)}`);
+    const raw = (await res.json()).candidates[0].content.parts.filter(p => !p.thought).map(p => p.text || '').join('');
+    const out = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+    if (audio && out.transcript) userMsg.text = '🎙️ ' + out.transcript;
+    const reply = out.reply || 'Đã xử lý xong.';
+    const botMsg = { role: 'bot', text: reply, mapUrl: '' };
+    aiAgent.messages.push(botMsg);
+    aiAgent.busy = false;
+    let left = false;
+    (out.actions || []).forEach(a => {
+      if (a.action === 'OPEN_TAB') left = true;
+      const r = executeAiAction(a.action, a.data || {});
+      if (r.mapUrl) botMsg.mapUrl = r.mapUrl;
+      if (r.feedback) aiAgent.messages.push({ role: 'sys', text: r.feedback });
+    });
+    if (isOpen() && !left) renderAiAgentModal();
+    speakAiVietnamese(reply, () => {
+      if (!isAndroidWebView() && loadAiAgentCfg().handsFree && !(out.actions || []).length && isOpen()) startAiVoiceRecognition(true);
+    });
+  } catch (err) {
+    aiAgent.busy = false;
+    aiAgent.messages.push({ role: 'bot', text: '⚠️ Lỗi Trợ lý AI: ' + err.message });
+    if (isOpen()) renderAiAgentModal();
+  }
+};
+</script>
 </body>
 </html>
