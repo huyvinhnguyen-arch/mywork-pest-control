@@ -975,6 +975,93 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   text-transform: uppercase;
   margin-bottom: 4px;
 }
+
+.ai-fab {
+  position: fixed;
+  right: max(14px, calc(50% - 226px));
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  z-index: 35;
+  height: 48px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(135deg, #0F294A 0%, #0F766E 100%);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-shadow: 0 4px 14px rgba(15, 41, 74, 0.35);
+  cursor: pointer;
+}
+.ai-fab:active { transform: scale(0.96); }
+.ai-fab.listening {
+  background: linear-gradient(135deg, #DC2626 0%, #EA580C 100%);
+  animation: pulseStop 1.2s infinite;
+}
+.ai-chat-log {
+  max-height: 42vh;
+  overflow-y: auto;
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ai-msg {
+  padding: 8px 11px;
+  border-radius: 11px;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-width: 92%;
+}
+.ai-msg.user {
+  align-self: flex-end;
+  background: var(--steel);
+  color: #fff;
+  border-bottom-right-radius: 3px;
+}
+.ai-msg.bot {
+  align-self: flex-start;
+  background: #FFFFFF;
+  color: var(--text);
+  border: 1px solid #CBD5E1;
+  border-bottom-left-radius: 3px;
+}
+.ai-msg.sys {
+  align-self: center;
+  background: #ECFDF5;
+  color: #065F46;
+  border: 1px solid #A7F3D0;
+  font-size: 12px;
+  font-weight: 700;
+  max-width: 100%;
+}
+.ai-mic-btn {
+  min-width: 44px;
+  height: 42px;
+  border-radius: 10px;
+  border: none;
+  background: #0F766E;
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ai-mic-btn.listening {
+  background: #DC2626;
+  animation: pulseStop 1.1s infinite;
+}
+
 </style>
 </head>
 <body>
@@ -1038,6 +1125,11 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
     </button>
   </nav>
 </div>
+
+  <button type="button" class="ai-fab" id="aiFabBtn" onclick="openAiAgentModal()" aria-label="Mở Trợ lý AI giọng nói">
+    <span style="font-size:17px">🎙️</span>
+    <span>Trợ lý AI</span>
+  </button>
 
 <!-- MODAL -->
 <div class="modal-backdrop" id="modalBackdrop" onclick="closeModal(event)">
@@ -4980,6 +5072,386 @@ if (_cachedQrInit && Array.isArray(_cachedQrInit.items) && _cachedQrInit.items.l
     status: 'cached',
     updatedAt: _cachedQrInit.updatedAt || ''
   };
+}
+
+
+// ------------------------------------------------------------------
+// IN-APP AI VOICE AGENT (GEMINI API + WEB SPEECH API + 2-WAY SHEETS SYNC)
+// ------------------------------------------------------------------
+const AI_AGENT_CFG_KEY = 'rentokil_vinh_ai_agent_cfg_v1';
+const DEFAULT_AI_AGENT_CFG = {
+  apiKey: 'AIzaSyBESs9ZRW_R7t2CElqOft-ukV8cIkPKbFs',
+  model: 'gemini-3.5-flash-lite',
+  speakReply: true
+};
+
+let aiAgent = {
+  messages: [
+    { role: 'bot', text: 'Chào Vinh! Bấm nút 🎙️ để nói lệnh trực tiếp (VD: "Hôm nay đi đâu?", "Ghi gửi xe Mvillage 10k từ 10h đến 11h", "Nhập thêm 1000ml Bithor", "Tồn kho nào sắp hết?").' }
+  ],
+  busy: false,
+  listening: false,
+  recognition: null,
+  cfgOpen: false
+};
+
+function loadAiAgentCfg() {
+  const out = { ...DEFAULT_AI_AGENT_CFG };
+  try {
+    const raw = localStorage.getItem(AI_AGENT_CFG_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      if (saved && typeof saved.apiKey === 'string' && saved.apiKey.trim()) out.apiKey = saved.apiKey.trim();
+      if (saved && typeof saved.model === 'string' && saved.model.trim()) out.model = saved.model.trim();
+      if (saved && typeof saved.speakReply === 'boolean') out.speakReply = saved.speakReply;
+    }
+  } catch (e) {}
+  return out;
+}
+function saveAiAgentCfg(cfg) {
+  try { localStorage.setItem(AI_AGENT_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+}
+
+function openAiAgentModal() {
+  renderAiAgentModal();
+}
+
+function renderAiAgentModal() {
+  const cfg = loadAiAgentCfg();
+  const quickCmds = [
+    'Hôm nay tôi có lịch đi những đâu?',
+    'Tồn kho hóa chất nào đang thiếu hoặc âm?',
+    'Tổng kết giờ làm và tiền gửi xe tháng này',
+    'Ghi gửi xe Mvillage Hồ Gươm 10k từ 10h00 đến 11h00'
+  ];
+
+  const logHtml = aiAgent.messages.map(m =>
+    `<div class="ai-msg ${m.role}">${esc(m.text)}</div>`
+  ).join('') + (aiAgent.busy ? '<div class="ai-msg bot" style="opacity:0.75">⏳ Đang phân tích &amp; xử lý...</div>' : '');
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+      <h3 style="margin:0;color:var(--navy);font-size:15px">🎙️ Trợ lý AI Giọng Nói</h3>
+      <div style="display:flex;gap:6px;align-items:center">
+        <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="toggleAiSpeak()">${cfg.speakReply ? '🔊 Đang bật đọc' : '🔇 Tắt đọc'}</button>
+        <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="aiAgent.cfgOpen=!aiAgent.cfgOpen;renderAiAgentModal()">⚙️</button>
+      </div>
+    </div>
+
+    ${aiAgent.cfgOpen ? `
+      <div class="card" style="background:#F8FAFC;padding:10px;margin-bottom:10px">
+        <div class="field" style="margin-bottom:6px">
+          <label>Gemini API Key</label>
+          <input type="text" id="ai-cfg-key" value="${esc(cfg.apiKey)}" placeholder="AIzaSy...">
+        </div>
+        <div class="field" style="margin-bottom:8px">
+          <label>Model</label>
+          <input type="text" id="ai-cfg-model" value="${esc(cfg.model)}" placeholder="gemini-3.5-flash-lite">
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="saveAiCfgFromModal()">Lưu cấu hình</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="aiAgent.messages=[aiAgent.messages[0]];aiAgent.cfgOpen=false;renderAiAgentModal()">Xóa lịch sử chat</button>
+        </div>
+      </div>
+    ` : ''}
+
+    <div class="ai-chat-log" id="aiChatLog">${logHtml}</div>
+
+    <div class="chips" style="margin-bottom:8px">
+      ${quickCmds.map(c => `<button type="button" class="chip" onclick="sendAiPrompt('${esc(c)}')">${esc(c)}</button>`).join('')}
+    </div>
+
+    <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+      <button type="button" class="ai-mic-btn ${aiAgent.listening ? 'listening' : ''}" id="aiMicBtn" onclick="toggleAiVoiceInput()" title="Bấm để nói lệnh tiếng Việt">
+        ${aiAgent.listening ? '⏹' : '🎙️'}
+      </button>
+      <input type="text" id="aiPromptInput" placeholder="${aiAgent.listening ? 'Đang nghe bạn nói...' : 'Nói hoặc gõ lệnh cho AI...'}" style="flex:1;min-height:42px;border:1px solid #CBD5E1;border-radius:10px;padding:7px 10px;font-size:14px;font-family:inherit" onkeydown="if(event.key==='Enter'){submitAiInput();}">
+      <button type="button" class="btn btn-primary" style="min-height:42px;padding:0 14px" onclick="submitAiInput()" ${aiAgent.busy ? 'disabled' : ''}>Gửi</button>
+    </div>
+
+    <div class="muted" style="text-align:center">
+      ${aiAgent.listening ? '🔴 Đang thu âm giọng nói tiếng Việt — nói xong dừng 1 giây app tự gửi' : 'Tự động lưu vào App &amp; đồng bộ 2 chiều lên Google Sheets'}
+    </div>
+  `);
+
+  const logEl = document.getElementById('aiChatLog');
+  if (logEl) logEl.scrollTop = logEl.scrollHeight;
+}
+
+function toggleAiSpeak() {
+  const cfg = loadAiAgentCfg();
+  cfg.speakReply = !cfg.speakReply;
+  saveAiAgentCfg(cfg);
+  if (!cfg.speakReply && window.speechSynthesis) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  renderAiAgentModal();
+}
+
+function saveAiCfgFromModal() {
+  const cfg = loadAiAgentCfg();
+  const k = (document.getElementById('ai-cfg-key').value || '').trim();
+  const m = (document.getElementById('ai-cfg-model').value || '').trim();
+  if (k) cfg.apiKey = k;
+  if (m) cfg.model = m;
+  saveAiAgentCfg(cfg);
+  aiAgent.cfgOpen = false;
+  showToast('Đã lưu cấu hình Trợ lý AI');
+  renderAiAgentModal();
+}
+
+function speakAiVietnamese(text) {
+  const cfg = loadAiAgentCfg();
+  if (!cfg.speakReply || !window.speechSynthesis || !text) return;
+  try {
+    window.speechSynthesis.cancel();
+    const clean = String(text).replace(/[*_`#]/g, '').replace(/\n+/g, '. ');
+    const ut = new SpeechSynthesisUtterance(clean);
+    ut.lang = 'vi-VN';
+    ut.rate = 1.05;
+    window.speechSynthesis.speak(ut);
+  } catch (e) {}
+}
+
+function toggleAiVoiceInput() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    showToast('Trình duyệt chưa hỗ trợ thu âm trực tiếp — hãy dùng nút Micro trên bàn phím điện thoại');
+    const inp = document.getElementById('aiPromptInput');
+    if (inp) inp.focus();
+    return;
+  }
+  if (aiAgent.listening && aiAgent.recognition) {
+    try { aiAgent.recognition.stop(); } catch (e) {}
+    aiAgent.listening = false;
+    renderAiAgentModal();
+    return;
+  }
+
+  try {
+    const rec = new SR();
+    rec.lang = 'vi-VN';
+    rec.interimResults = true;
+    rec.continuous = false;
+    aiAgent.recognition = rec;
+    aiAgent.listening = true;
+    renderAiAgentModal();
+
+    let finalTranscript = '';
+    rec.onresult = (ev) => {
+      let interim = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const t = ev.results[i][0].transcript;
+        if (ev.results[i].isFinal) finalTranscript += t + ' ';
+        else interim += t;
+      }
+      const inp = document.getElementById('aiPromptInput');
+      if (inp) inp.value = (finalTranscript + interim).trim();
+    };
+    rec.onerror = (ev) => {
+      aiAgent.listening = false;
+      renderAiAgentModal();
+      if (ev.error === 'not-allowed') showToast('Hãy cấp quyền Micro cho trình duyệt để nói lệnh');
+      else if (ev.error !== 'no-speech') showToast('Lỗi thu âm: ' + ev.error);
+    };
+    rec.onend = () => {
+      const wasListening = aiAgent.listening;
+      aiAgent.listening = false;
+      const textToSend = finalTranscript.trim() || ((document.getElementById('aiPromptInput') || {}).value || '').trim();
+      if (wasListening && textToSend) {
+        sendAiPrompt(textToSend);
+      } else {
+        renderAiAgentModal();
+      }
+    };
+    rec.start();
+  } catch (e) {
+    aiAgent.listening = false;
+    showToast('Không bật được Micro: ' + e.message);
+    renderAiAgentModal();
+  }
+}
+
+function submitAiInput() {
+  const inp = document.getElementById('aiPromptInput');
+  const txt = inp ? inp.value.trim() : '';
+  if (!txt || aiAgent.busy) return;
+  sendAiPrompt(txt);
+}
+
+function buildLocalAppContextForAi() {
+  const A = computeAnalytics();
+  const today = getTodayISO();
+  const curYm = today.slice(0, 7);
+
+  const recentSched = [...state.schedules]
+    .sort((a, b) => a.d.localeCompare(b.d))
+    .slice(-10)
+    .map(s => `${s.d} (${s.wd}, ${s.t}): Ngày=[${s.dt}] | Tối=[${s.nt}]`)
+    .join('\n');
+
+  const invLines = CHEM_DEFS.map(cd => {
+    const inp = Number(state.inventory[cd.key]) || 0;
+    const used = Number(A.chemTotals[cd.key]) || 0;
+    return `${cd.code} (${cd.short}): Nhập=${inp}, Dùng=${used}, Tồn=${inp - used} ${cd.unit}`;
+  }).join('\n');
+
+  const pkMonth = state.parking.filter(p => (p.d || '').startsWith(curYm));
+  const pkMonthSum = pkMonth.reduce((a, b) => a + (Number(b.fee) || 0), 0);
+  const recentPk = [...state.parking].slice(-8)
+    .map(p => `${p.d} | ${p.site} | ${p.i}-${p.o} | ${p.fee}d`).join('\n');
+
+  return [
+    `Hôm nay: ${today} (${getVnWeekday(today)})`,
+    `Tổng quan: ${A.totalPdf} PDF (${A.totalDayPdf} ngày, ${A.totalNightPdf} tối), Tổng giờ hợp lệ: ${fmtNum(A.totalValidHrs, 2)}h, Tăng ca tối: ${A.otConfirmedDays} buổi.`,
+    `Gửi xe tháng ${curYm}: ${pkMonth.length} lượt, Tổng ${pkMonthSum}đ.`,
+    `\n=== LỊCH CA GẦN ĐÂY ===\n${recentSched}`,
+    `\n=== TỒN KHO HÓA CHẤT & VẬT TƯ ===\n${invLines}`,
+    `\n=== GỬI XE GẦN NHẤT ===\n${recentPk}`
+  ].join('\n');
+}
+
+function executeAiAction(action, data) {
+  if (!action || action === 'NONE' || !data) return '';
+
+  if (action === 'ADD_PARKING') {
+    const d = data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date) ? data.date : getTodayISO();
+    const site = String(data.site || '').trim();
+    if (!site) return 'Thiếu tên địa điểm gửi xe.';
+    const fee = Number(data.fee) || 10000;
+    const nextId = Math.max(0, ...state.parking.map(p => p.id)) + 1;
+    state.parking.push({
+      id: nextId,
+      d,
+      site,
+      i: String(data.inTime || '').trim(),
+      o: String(data.outTime || '').trim(),
+      fee,
+      no: String(data.note || 'Ghi bằng Giọng nói AI').trim()
+    });
+    saveState();
+    renderCurrent();
+    queueWriteSync(['parking']);
+    return `Đã ghi gửi xe: ${site} (${fmtVnd(fee)}) ngày ${fmtDate(d)} & đang đồng bộ Sheet.`;
+  }
+
+  if (action === 'UPDATE_INVENTORY') {
+    const code = String(data.code || '').trim().toUpperCase();
+    const cd = CHEM_DEFS.find(c => c.code.toUpperCase() === code || c.key.toUpperCase() === code);
+    if (!cd) return `Không tìm thấy mã vật tư "${code}".`;
+    const curIn = Number(state.inventory[cd.key]) || 0;
+    const newIn = data.setQty != null ? Math.max(0, Number(data.setQty) || 0) : Math.max(0, curIn + (Number(data.addQty) || 0));
+    state.inventory[cd.key] = newIn;
+    saveState();
+    renderCurrent();
+    queueWriteSync(['inventory']);
+    return `Đã cập nhật Tổng nhập ${cd.short} (${cd.code}): ${curIn} → ${newIn} ${cd.unit} & đang đồng bộ Sheet.`;
+  }
+
+  if (action === 'ADD_SCHEDULE') {
+    const d = data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date) ? data.date : getTodayISO();
+    const site = String(data.site || '').trim();
+    if (!site) return 'Thiếu tên điểm cần thêm vào lịch.';
+    const field = data.shift === 'nt' ? 'nt' : 'dt';
+    let sc = state.schedules.find(x => x.d === d);
+    if (!sc) {
+      sc = { d, wd: getVnWeekday(d), t: data.shiftType || 'Lịch ngày (Full ngày)', dt: 'Không có', nt: 'Không có', no: '' };
+      state.schedules.push(sc);
+    }
+    const existing = splitLocations(sc[field]);
+    existing.push(site);
+    sc[field] = existing.join('; ');
+    saveState();
+    renderCurrent();
+    queueWriteSync(['schedules']);
+    return `Đã thêm "${site}" vào ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} & đang đồng bộ Sheet.`;
+  }
+
+  if (action === 'OPEN_TAB') {
+    const valid = ['overview', 'work', 'chem', 'recs', 'more'];
+    if (valid.includes(data.tab)) {
+      closeModal();
+      switchTab(data.tab);
+      return '';
+    }
+  }
+  return '';
+}
+
+async function sendAiPrompt(userText) {
+  const cfg = loadAiAgentCfg();
+  if (!cfg.apiKey) {
+    showToast('Vui lòng nhập Gemini API Key trong nút ⚙️');
+    aiAgent.cfgOpen = true;
+    renderAiAgentModal();
+    return;
+  }
+  if (!navigator.onLine) {
+    aiAgent.messages.push({ role: 'user', text: userText });
+    aiAgent.messages.push({ role: 'bot', text: '⚠️ Đang mất mạng nên chưa gọi được AI. Bạn có thể nhập thủ công trên App, khi có mạng App sẽ tự đồng bộ.' });
+    renderAiAgentModal();
+    return;
+  }
+
+  aiAgent.messages.push({ role: 'user', text: userText });
+  aiAgent.busy = true;
+  renderAiAgentModal();
+
+  try {
+    const ctx = buildLocalAppContextForAi();
+    const todayStr = getTodayISO();
+    const systemPrompt = [
+      'Bạn là Trợ lý AI tích hợp trực tiếp trong App Rentokil Field của kỹ thuật viên Nguyễn Huy Vinh (Hà Nội).',
+      'Hôm nay là: ' + todayStr + '.',
+      'Trả lời ngắn gọn, tự nhiên, chính xác bằng tiếng Việt dựa trên dữ liệu thực tế bên dưới.',
+      '',
+      'DỮ LIỆU HIỆN TẠI TRONG APP:',
+      ctx,
+      '',
+      'BẮT BUỘC TRẢ VỀ ĐÚNG JSON THUẦN:',
+      '{"reply":"Câu trả lời tiếng Việt ngắn gọn","action":"NONE","data":{}}',
+      'Các action hỗ trợ:',
+      '- Ghi gửi xe: action="ADD_PARKING", data={"date":"YYYY-MM-DD","site":"Tên địa điểm","inTime":"10h00","outTime":"11h00","fee":10000,"note":""}',
+      '- Cộng thêm hoặc đặt lại số nhập kho: action="UPDATE_INVENTORY", data={"code":"BIT|KCS|PRO|MXT|OPC|ADV|MAA|RDO|STS|TPC|RAS|RAL|HOI|LMC|DCG|LS1/LS2","addQty":1000} (hoặc "setQty" nếu bảo đặt thành X)',
+      '- Thêm điểm vào lịch làm việc: action="ADD_SCHEDULE", data={"date":"YYYY-MM-DD","shift":"dt|nt","site":"Tên điểm (kèm giờ nếu có)"}',
+      '- Mở tab trong app: action="OPEN_TAB", data={"tab":"overview|work|chem|recs|more"}',
+      '- Nếu chỉ hỏi thông tin / phân tích: action="NONE", data={}'
+    ].join('\n');
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: systemPrompt + '\n\nLỆNH CỦA VINH: ' + userText }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+      })
+    });
+
+    const bodyText = await res.text();
+    if (!res.ok) throw new Error(`API lỗi (${res.status}): ${bodyText.slice(0, 140)}`);
+
+    const json = JSON.parse(bodyText);
+    let rawText = (json.candidates && json.candidates[0] && json.candidates[0].content.parts[0].text || '').trim();
+    const sIdx = rawText.indexOf('{');
+    const eIdx = rawText.lastIndexOf('}');
+    if (sIdx !== -1 && eIdx !== -1) rawText = rawText.substring(sIdx, eIdx + 1);
+    const parsed = JSON.parse(rawText);
+
+    const replyTxt = parsed.reply || 'Đã xử lý xong yêu cầu của bạn.';
+    const actFeedback = executeAiAction(parsed.action, parsed.data);
+
+    aiAgent.messages.push({ role: 'bot', text: replyTxt });
+    if (actFeedback) aiAgent.messages.push({ role: 'sys', text: '✅ ' + actFeedback });
+    speakAiVietnamese(replyTxt);
+  } catch (err) {
+    aiAgent.messages.push({ role: 'bot', text: '⚠️ Lỗi Trợ lý AI: ' + err.message });
+  } finally {
+    aiAgent.busy = false;
+    if (document.getElementById('modalBackdrop').classList.contains('open')) {
+      renderAiAgentModal();
+    }
+  }
 }
 
 // Init
