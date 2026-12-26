@@ -1344,20 +1344,16 @@ function renderOverview(A) {
       <div class="today-block">
         <div class="today-block-lbl">Địa điểm ca ngày (${dayLocs.length})</div>
         ${dayLocs.length
-          ? `<div>${dayLocs.map((t, idx) => `<div class="today-loc-row"><span>• ${esc(t)}</span><button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${todayObj.d}','dt',${idx})">×</button></div>`).join('')}</div>`
+          ? `<ul class="today-list" style="margin:2px 0 0">${dayLocs.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`
           : '<div class="muted">Không có điểm phân công ca ngày.</div>'}
       </div>
       <div class="today-block" style="margin-bottom:4px">
         <div class="today-block-lbl">Địa điểm ca tối (${nightLocs.length})</div>
         ${nightLocs.length
-          ? `<div>${nightLocs.map((t, idx) => `<div class="today-loc-row"><span>• ${esc(t)}</span><button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${todayObj.d}','nt',${idx})">×</button></div>`).join('')}</div>`
+          ? `<ul class="today-list" style="margin:2px 0 0">${nightLocs.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`
           : '<div class="muted">Không có điểm phân công ca tối.</div>'}
       </div>
       ${todayObj.no ? `<div class="muted" style="margin-top:6px">${esc(todayObj.no)}</div>` : ''}
-      <div class="visit-actions" style="margin-top:8px">
-        <button class="btn btn-outline btn-sm" style="flex:1" onclick="openEditDayModal('${todayObj.d}')">Sửa lịch ngày</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteScheduleDay('${todayObj.d}')">Xóa ngày</button>
-      </div>
     </div>
 
     <div class="kpi-grid">
@@ -1694,8 +1690,20 @@ function buildScheduleHtml(A) {
       </div>
       <div class="prog-track"><div class="prog-bar" style="width:${pct}%;background:${barClr}"></div></div>
       <div class="sched-details">
-        <div><strong>Ca ngày:</strong> ${esc(d.dt || 'Không có')}</div>
-        <div style="margin-top:4px"><strong>Ca tối:</strong> ${esc(d.nt || 'Không có')}</div>
+        <div><strong>Ca ngày:</strong></div>
+        ${(() => {
+          const dLocs = splitLocations(d.dt);
+          return dLocs.length
+            ? `<div style="margin-top:2px">${dLocs.map((t, idx) => `<div class="today-loc-row"><span>• ${esc(t)}</span><button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','dt',${idx})">×</button></div>`).join('')}</div>`
+            : '<div class="muted">Không có</div>';
+        })()}
+        <div style="margin-top:6px"><strong>Ca tối:</strong></div>
+        ${(() => {
+          const nLocs = splitLocations(d.nt);
+          return nLocs.length
+            ? `<div style="margin-top:2px">${nLocs.map((t, idx) => `<div class="today-loc-row"><span>• ${esc(t)}</span><button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','nt',${idx})">×</button></div>`).join('')}</div>`
+            : '<div class="muted">Không có</div>';
+        })()}
         ${d.no ? `<div style="margin-top:4px;color:#475569"><strong>Ghi chú:</strong> ${esc(d.no)}</div>` : ''}
         ${d.visits.length ? `<div style="margin-top:8px"><strong>Biên bản PDF (${d.visits.length}):</strong>
           <ul style="margin:4px 0 0;padding-left:18px">${d.visits.map(v => `<li>${v.s==='T'?'[Tối] ':''}<strong>${esc(v.n)}</strong> (${v.i}–${v.o}, ${v._mins}p${v._err?' ⚠️ lỗi giờ':''})</li>`).join('')}</ul>
@@ -1795,6 +1803,8 @@ function removeScheduleItem(d, field, itemIdx) {
   saveState();
   showToast('Đã xóa điểm & đang đồng bộ...');
   renderCurrent();
+  const cardEl = document.getElementById('sc-' + d);
+  if (cardEl) cardEl.classList.add('open');
   queueWriteSync(['schedules']);
 }
 function deleteScheduleDay(d) {
