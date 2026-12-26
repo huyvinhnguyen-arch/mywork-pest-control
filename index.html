@@ -68,15 +68,15 @@ html, body {
 .topbar {
   background: linear-gradient(135deg, #0F294A 0%, #1E4E79 100%);
   color: #fff;
-  padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 14px;
+  padding: 8px 12px;
   position: sticky;
   top: 0;
   z-index: 20;
   box-shadow: 0 2px 8px rgba(15,41,74,0.2);
 }
-.topbar-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.topbar h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.2px; }
-.topbar .sub { font-size: 12px; color: #CBD5E1; margin-top: 2px; }
+.topbar-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.topbar h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.2px; }
+.topbar .sub { font-size: 11px; color: #CBD5E1; margin-top: 1px; }
 .status-pill {
   background: rgba(255,255,255,0.16);
   border: 1px solid rgba(255,255,255,0.24);
@@ -1837,7 +1837,7 @@ function renderOverview(A) {
               </div>
               ${(mapUrl || telHref) ? `<div class="loc-act-wrap">
                 ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(rec.manager || cn)}">📞</a>` : ''}
-                ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" title="Dẫn đường xe máy">📍 Map</a>` : ''}
+                ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" target="_blank" rel="noopener" title="Dẫn đường xe máy">📍 Map</a>` : ''}
               </div>` : ''}
             </div>`;
           }).join('');
@@ -2269,8 +2269,11 @@ function buildGoogleMapsUrl(addr, fallbackName) {
   const encQ = encodeURIComponent(q);
   const webDir = 'https://www.google.com/maps/dir/?api=1&destination=' + encQ + '&travelmode=two-wheeler&dir_action=navigate';
   const ua = navigator.userAgent || '';
+  // Trong APK (Android WebView) dùng link https:// chuẩn để tránh lỗi không nhận google.navigation:
+  if (isAndroidWebView()) {
+    return webDir;
+  }
   if (/Android/i.test(ua)) {
-    // mode=l là chế độ dẫn đường bằng xe máy (two-wheeler) trên Google Maps Android
     return 'google.navigation:q=' + encQ + '&mode=l';
   }
   if (/iPhone|iPad|iPod/i.test(ua)) {
@@ -2540,7 +2543,7 @@ function buildScheduleHtml(A) {
                   </div>
                   <div class="loc-act-wrap">
                     ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(cRec.manager || cn)}">📞</a>` : ''}
-                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" title="Dẫn đường xe máy">📍 Map</a>` : ''}
+                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" target="_blank" rel="noopener" title="Dẫn đường xe máy">📍 Map</a>` : ''}
                     <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','dt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
                     <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','dt',${idx})">×</button>
                   </div>
@@ -2572,7 +2575,7 @@ function buildScheduleHtml(A) {
                   </div>
                   <div class="loc-act-wrap">
                     ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(cRec.manager || cn)}">📞</a>` : ''}
-                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" title="Dẫn đường xe máy">📍 Map</a>` : ''}
+                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" target="_blank" rel="noopener" title="Dẫn đường xe máy">📍 Map</a>` : ''}
                     <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','nt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
                     <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','nt',${idx})">×</button>
                   </div>
@@ -5077,11 +5080,11 @@ if (_cachedQrInit && Array.isArray(_cachedQrInit.items) && _cachedQrInit.items.l
 
 
 // ------------------------------------------------------------------
-// IN-APP AI VOICE AGENT v2 (OPEN MAP + HANDS-FREE WAKE WORD + 2-WAY SHEETS)
+// IN-APP AI VOICE AGENT v3 (APK WEBVIEW AUDIO RECORDER + OPEN MAP + 2-WAY SHEETS)
 // ------------------------------------------------------------------
 const AI_AGENT_CFG_KEY = 'rentokil_vinh_ai_agent_cfg_v1';
 const DEFAULT_AI_AGENT_CFG = {
-  apiKey: '', // Nhập trong nút ⚙️ (lưu riêng trên máy, không lộ lên GitHub)
+  apiKey: '',
   model: 'gemini-3.5-flash-lite',
   speakReply: true,
   handsFree: false
@@ -5089,14 +5092,23 @@ const DEFAULT_AI_AGENT_CFG = {
 
 let aiAgent = {
   messages: [
-    { role: 'bot', text: 'Chào Vinh! Bấm 🎙️ để nói lệnh, hoặc bật 🎧 Rảnh tay để tự nghe & tự trả lời liên tục (VD: "Mở map đến Bệnh viện Lạc Việt", "Ghi gửi xe Mvillage 10k", "Tồn kho nào sắp hết?").' }
+    { role: 'bot', text: 'Chào Vinh! Bấm nút 🎙️ để nói lệnh, nói xong bấm ⏹ để gửi (tự nghe trực tiếp bằng Gemini trên cả bản APK, không lo lỗi WebView).' }
   ],
   busy: false,
   listening: false,
+  recordingAudio: false,
+  mediaRecorder: null,
+  audioChunks: [],
+  audioStream: null,
   recognition: null,
   cfgOpen: false,
   silenceTimer: null
 };
+
+function isAndroidWebView() {
+  const ua = navigator.userAgent || '';
+  return /; wv\)/i.test(ua) || (/Android/i.test(ua) && /Version\/\d+\.\d+/i.test(ua) && !/Chrome\/\d+/i.test(ua));
+}
 
 function loadAiAgentCfg() {
   const out = { ...DEFAULT_AI_AGENT_CFG };
@@ -5119,7 +5131,7 @@ function saveAiAgentCfg(cfg) {
 function openAiAgentModal() {
   renderAiAgentModal();
   const cfg = loadAiAgentCfg();
-  if (cfg.handsFree && !aiAgent.listening && !aiAgent.busy) {
+  if (cfg.handsFree && !isAndroidWebView() && !aiAgent.listening && !aiAgent.busy) {
     setTimeout(() => startAiVoiceRecognition(true), 250);
   }
 }
@@ -5131,10 +5143,21 @@ function stopAiVoiceRecognition() {
     try { aiAgent.recognition.onend = null; aiAgent.recognition.stop(); } catch (e) {}
     aiAgent.recognition = null;
   }
+  if (aiAgent.mediaRecorder && aiAgent.recordingAudio) {
+    try { aiAgent.mediaRecorder.onstop = null; aiAgent.mediaRecorder.stop(); } catch (e) {}
+  }
+  if (aiAgent.audioStream) {
+    try { aiAgent.audioStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    aiAgent.audioStream = null;
+  }
+  aiAgent.recordingAudio = false;
+  aiAgent.mediaRecorder = null;
+  aiAgent.audioChunks = [];
 }
 
 function renderAiAgentModal() {
   const cfg = loadAiAgentCfg();
+  const inApk = isAndroidWebView();
   const quickCmds = [
     'Mở map đến Bệnh viện Lạc Việt',
     'Hôm nay tôi có lịch đi những đâu?',
@@ -5148,13 +5171,15 @@ function renderAiAgentModal() {
       extra = `<div style="margin-top:6px"><a class="btn btn-teal btn-sm" style="text-decoration:none;width:100%" href="${esc(m.mapUrl)}" target="_blank" rel="noopener">🛵 Mở Google Maps dẫn đường ngay</a></div>`;
     }
     return `<div class="ai-msg ${m.role}">${esc(m.text)}${extra}</div>`;
-  }).join('') + (aiAgent.busy ? '<div class="ai-msg bot" style="opacity:0.75">⏳ Đang phân tích &amp; xử lý...</div>' : '');
+  }).join('') + (aiAgent.busy ? '<div class="ai-msg bot" style="opacity:0.75">⏳ Đang nghe &amp; xử lý...</div>' : '');
+
+  const isMicActive = aiAgent.listening || aiAgent.recordingAudio;
 
   openModal(`
     <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap">
       <h3 style="margin:0;color:var(--navy);font-size:15px">🎙️ Trợ lý AI</h3>
       <div style="display:flex;gap:5px;align-items:center">
-        <button type="button" class="btn ${cfg.handsFree ? 'btn-teal' : 'btn-outline'} btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="toggleAiHandsFree()">${cfg.handsFree ? '🎧 Rảnh tay: BẬT' : '🎧 Rảnh tay'}</button>
+        ${!inApk ? `<button type="button" class="btn ${cfg.handsFree ? 'btn-teal' : 'btn-outline'} btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="toggleAiHandsFree()">${cfg.handsFree ? '🎧 Rảnh tay: BẬT' : '🎧 Rảnh tay'}</button>` : '<span class="badge b-teal">Chế độ APK</span>'}
         <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="toggleAiSpeak()">${cfg.speakReply ? '🔊 Đọc' : '🔇 Tắt'}</button>
         <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="aiAgent.cfgOpen=!aiAgent.cfgOpen;renderAiAgentModal()">⚙️</button>
       </div>
@@ -5184,17 +5209,21 @@ function renderAiAgentModal() {
     </div>
 
     <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
-      <button type="button" class="ai-mic-btn ${aiAgent.listening ? 'listening' : ''}" id="aiMicBtn" onclick="toggleAiVoiceInput()" title="Bấm để nói lệnh tiếng Việt">
-        ${aiAgent.listening ? '⏹' : '🎙️'}
+      <button type="button" class="ai-mic-btn ${isMicActive ? 'listening' : ''}" id="aiMicBtn" onclick="toggleAiVoiceInput()" title="Bấm để nói lệnh tiếng Việt">
+        ${isMicActive ? '⏹' : '🎙️'}
       </button>
-      <input type="text" id="aiPromptInput" placeholder="${aiAgent.listening ? 'Đang nghe bạn nói...' : 'Nói hoặc gõ lệnh cho AI...'}" style="flex:1;min-height:42px;border:1px solid #CBD5E1;border-radius:10px;padding:7px 10px;font-size:14px;font-family:inherit" onkeydown="if(event.key==='Enter'){submitAiInput();}">
+      <input type="text" id="aiPromptInput" placeholder="${aiAgent.recordingAudio ? '🔴 Đang thu âm... bấm ⏹ để gửi!' : (aiAgent.listening ? 'Đang nghe bạn nói...' : 'Nói hoặc gõ lệnh cho AI...')}" style="flex:1;min-height:42px;border:1px solid #CBD5E1;border-radius:10px;padding:7px 10px;font-size:14px;font-family:inherit" onkeydown="if(event.key==='Enter'){submitAiInput();}">
       <button type="button" class="btn btn-primary" style="min-height:42px;padding:0 14px" onclick="submitAiInput()" ${aiAgent.busy ? 'disabled' : ''}>Gửi</button>
     </div>
 
     <div class="muted" style="text-align:center">
-      ${cfg.handsFree
-        ? (aiAgent.listening ? '🎧 Chế độ Rảnh tay đang nghe liên tục — nói xong dừng 1 giây là tự gửi & tự đọc' : '🎧 Chế độ Rảnh tay đang BẬT (tự nghe lại sau khi AI đọc xong)')
-        : (aiAgent.listening ? '🔴 Đang thu âm — nói xong dừng 1 giây app tự gửi' : 'Bật "🎧 Rảnh tay" để nói chuyện liên tục không cần bấm nút')}
+      ${aiAgent.recordingAudio
+        ? '🔴 Đang ghi âm giọng nói — nói xong bấm nút ⏹ màu đỏ để AI xử lý ngay'
+        : (inApk
+          ? 'Bấm 🎙️ để nói lệnh, nói xong bấm ⏹ (gửi âm thanh thẳng tới Gemini, chạy mượt trên APK)'
+          : (cfg.handsFree
+            ? (aiAgent.listening ? '🎧 Chế độ Rảnh tay đang nghe liên tục — nói xong dừng 1 giây là tự gửi' : '🎧 Chế độ Rảnh tay đang BẬT')
+            : (aiAgent.listening ? '🔴 Đang thu âm — nói xong dừng 1 giây app tự gửi' : 'Bấm 🎙️ để nói hoặc bật "🎧 Rảnh tay"')))}
     </div>
   `);
 
@@ -5259,20 +5288,84 @@ function speakAiVietnamese(text, onDone) {
 }
 
 function toggleAiVoiceInput() {
+  // Nếu đang ghi âm MediaRecorder -> dừng và gửi file âm thanh lên Gemini
+  if (aiAgent.recordingAudio && aiAgent.mediaRecorder) {
+    try { aiAgent.mediaRecorder.stop(); } catch (e) {}
+    return;
+  }
   if (aiAgent.listening) {
     stopAiVoiceRecognition();
     renderAiAgentModal();
     return;
   }
-  startAiVoiceRecognition(loadAiAgentCfg().handsFree);
+  // Trong APK (Android WebView) hoặc trình duyệt không có SpeechRecognition -> dùng MediaRecorder gửi thẳng Gemini Audio
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (isAndroidWebView() || !SR) {
+    startApkAudioRecording();
+  } else {
+    startAiVoiceRecognition(loadAiAgentCfg().handsFree);
+  }
+}
+
+async function startApkAudioRecording() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    showToast('Máy chưa cấp quyền Micro cho App — vào Cài đặt → Ứng dụng → Rentokil → Quyền → Bật Micro');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    aiAgent.audioStream = stream;
+    aiAgent.audioChunks = [];
+    const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+    let mimeType = '';
+    for (const m of mimeCandidates) {
+      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) { mimeType = m; break; }
+    }
+    const rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    aiAgent.mediaRecorder = rec;
+    aiAgent.recordingAudio = true;
+
+    rec.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) aiAgent.audioChunks.push(ev.data);
+    };
+    rec.onstop = () => {
+      const chunks = aiAgent.audioChunks.slice();
+      const finalMime = (rec.mimeType || mimeType || 'audio/webm').split(';')[0];
+      if (aiAgent.audioStream) {
+        try { aiAgent.audioStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+        aiAgent.audioStream = null;
+      }
+      aiAgent.recordingAudio = false;
+      aiAgent.mediaRecorder = null;
+      aiAgent.audioChunks = [];
+      if (!chunks.length) {
+        renderAiAgentModal();
+        return;
+      }
+      const blob = new Blob(chunks, { type: finalMime });
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const resStr = String(reader.result || '');
+        const b64 = resStr.includes(',') ? resStr.split(',')[1] : '';
+        if (b64) sendAiPrompt('', { mimeType: finalMime, data: b64 });
+        else renderAiAgentModal();
+      };
+      reader.readAsDataURL(blob);
+    };
+
+    rec.start();
+    renderAiAgentModal();
+  } catch (err) {
+    aiAgent.recordingAudio = false;
+    showToast('Không mở được Micro: ' + (err.message || 'Hãy cấp quyền Micro trong Cài đặt'));
+    renderAiAgentModal();
+  }
 }
 
 function startAiVoiceRecognition(isHandsFree) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) {
-    showToast('Trình duyệt chưa hỗ trợ thu âm trực tiếp — hãy dùng nút Micro trên bàn phím');
-    const inp = document.getElementById('aiPromptInput');
-    if (inp) inp.focus();
+    startApkAudioRecording();
     return;
   }
   stopAiVoiceRecognition();
@@ -5339,7 +5432,6 @@ function startAiVoiceRecognition(isHandsFree) {
         triggerAutoSend(textToSend);
         return;
       }
-      // Nếu bật Rảnh tay & modal vẫn đang mở & AI không bận -> tự bật nghe lại
       const modalOpen = document.getElementById('modalBackdrop').classList.contains('open');
       if (loadAiAgentCfg().handsFree && modalOpen && !aiAgent.busy && !sentAlready) {
         setTimeout(() => {
@@ -5354,8 +5446,7 @@ function startAiVoiceRecognition(isHandsFree) {
     rec.start();
   } catch (e) {
     aiAgent.listening = false;
-    showToast('Không bật được Micro: ' + e.message);
-    if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+    startApkAudioRecording();
   }
 }
 
@@ -5413,7 +5504,7 @@ function executeAiAction(action, data) {
       } else {
         window.open(mapUrl, '_blank', 'noopener');
       }
-    }, 350);
+    }, 300);
     return {
       feedback: `Đang mở Google Maps (xe máy) đến: ${site}${addr ? ' (' + addr + ')' : ''}`,
       mapUrl
@@ -5484,7 +5575,7 @@ function executeAiAction(action, data) {
   return { feedback: '', mapUrl: '' };
 }
 
-async function sendAiPrompt(userText) {
+async function sendAiPrompt(userText, audioInline) {
   const cfg = loadAiAgentCfg();
   if (!cfg.apiKey) {
     showToast('Vui lòng nhập Gemini API Key trong nút ⚙️');
@@ -5493,13 +5584,14 @@ async function sendAiPrompt(userText) {
     return;
   }
   if (!navigator.onLine) {
-    aiAgent.messages.push({ role: 'user', text: userText });
+    aiAgent.messages.push({ role: 'user', text: userText || '🎙️ (Tin nhắn thoại)' });
     aiAgent.messages.push({ role: 'bot', text: '⚠️ Đang mất mạng nên chưa gọi được AI.' });
     renderAiAgentModal();
     return;
   }
 
-  aiAgent.messages.push({ role: 'user', text: userText });
+  const userMsgObj = { role: 'user', text: userText || '🎙️ Đang nhận diện giọng nói...' };
+  aiAgent.messages.push(userMsgObj);
   aiAgent.busy = true;
   renderAiAgentModal();
 
@@ -5515,7 +5607,7 @@ async function sendAiPrompt(userText) {
       ctx,
       '',
       'BẮT BUỘC TRẢ VỀ ĐÚNG JSON THUẦN:',
-      '{"reply":"Câu trả lời tiếng Việt ngắn gọn","action":"NONE","data":{}}',
+      '{"transcript":"Nội dung tiếng Việt người dùng vừa nói (nếu gửi bằng âm thanh)","reply":"Câu trả lời tiếng Việt ngắn gọn","action":"NONE","data":{}}',
       'Các action hỗ trợ:',
       '- Mở Google Maps dẫn đường xe máy đến 1 địa điểm (VD: "bật map đến bệnh viện Lạc Việt", "dẫn đường đến Mvillage"): action="OPEN_MAP", data={"site":"Tên đầy đủ địa điểm","address":"Địa chỉ nếu biết"}',
       '- Ghi gửi xe: action="ADD_PARKING", data={"date":"YYYY-MM-DD","site":"Tên địa điểm","inTime":"10h00","outTime":"11h00","fee":10000,"note":""}',
@@ -5525,12 +5617,17 @@ async function sendAiPrompt(userText) {
       '- Nếu chỉ hỏi thông tin: action="NONE", data={}'
     ].join('\n');
 
+    const parts = [{ text: systemPrompt + (userText ? ('\n\nLỆNH CỦA VINH: ' + userText) : '\n\nHãy nghe file âm thanh đính kèm của Vinh, ghi lại đúng lời nói vào trường "transcript" và thực hiện lệnh tương ứng.') }];
+    if (audioInline && audioInline.data) {
+      parts.push({ inlineData: { mimeType: audioInline.mimeType, data: audioInline.data } });
+    }
+
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: systemPrompt + '\n\nLỆNH CỦA VINH: ' + userText }] }],
+        contents: [{ role: 'user', parts }],
         generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
       })
     });
@@ -5545,6 +5642,10 @@ async function sendAiPrompt(userText) {
     if (sIdx !== -1 && eIdx !== -1) rawText = rawText.substring(sIdx, eIdx + 1);
     const parsed = JSON.parse(rawText);
 
+    if (audioInline && parsed.transcript) {
+      userMsgObj.text = '🎙️ ' + parsed.transcript;
+    }
+
     const replyTxt = parsed.reply || 'Đã xử lý xong yêu cầu của bạn.';
     const actRes = executeAiAction(parsed.action, parsed.data);
 
@@ -5557,8 +5658,7 @@ async function sendAiPrompt(userText) {
     }
 
     speakAiVietnamese(replyTxt, () => {
-      // Nếu bật Rảnh tay & không phải vừa chuyển sang app Maps -> tự mở lại mic nghe câu tiếp theo
-      if (loadAiAgentCfg().handsFree && parsed.action !== 'OPEN_MAP' && document.getElementById('modalBackdrop').classList.contains('open')) {
+      if (!isAndroidWebView() && loadAiAgentCfg().handsFree && parsed.action !== 'OPEN_MAP' && document.getElementById('modalBackdrop').classList.contains('open')) {
         setTimeout(() => startAiVoiceRecognition(true), 350);
       }
     });
