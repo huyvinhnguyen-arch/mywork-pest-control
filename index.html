@@ -898,6 +898,24 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   gap: 3px;
 }
 .route-opt-btn:active { background: #CCFBF1; }
+.loc-call-btn {
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid #A7F3D0;
+  background: #ECFDF5;
+  color: #065F46;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.loc-call-btn:active { background: #D1FAE5; }
 .loc-map-btn {
   height: 26px;
   padding: 0 7px;
@@ -1120,11 +1138,16 @@ function tickSchedTimerUI() {
   const ptEl = document.getElementById(`pt-el-${act.d}-${act.field}-${act.idx}`);
   if (ptEl) ptEl.textContent = `⏱ Đang chạy: ${fmtHMS(elapsed)} (từ ${act.startHHMM})`;
 
-  const A = computeAnalytics();
-  const dObj = A.daySummaries.find(x => x.d === act.d);
-  if (!dObj) return;
-  const cd = getDayCountdownInfo(dObj);
   const txtEl = document.getElementById(`cd-txt-${act.d}`);
+  if (!txtEl) return;
+  const s = state.schedules.find(x => x.d === act.d);
+  const validMin = state.visits
+    .filter(v => v.d === act.d)
+    .reduce((sum, v) => {
+      const m = v.m != null ? Number(v.m) : calcMinutes(v.i, v.o);
+      return m <= 180 ? sum + m : sum;
+    }, 0);
+  const cd = getDayCountdownInfo({ d: act.d, type: s ? s.t : 'Lịch ngày (Full ngày)', validMin });
   const barEl = document.getElementById(`cd-bar-${act.d}`);
   const boxEl = document.getElementById(`cd-box-${act.d}`);
   if (txtEl) {
@@ -1704,18 +1727,44 @@ function renderOverview(A) {
           ${dateOpts}
         </select>
       </div>
-      <div class="today-block">
-        <div class="today-block-lbl">Địa điểm ca ngày (${dayLocs.length})</div>
-        ${dayLocs.length
-          ? `<ul class="today-list" style="margin:2px 0 0">${dayLocs.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`
-          : '<div class="muted">Không có điểm phân công ca ngày.</div>'}
-      </div>
-      <div class="today-block" style="margin-bottom:4px">
-        <div class="today-block-lbl">Địa điểm ca tối (${nightLocs.length})</div>
-        ${nightLocs.length
-          ? `<ul class="today-list" style="margin:2px 0 0">${nightLocs.map(t => `<li>${esc(t)}</li>`).join('')}</ul>`
-          : '<div class="muted">Không có điểm phân công ca tối.</div>'}
-      </div>
+      ${(() => {
+        const renderOvList = (locs, field) => {
+          if (!locs.length) return `<div class="muted">Không có điểm phân công ${field==='nt'?'ca tối':'ca ngày'}.</div>`;
+          return locs.map(t => {
+            const cn = cleanSchedSiteName(t);
+            const pdfAddr = findSiteAddressFromPdf(t);
+            const mapUrl = cn ? buildGoogleMapsUrl(pdfAddr, t) : '';
+            const rec = cn ? findContactRecord(cn) : null;
+            const telHref = (rec && rec.phone) ? ('tel:' + rec.phone.replace(/[^\d+]/g, '')) : '';
+            return `<div class="today-loc-row">
+              <div style="flex:1;min-width:0">
+                <div>• ${esc(t)}</div>
+                ${pdfAddr ? `<div class="loc-addr-sub">📍 ${esc(pdfAddr)}</div>` : ''}
+              </div>
+              ${(mapUrl || telHref) ? `<div class="loc-act-wrap">
+                ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(rec.manager || cn)}">📞</a>` : ''}
+                ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" title="Dẫn đường xe máy">📍 Map</a>` : ''}
+              </div>` : ''}
+            </div>`;
+          }).join('');
+        };
+        return `
+          <div class="today-block">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
+              <div class="today-block-lbl" style="margin-bottom:0">Địa điểm ca ngày (${dayLocs.length})</div>
+              ${dayLocs.length >= 2 ? `<button type="button" class="route-opt-btn" onclick="openOptimizedRouteModal('${todayObj.d}','dt')">🗺️ Tuyến ngắn nhất</button>` : ''}
+            </div>
+            ${renderOvList(dayLocs, 'dt')}
+          </div>
+          <div class="today-block" style="margin-bottom:4px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
+              <div class="today-block-lbl" style="margin-bottom:0">Địa điểm ca tối (${nightLocs.length})</div>
+              ${nightLocs.length >= 2 ? `<button type="button" class="route-opt-btn" onclick="openOptimizedRouteModal('${todayObj.d}','nt')">🗺️ Tuyến ngắn nhất</button>` : ''}
+            </div>
+            ${renderOvList(nightLocs, 'nt')}
+          </div>
+        `;
+      })()}
       ${todayObj.no ? `<div class="muted" style="margin-top:6px">${esc(todayObj.no)}</div>` : ''}
     </div>
 
@@ -2378,8 +2427,11 @@ function buildScheduleHtml(A) {
                 const isAct = schedTimer.active && schedTimer.active.d === d.d && schedTimer.active.field === 'dt' && schedTimer.active.idx === idx;
                 const doneS = Number(schedTimer.itemSec[`${d.d}|dt|${idx}`]) || 0;
                 const elNow = isAct ? Math.max(0, Math.floor((Date.now() - schedTimer.active.startMs) / 1000)) : 0;
+                const cn = cleanSchedSiteName(t);
                 const pdfAddr = findSiteAddressFromPdf(t);
-                const mapUrl = pdfAddr ? buildGoogleMapsUrl(pdfAddr, t) : '';
+                const mapUrl = cn ? buildGoogleMapsUrl(pdfAddr, t) : '';
+                const cRec = cn ? findContactRecord(cn) : null;
+                const telHref = (cRec && cRec.phone) ? ('tel:' + cRec.phone.replace(/[^\d+]/g, '')) : '';
                 return `<div class="today-loc-row">
                   <div style="flex:1;min-width:0">
                     <div>• ${esc(t)}</div>
@@ -2387,7 +2439,8 @@ function buildScheduleHtml(A) {
                     ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-dt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)}</div>` : '')}
                   </div>
                   <div class="loc-act-wrap">
-                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" title="Mở thẳng ứng dụng Google Maps">📍 Map</a>` : ''}
+                    ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(cRec.manager || cn)}">📞</a>` : ''}
+                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" title="Dẫn đường xe máy">📍 Map</a>` : ''}
                     <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','dt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
                     <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','dt',${idx})">×</button>
                   </div>
@@ -2406,8 +2459,11 @@ function buildScheduleHtml(A) {
                 const isAct = schedTimer.active && schedTimer.active.d === d.d && schedTimer.active.field === 'nt' && schedTimer.active.idx === idx;
                 const doneS = Number(schedTimer.itemSec[`${d.d}|nt|${idx}`]) || 0;
                 const elNow = isAct ? Math.max(0, Math.floor((Date.now() - schedTimer.active.startMs) / 1000)) : 0;
+                const cn = cleanSchedSiteName(t);
                 const pdfAddr = findSiteAddressFromPdf(t);
-                const mapUrl = pdfAddr ? buildGoogleMapsUrl(pdfAddr, t) : '';
+                const mapUrl = cn ? buildGoogleMapsUrl(pdfAddr, t) : '';
+                const cRec = cn ? findContactRecord(cn) : null;
+                const telHref = (cRec && cRec.phone) ? ('tel:' + cRec.phone.replace(/[^\d+]/g, '')) : '';
                 return `<div class="today-loc-row">
                   <div style="flex:1;min-width:0">
                     <div>• ${esc(t)}</div>
@@ -2415,7 +2471,8 @@ function buildScheduleHtml(A) {
                     ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-nt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)}</div>` : '')}
                   </div>
                   <div class="loc-act-wrap">
-                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" title="Mở thẳng ứng dụng Google Maps">📍 Map</a>` : ''}
+                    ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(cRec.manager || cn)}">📞</a>` : ''}
+                    ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" title="Dẫn đường xe máy">📍 Map</a>` : ''}
                     <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','nt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
                     <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','nt',${idx})">×</button>
                   </div>
@@ -2863,8 +2920,9 @@ async function saveVisit() {
     if (val > 0) c[cd.key] = val;
   });
 
+  const wasEditing = !!ui.editVisitId;
   let savedId = ui.editVisitId;
-  if (ui.editVisitId) {
+  if (wasEditing) {
     const idx = state.visits.findIndex(v => v.id === ui.editVisitId);
     if (idx >= 0) {
       const fName = pdfFile ? getStdPdfName({ d, n, s }) : state.visits[idx].f;
@@ -2888,7 +2946,7 @@ async function saveVisit() {
     showToast('Đã lưu biên bản #' + nextId);
   }
   const sectionsToPush = ['visits'];
-  if (!ui.editVisitId) {
+  if (!wasEditing) {
     const pkChk2 = document.getElementById('ci-park-chk');
     if (pkChk2 && pkChk2.checked) sectionsToPush.push('parking');
     sectionsToPush.push('schedules');
@@ -4817,6 +4875,7 @@ if (_cachedQrInit && Array.isArray(_cachedQrInit.items) && _cachedQrInit.items.l
 
 // Init
 renderCurrent();
+loadLocalPdfKeys();
 
 window.addEventListener('load', () => {
   setTimeout(() => { syncFromGoogleSheets(false); syncQrCatalog(false).then(() => refreshQrOfflineCount()); }, 350);
