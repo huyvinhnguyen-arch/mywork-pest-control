@@ -831,6 +831,84 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   padding: 0;
 }
 .loc-del-btn:active { background: #FEE2E2; }
+.cd-box {
+  background: #F8FAFC;
+  border: 1px solid #CBD5E1;
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+.cd-box.running {
+  background: #EFF6FF;
+  border-color: #93C5FD;
+}
+.cd-box.done {
+  background: #ECFDF5;
+  border-color: #6EE7B7;
+}
+.cd-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--navy);
+  margin-bottom: 5px;
+}
+.cd-time {
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: #1E40AF;
+}
+.cd-box.done .cd-time { color: #065F46; }
+.loc-act-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.loc-timer-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: none;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.loc-timer-btn.start {
+  background: #0F766E;
+  color: #fff;
+}
+.loc-timer-btn.stop {
+  background: #DC2626;
+  color: #fff;
+  animation: pulseStop 1.4s infinite;
+}
+@keyframes pulseStop {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.78; }
+}
+.loc-elapsed {
+  font-size: 11px;
+  font-weight: 700;
+  color: #1D4ED8;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.loc-done-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: #059669;
+  margin-top: 2px;
+}
+
 
 .today-block-lbl {
   font-size: 11.5px;
@@ -916,6 +994,114 @@ const STORAGE_KEY = 'rentokil_vinh_t12_2026_v19';
 const PREV_STORAGE_KEY = 'rentokil_vinh_t12_2026_v17';
 const QR_IMG_CACHE_NAME = 'rentokil-qr-images-v1';
 const OUTBOX_KEY = 'rentokil_vinh_outbox_v1';
+const SCHED_TIMER_KEY = 'rentokil_vinh_sched_timer_v1';
+
+function loadSchedTimer() {
+  try {
+    const raw = localStorage.getItem(SCHED_TIMER_KEY);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      return {
+        active: obj.active || null, // { d, field, idx, name, startMs, startHHMM }
+        daySec: obj.daySec || {},   // { 'YYYY-MM-DD': totalSeconds }
+        itemSec: obj.itemSec || {}  // { 'YYYY-MM-DD|dt|0': totalSeconds }
+      };
+    }
+  } catch (e) {}
+  return { active: null, daySec: {}, itemSec: {} };
+}
+function saveSchedTimer() {
+  try { localStorage.setItem(SCHED_TIMER_KEY, JSON.stringify(schedTimer)); } catch (e) {}
+}
+let schedTimer = loadSchedTimer();
+
+function getShiftTargetSec(shiftType) {
+  if (shiftType === 'Lịch ngày (Full ngày)') return 6 * 3600; // 6 tiếng
+  if (shiftType === 'Sáng đêm' || shiftType === 'Chiều đêm') return 3 * 3600; // 3 tiếng
+  if (shiftType === 'Nghỉ') return 0;
+  return 3 * 3600; // Cuối tuần mặc định 3 tiếng
+}
+function fmtHMS(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec));
+  const h = String(Math.floor(s / 3600)).padStart(2, '0');
+  const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const sec = String(s % 60).padStart(2, '0');
+  return `${h}:${m}:${sec}`;
+}
+function getDayCountdownInfo(dObj) {
+  const targetSec = getShiftTargetSec(dObj.type);
+  const loggedSec = Number(schedTimer.daySec[dObj.d]) || 0;
+  const pdfSec = (Number(dObj.validMin) || 0) * 60;
+  const baseDoneSec = Math.max(loggedSec, pdfSec);
+  const isRunningDay = !!(schedTimer.active && schedTimer.active.d === dObj.d);
+  const activeElapsed = isRunningDay ? Math.max(0, Math.floor((Date.now() - schedTimer.active.startMs) / 1000)) : 0;
+  const totalDoneSec = baseDoneSec + activeElapsed;
+  const remSec = Math.max(0, targetSec - totalDoneSec);
+  const pctRem = targetSec > 0 ? Math.max(0, Math.min(100, (remSec / targetSec) * 100)) : 0;
+  return { targetSec, totalDoneSec, remSec, pctRem, isRunningDay, activeElapsed };
+}
+function toggleSiteTimer(d, field, idx) {
+  const s = state.schedules.find(x => x.d === d);
+  const locs = s ? splitLocations(s[field]) : [];
+  const name = locs[idx] || 'Điểm làm việc';
+  const act = schedTimer.active;
+  const isSame = act && act.d === d && act.field === field && act.idx === idx;
+
+  if (isSame) {
+    // Kết thúc điểm đang chạy
+    const elapsed = Math.max(1, Math.floor((Date.now() - act.startMs) / 1000));
+    const itemKey = `${d}|${field}|${idx}`;
+    schedTimer.daySec[d] = (Number(schedTimer.daySec[d]) || 0) + elapsed;
+    schedTimer.itemSec[itemKey] = (Number(schedTimer.itemSec[itemKey]) || 0) + elapsed;
+    const mins = Math.max(1, Math.round(elapsed / 60));
+    schedTimer.active = null;
+    saveSchedTimer();
+    showToast(`Đã kết thúc (${mins} phút) • ${cleanSchedSiteName(name) || name}`);
+  } else {
+    // Nếu đang chạy điểm khác thì tự động chốt điểm cũ trước
+    if (act) {
+      const prevElapsed = Math.max(1, Math.floor((Date.now() - act.startMs) / 1000));
+      const prevKey = `${act.d}|${act.field}|${act.idx}`;
+      schedTimer.daySec[act.d] = (Number(schedTimer.daySec[act.d]) || 0) + prevElapsed;
+      schedTimer.itemSec[prevKey] = (Number(schedTimer.itemSec[prevKey]) || 0) + prevElapsed;
+    }
+    schedTimer.active = { d, field, idx, name, startMs: Date.now(), startHHMM: nowHHMM() };
+    saveSchedTimer();
+    showToast(`Bắt đầu tính giờ • ${cleanSchedSiteName(name) || name}`);
+  }
+  renderWork(computeAnalytics());
+  const cardEl = document.getElementById('sc-' + d);
+  if (cardEl) cardEl.classList.add('open');
+}
+function tickSchedTimerUI() {
+  const act = schedTimer.active;
+  if (!act) return;
+  const elapsed = Math.max(0, Math.floor((Date.now() - act.startMs) / 1000));
+  const ptEl = document.getElementById(`pt-el-${act.d}-${act.field}-${act.idx}`);
+  if (ptEl) ptEl.textContent = `⏱ Đang chạy: ${fmtHMS(elapsed)} (từ ${act.startHHMM})`;
+
+  const A = computeAnalytics();
+  const dObj = A.daySummaries.find(x => x.d === act.d);
+  if (!dObj) return;
+  const cd = getDayCountdownInfo(dObj);
+  const txtEl = document.getElementById(`cd-txt-${act.d}`);
+  const barEl = document.getElementById(`cd-bar-${act.d}`);
+  const boxEl = document.getElementById(`cd-box-${act.d}`);
+  if (txtEl) {
+    txtEl.textContent = cd.remSec === 0
+      ? `✓ Đã đủ ${cd.targetSec / 3600}h`
+      : `Còn ${fmtHMS(cd.remSec)} / ${cd.targetSec / 3600}h`;
+  }
+  if (barEl) {
+    barEl.style.width = `${cd.pctRem}%`;
+    barEl.style.background = cd.remSec === 0 ? '#059669' : '#2563EB';
+  }
+  if (boxEl && cd.remSec === 0) {
+    boxEl.classList.remove('running');
+    boxEl.classList.add('done');
+  }
+}
+setInterval(tickSchedTimerUI, 1000);
 const MASTER_SHEET_NAME = 'Tong_Hop_Cong_Viec_Rentokil_T12_2026_Nguyen_Huy_Vinh';
 const PDF_IDB_NAME = 'rentokil_pdf_files_v1';
 const PDF_IDB_STORE = 'pdfs';
@@ -1855,18 +2041,60 @@ function buildScheduleHtml(A) {
       </div>
       <div class="prog-track"><div class="prog-bar" style="width:${pct}%;background:${barClr}"></div></div>
       <div class="sched-details">
+        ${(() => {
+          const cd = getDayCountdownInfo(d);
+          if (!cd.targetSec) return '';
+          const hrsLbl = cd.targetSec / 3600;
+          const boxCls = cd.remSec === 0 ? 'done' : (cd.isRunningDay ? 'running' : '');
+          const barClrCd = cd.remSec === 0 ? '#059669' : (cd.isRunningDay ? '#2563EB' : '#0F766E');
+          return `<div class="cd-box ${boxCls}" id="cd-box-${d.d}">
+            <div class="cd-head">
+              <span>⏱ Đếm lùi định mức (${hrsLbl}h)</span>
+              <span class="cd-time" id="cd-txt-${d.d}">${cd.remSec === 0 ? `✓ Đã đủ ${hrsLbl}h` : `Còn ${fmtHMS(cd.remSec)} / ${hrsLbl}h`}</span>
+            </div>
+            <div class="prog-track sm"><div class="prog-bar" id="cd-bar-${d.d}" style="width:${cd.pctRem}%;background:${barClrCd}"></div></div>
+          </div>`;
+        })()}
         <div><strong>Ca ngày:</strong></div>
         ${(() => {
           const dLocs = splitLocations(d.dt);
           return dLocs.length
-            ? `<div style="margin-top:2px">${dLocs.map((t, idx) => `<div class="today-loc-row"><span>• ${esc(t)}</span><button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','dt',${idx})">×</button></div>`).join('')}</div>`
+            ? `<div style="margin-top:2px">${dLocs.map((t, idx) => {
+                const isAct = schedTimer.active && schedTimer.active.d === d.d && schedTimer.active.field === 'dt' && schedTimer.active.idx === idx;
+                const doneS = Number(schedTimer.itemSec[`${d.d}|dt|${idx}`]) || 0;
+                const elNow = isAct ? Math.max(0, Math.floor((Date.now() - schedTimer.active.startMs) / 1000)) : 0;
+                return `<div class="today-loc-row">
+                  <div style="flex:1;min-width:0">
+                    <div>• ${esc(t)}</div>
+                    ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-dt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)}</div>` : '')}
+                  </div>
+                  <div class="loc-act-wrap">
+                    <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','dt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
+                    <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','dt',${idx})">×</button>
+                  </div>
+                </div>`;
+              }).join('')}</div>`
             : '<div class="muted">Không có</div>';
         })()}
         <div style="margin-top:6px"><strong>Ca tối:</strong></div>
         ${(() => {
           const nLocs = splitLocations(d.nt);
           return nLocs.length
-            ? `<div style="margin-top:2px">${nLocs.map((t, idx) => `<div class="today-loc-row"><span>• ${esc(t)}</span><button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','nt',${idx})">×</button></div>`).join('')}</div>`
+            ? `<div style="margin-top:2px">${nLocs.map((t, idx) => {
+                const isAct = schedTimer.active && schedTimer.active.d === d.d && schedTimer.active.field === 'nt' && schedTimer.active.idx === idx;
+                const doneS = Number(schedTimer.itemSec[`${d.d}|nt|${idx}`]) || 0;
+                const elNow = isAct ? Math.max(0, Math.floor((Date.now() - schedTimer.active.startMs) / 1000)) : 0;
+                return `<div class="today-loc-row">
+                  <div style="flex:1;min-width:0">
+                    <div>• ${esc(t)}</div>
+                    ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-nt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)}</div>` : '')}
+                  </div>
+                  <div class="loc-act-wrap">
+                    <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','nt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
+                    <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','nt',${idx})">×</button>
+                  </div>
+                </div>`;
+              }).join('')}</div>`
             : '<div class="muted">Không có</div>';
         })()}
         ${d.no ? `<div style="margin-top:4px;color:#475569"><strong>Ghi chú:</strong> ${esc(d.no)}</div>` : ''}
