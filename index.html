@@ -1900,17 +1900,44 @@ function findSiteAddressFromPdf(rawSite) {
 
   return bestScore >= 50 ? bestAddr : '';
 }
+function cleanAddressForMaps(addr) {
+  if (!addr) return '';
+  let s = String(addr).trim();
+  // Bỏ tiền tố tầng/phòng/tổ và tên phường mới dễ làm Google Maps hiểu nhầm
+  s = s.replace(/^(?:Tầng\s*[0-9A-Za-z&\-]+\s*,?\s*|Phòng\s*[0-9A-Za-z]+\s*,?\s*|SH\d+\s+[^,]+,\s*)/i, '');
+  s = s.replace(/,?\s*Tổ\s*\d+/gi, '');
+  s = s.replace(/,?\s*P\.\s*[^,]+/gi, '');
+  s = s.replace(/^Số\s+/i, '');
+  s = s.replace(/\s*,\s*,+/g, ', ').replace(/^,\s*|,\s*$/g, '').trim();
+  if (s && !/hà nội/i.test(s)) s += ', Hà Nội';
+  return s;
+}
+function buildMapQuery(addr, siteName) {
+  const cleanName = cleanSchedSiteName(siteName || '');
+  const cleanAddr = cleanAddressForMaps(addr || '');
+  if (cleanName && cleanAddr) {
+    // Nếu tên đã chứa địa chỉ thì không lặp lại
+    if (normSearch(cleanName).includes(normSearch(cleanAddr.split(',')[0]))) return cleanAddr;
+    return `${cleanName}, ${cleanAddr}`;
+  }
+  if (cleanAddr) return cleanAddr;
+  if (cleanName) return `${cleanName}, Hà Nội`;
+  return '';
+}
 function buildGoogleMapsUrl(addr, fallbackName) {
-  const q = (addr && addr.trim()) ? addr.trim() : (cleanSchedSiteName(fallbackName) ? cleanSchedSiteName(fallbackName) + ', Hà Nội' : '');
+  const q = buildMapQuery(addr, fallbackName);
   if (!q) return '';
+  const encQ = encodeURIComponent(q);
+  const webDir = 'https://www.google.com/maps/dir/?api=1&destination=' + encQ + '&dir_action=navigate';
   const ua = navigator.userAgent || '';
   if (/Android/i.test(ua)) {
-    return 'geo:0,0?q=' + encodeURIComponent(q);
+    // Kích hoạt thẳng chế độ Dẫn đường (Turn-by-Turn Navigation) trên Google Maps, tự chạy luôn không cần bấm Bắt đầu
+    return 'google.navigation:q=' + encQ;
   }
   if (/iPhone|iPad|iPod/i.test(ua)) {
-    return 'comgooglemaps://?q=' + encodeURIComponent(q);
+    return 'comgooglemaps://?daddr=' + encQ + '&directionsmode=driving&nav=1';
   }
-  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+  return webDir;
 }
 
 function findContactRecord(companyName) {
