@@ -1537,7 +1537,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v78</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v79</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -1958,7 +1958,8 @@ function toggleSiteTimer(d, field, idx, autoCheckinOnStop) {
   const name = locs[idx] || 'Điểm làm việc';
   const act = schedTimer.active;
   const isSame = act && act.d === d && act.field === field && act.idx === idx;
-  const shouldAutoCheckin = autoCheckinOnStop !== false;
+  // Mặc định KHÔNG nhảy sang tab Check-in khi kết thúc bấm giờ (chỉ để đếm tổng giờ đủ định mức chưa)
+  const shouldAutoCheckin = autoCheckinOnStop === true;
 
   if (isSame) {
     const elapsed = Math.max(1, Math.floor((Date.now() - act.startMs) / 1000));
@@ -1973,7 +1974,17 @@ function toggleSiteTimer(d, field, idx, autoCheckinOnStop) {
       openCheckinPrefilled({ d, s: field === 'nt' ? 'T' : 'N', name, i: startHHMM, o: outHHMM });
       return;
     }
-    showToast(`Đã kết thúc (${fmtHMS(elapsed)}) • ${cleanSchedSiteName(name) || name}`);
+    const validMin = state.visits
+      .filter(v => v.d === d)
+      .reduce((sum, v) => {
+        const m = v.m != null ? Number(v.m) : calcMinutes(v.i, v.o);
+        return m <= 180 ? sum + m : sum;
+      }, 0);
+    const cdNow = getDayCountdownInfo({ d, type: s ? s.t : 'Lịch ngày (Full ngày)', validMin });
+    const statusSuffix = cdNow.targetSec > 0
+      ? (cdNow.remSec === 0 ? ` • ✓ Đã đủ ${cdNow.targetSec / 3600}h!` : ` • Còn ${fmtHMS(cdNow.remSec)}`)
+      : '';
+    showToast(`⏹ Xong (+${fmtHMS(elapsed)})${statusSuffix}`);
   } else {
     if (act) {
       const prevElapsed = Math.max(1, Math.floor((Date.now() - act.startMs) / 1000));
@@ -2055,12 +2066,15 @@ function tickSchedTimerUI() {
     : `Còn ${fmtHMS(cd.remSec)} / ${cd.targetSec / 3600}h`;
   const barClr = cd.remSec === 0 ? '#059669' : '#2563EB';
 
+  const doneStr = `Đã làm: <strong>${fmtHMS(cd.totalDoneSec)}</strong> / ${cd.targetSec / 3600}h${cd.remSec === 0 ? ' • ✓ Đủ giờ làm việc' : ''}`;
   ['cd', 'ov-cd'].forEach(prefix => {
     const txtEl = document.getElementById(`${prefix}-txt-${act.d}`);
     const barEl = document.getElementById(`${prefix}-bar-${act.d}`);
     const boxEl = document.getElementById(`${prefix}-box-${act.d}`);
+    const doneEl = document.getElementById(`${prefix}-done-${act.d}`);
     if (txtEl) txtEl.textContent = txtStr;
     if (barEl) { barEl.style.width = `${cd.pctRem}%`; barEl.style.background = barClr; }
+    if (doneEl) doneEl.innerHTML = doneStr;
     if (boxEl && cd.remSec === 0) { boxEl.classList.remove('running'); boxEl.classList.add('done'); }
   });
 }
@@ -4276,6 +4290,7 @@ function buildScheduleHtml(A) {
               <span class="cd-time" id="cd-txt-${d.d}">${cd.remSec === 0 ? `✓ Đã đủ ${hrsLbl}h` : `Còn ${fmtHMS(cd.remSec)} / ${hrsLbl}h`}</span>
             </div>
             <div class="prog-track sm"><div class="prog-bar" id="cd-bar-${d.d}" style="width:${cd.pctRem}%;background:${barClrCd}"></div></div>
+            <div class="muted" id="cd-done-${d.d}" style="margin-top:4px;font-size:11px;font-variant-numeric:tabular-nums">Đã làm: <strong>${fmtHMS(cd.totalDoneSec)}</strong> / ${hrsLbl}h${cd.remSec === 0 ? ' • ✓ Đủ giờ làm việc' : ''}</div>
             ${hasManual ? `<div class="cd-actions">
               ${cd.isRunningDay ? `<button type="button" class="cd-btn stop" onclick="stopDayTimer('${d.d}')">⏹ Dừng lại</button>` : ''}
               <button type="button" class="cd-btn reset" onclick="resetDayTimer('${d.d}')">↺ Reset</button>
@@ -10778,7 +10793,7 @@ async function sendAiPrompt(userText, audio) {
       '- OPEN_MAP {site,address} | OPEN_ROUTE {date,shift:"dt|nt|all"} (nhảy thẳng sang App Google Maps với ĐỦ tất cả điểm dừng của cả tuyến) | CALL {site}',
       '- SITE_INFO {site} (xem thời tiết & giao thông; để site rỗng nếu hỏi điểm sắp đến; reply chỉ nói đang kiểm tra)',
       '- START_TIMER {site,date,shift:"dt|nt"} (bắt đầu bấm giờ 1 điểm hoặc để site rỗng cho điểm tiếp theo)',
-      '- STOP_TIMER {openCheckin:true/false} (dừng đồng hồ đang chạy) | RESET_TIMER {date}',
+      '- STOP_TIMER {openCheckin:false} (dừng đồng hồ đang chạy để tính tổng giờ định mức; CHỈ đặt openCheckin:true nếu Vinh yêu cầu mở form check-in) | RESET_TIMER {date}',
       '- COMPLETE_VISIT {site,date,shift:"dt|nt",inTime,outTime,chemicals:{"BIT":20,"KCS":40,"RAS":2,"TPC":40},parkingFee:10000,note:""} (chốt xong điểm, dừng đồng hồ, trừ kho hóa chất và ghi gửi xe cùng lúc!)',
       '- ADD_PARKING {date,site,inTime,outTime,fee,note} | UPDATE_INVENTORY {code,addQty hoặc setQty} | SYNC_SHEETS {}',
       '- FINISH_BOTTLE {code} (báo hết chai hóa chất đang dùng -> tự chuyển lô dự phòng lên làm lô chính & đồng bộ Sheet)',
