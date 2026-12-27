@@ -1537,7 +1537,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v76</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v77</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -3198,7 +3198,7 @@ function renderOverview(A) {
   const ovNavHref = ovAllMapUrl ? (isAndDirectOv ? buildAndroidMapsIntent(ovAllMapUrl) : ovAllMapUrl) : '';
   const ovMapBtnHtml = ovAllMapUrl ? `
     <div style="margin-top:9px">
-      <a class="btn btn-teal btn-sm btn-block" data-native-map="${isAndDirectOv ? '1' : '0'}" style="text-decoration:none" href="${esc(ovNavHref)}" ${isAndDirectOv ? '' : 'onclick="return openMapSmart(this.href)"'}>🗺️ Mở cả tuyến hôm nay trên App Google Maps (${allTodayStops.length} điểm)</a>
+      <a class="btn btn-teal btn-sm btn-block" data-native-map="${isAndDirectOv ? '1' : '0'}" target="_blank" rel="noopener" style="text-decoration:none" href="${esc(ovNavHref)}" ${isAndDirectOv ? '' : 'onclick="return openMapSmart(this.href)"'}>🗺️ Mở cả tuyến hôm nay trên App Google Maps (${allTodayStops.length} điểm)</a>
     </div>
   ` : '';
 
@@ -3835,7 +3835,7 @@ function openOptimizedRouteModal(d, field, useHomeLoop) {
         ${isHomeLoop ? `<div style="padding:5px 0 0;font-size:12px;color:#0F766E;font-weight:700">🏠 Về nhà: ${esc(home.addr)}${returnKm != null ? ` • +${fmtNum(returnKm, 1)} km` : ''}</div>` : ''}
       </div>
       <div class="btn-row" style="margin-bottom:8px">
-        <a class="btn btn-teal" data-native-map="${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '1' : '0'}" style="flex:1;text-decoration:none" href="${esc(getDirectMapHref(multiUrl))}" ${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '' : 'onclick="return openMapSmart(this.href)"'}>🗺️ Mở cả tuyến trên App Google Maps (${ordered.length} điểm)</a>
+        <a class="btn btn-teal" data-native-map="${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '1' : '0'}" target="_blank" rel="noopener" style="flex:1;text-decoration:none" href="${esc(getDirectMapHref(multiUrl))}" ${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '' : 'onclick="return openMapSmart(this.href)"'}>🗺️ Mở cả tuyến trên App Google Maps (${ordered.length} điểm)</a>
       </div>
       <div class="btn-row">
         <button class="btn btn-primary btn-sm" style="flex:1" onclick="applyOptimizedRouteOrder()">Lưu thứ tự này vào Lịch</button>
@@ -3912,9 +3912,9 @@ function buildAndroidMapsIntent(url) {
       // 1 điểm duy nhất: mở thẳng dẫn đường xe máy (mode=l) trong App Google Maps
       return 'google.navigation:q=' + encodeURIComponent(info.dest) + '&mode=l';
     }
-    // Nhiều điểm / cả tuyến: ép mở thẳng gói com.google.android.apps.maps với ĐỦ toàn bộ điểm dừng!
+    // Nhiều điểm / cả tuyến: ép mở thẳng App Google Maps (KHÔNG gắn S.browser_fallback_url để Chrome Custom Tab không cướp link!)
     const noProto = clean.replace(/^https?:\/\//i, '');
-    return 'intent://' + noProto + '#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.google.android.apps.maps;S.browser_fallback_url=' + encodeURIComponent(clean) + ';end';
+    return 'intent://' + noProto + '#Intent;scheme=https;package=com.google.android.apps.maps;end';
   } catch (e) {
     return url;
   }
@@ -6650,7 +6650,11 @@ function triggerInstall() {
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js')
-      .then(() => { window._swReady = true; updateHeaderStatus(); })
+      .then(reg => {
+        window._swReady = true;
+        updateHeaderStatus();
+        try { reg.update(); } catch (_) {}
+      })
       .catch(() => { updateHeaderStatus(); });
   });
 }
@@ -8832,7 +8836,7 @@ function renderAiAgentModal() {
         ? `🗺️ Mở cả tuyến trên App Maps${mInfo.stopCount > 1 ? ` (${mInfo.stopCount} điểm)` : ''}`
         : '🛵 Dẫn đường xe máy (App Maps)';
       extra = `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
-        <a class="btn btn-teal btn-sm" data-native-map="${isAndDirect ? '1' : '0'}" style="text-decoration:none;flex:1" href="${esc(navHref)}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'}>${btnLabel}</a>
+        <a class="btn btn-teal btn-sm" data-native-map="${isAndDirect ? '1' : '0'}" target="_blank" rel="noopener" style="text-decoration:none;flex:1" href="${esc(navHref)}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'}>${btnLabel}</a>
         ${geoHref ? `<a class="btn btn-outline btn-sm" data-native-map="1" style="text-decoration:none" href="${esc(geoHref)}" title="Xem điểm trên ứng dụng Google Maps">📍 Xem ghim</a>` : ''}
       </div>`;
     }
