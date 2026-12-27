@@ -1112,6 +1112,51 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   background: #DC2626;
   animation: pulseStop 1.1s infinite;
 }
+.ai-brief-box {
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  border-radius: 10px;
+  padding: 7px 10px;
+  margin-bottom: 8px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #1E3A8A;
+}
+.ai-date-sep {
+  align-self: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  background: rgba(148,163,184,0.16);
+  padding: 2px 9px;
+  border-radius: 999px;
+  margin: 2px 0;
+}
+.ai-msg-ts {
+  font-size: 10px;
+  opacity: 0.68;
+  margin-top: 3px;
+  text-align: right;
+}
+.ai-mem-panel {
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  padding: 10px;
+  margin-bottom: 10px;
+  font-size: 12px;
+}
+.ai-mem-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--border);
+}
+.ai-mem-item:last-child { border-bottom: none; padding-bottom: 0; }
+[data-theme="dark"] .ai-brief-box { background: #132544; border-color: #1D4ED8; color: #BFDBFE; }
+[data-theme="dark"] .ai-mem-panel { background: #0F1A2C; border-color: #243249; color: var(--text); }
 
 
 /* === PRO v51: DARK MODE, COMPACT FAB, PARKING RECEIPT === */
@@ -1420,7 +1465,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v73</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v74</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -2276,7 +2321,7 @@ async function openVisitPdf(visitId) {
   if (dUrl) {
     openModal(`
       <h3 style="margin:0 0 6px;color:var(--navy)">📄 ${esc(v.n)}</h3>
-      <div class="muted" style="margin-bottom:10px">${esc(stdName)}<br>Cập nhật <code>Code.gs</code> lên bản <strong>v73</strong> để xem PDF trực tiếp ngay trong app và tự lưu offline.</div>
+      <div class="muted" style="margin-bottom:10px">${esc(stdName)}<br>Cập nhật <code>Code.gs</code> lên bản <strong>v74</strong> để xem PDF trực tiếp ngay trong app và tự lưu offline.</div>
       <div class="btn-row" style="margin-bottom:8px">
         <a class="btn btn-teal btn-block" style="text-decoration:none" href="${esc(dUrl)}" target="_blank" rel="noopener">☁️ Mở file PDF trên Google Drive ↗</a>
       </div>
@@ -6850,6 +6895,14 @@ async function syncFromGoogleSheets(isManual) {
       }
     } catch (e) {}
 
+    // 8. AI Memory (tab AI_Memory — đồng bộ trí nhớ & thói quen của Bot AI giữa các thiết bị)
+    try {
+      const memRows = privateSheets && Array.isArray(privateSheets.aiMemory) ? privateSheets.aiMemory : null;
+      if (memRows && memRows.length > 1) {
+        mergeAiMemoryFromSheetRows(memRows);
+      }
+    } catch (e) {}
+
     const now = new Date();
     const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
     saveState();
@@ -6899,7 +6952,7 @@ function openSheetsConfigModal() {
     <h3 style="margin:0 0 8px;color:var(--navy)">🔐 Đồng bộ 2 chiều bảo mật</h3>
     <div style="margin-bottom:8px">${authNote}</div>
     <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:9px 10px;margin-bottom:10px;font-size:12px;color:#1E3A8A">
-      <strong>Chế độ riêng tư v73:</strong> Toàn bộ dữ liệu được đọc &amp; ghi qua cổng <code>/exec</code> kèm Mã bảo mật. Bạn có thể chuyển Google Sheet về <strong>Hạn chế (Chỉ mình tôi)</strong>; file HTML trên GitHub không lưu SĐT, địa chỉ khách hay link Sheet.
+      <strong>Chế độ riêng tư v74:</strong> Toàn bộ dữ liệu được đọc &amp; ghi qua cổng <code>/exec</code> kèm Mã bảo mật. Bạn có thể chuyển Google Sheet về <strong>Hạn chế (Chỉ mình tôi)</strong>; file HTML trên GitHub không lưu SĐT, địa chỉ khách hay link Sheet.
     </div>
     <div class="field">
       <label>Link Apps Script 2 chiều (/exec — chỉ lưu trên máy này)</label>
@@ -6922,7 +6975,7 @@ function openSheetsConfigModal() {
       </div>
     </div>` : ''}
     <details style="margin-bottom:10px">
-      <summary>Link CSV dự phòng (không cần nếu đã dùng Code.gs v73)</summary>
+      <summary>Link CSV dự phòng (không cần nếu đã dùng Code.gs v74)</summary>
       <div style="margin-top:8px">
         <div class="field"><label>Tab Ton_Kho_Hoa_Chat_Vat_Tu (CSV)</label><input type="url" id="scfg-inv" value="${esc(cfg.inventoryUrl || '')}"></div>
         <div class="field"><label>Tab Lich_Ca_Tang_Ca (CSV)</label><input type="url" id="scfg-sched" value="${esc(cfg.scheduleUrl || '')}"></div>
@@ -7185,6 +7238,9 @@ function buildWritePayload(sections, invPatchSnap) {
         stt: idx + 1, name: c.name, manager: c.manager || '', phone: c.phone || '', addr: c.addr || '', note: c.note || ''
       }));
   }
+  if (sections.includes('ai_memory')) {
+    payload.aiMemory = loadAiMemory();
+  }
   return payload;
 }
 
@@ -7234,7 +7290,7 @@ async function testWriteApiUrl() {
         showToast('⚠️ Link OK nhưng SAI mã bảo mật API! Hãy nhập lại Token.');
       } else {
         const secTag = j.authEnabled ? '🔐 Đã bật mã bảo mật' : '⚠️ CHƯA bật mã bảo mật trên Code.gs';
-        showToast(`✅ Kết nối /exec OK (${j.version || 'v73'}) • ${secTag}`);
+        showToast(`✅ Kết nối /exec OK (${j.version || 'v74'}) • ${secTag}`);
       }
     } else if (txt.includes('accounts.google.com') || txt.includes('ServiceLogin')) {
       showToast('❌ Link chưa bật quyền "Anyone" (Bất kỳ ai)');
@@ -7833,10 +7889,13 @@ if (_cachedQrInit && Array.isArray(_cachedQrInit.items) && _cachedQrInit.items.l
 // PRO UNIFIED AI VOICE AGENT + WEATHER/TRAFFIC + EXTRA SHEETS + SMART PRUNING
 // ------------------------------------------------------------------
 const AI_AGENT_CFG_KEY = 'rentokil_vinh_ai_agent_cfg_v1';
+const AI_CHAT_HISTORY_KEY = 'rentokil_vinh_ai_chat_history_v1';
+const AI_MEMORY_KEY = 'rentokil_vinh_ai_memory_v1';
 const AI_EXTRA_SHEETS_KEY = 'rentokil_vinh_ai_extra_sheets_v1';
 const AI_EXTRA_SHEETS_CACHE_KEY = 'rentokil_vinh_ai_extra_sheets_cache_v1';
 const TOMTOM_KEY = 'rentokil_tomtom_key';
 const SITE_CHIP = 'Thời tiết và giao thông điểm sắp đến';
+const AI_WELCOME_TEXT = 'Chào Vinh! Mình đã nhớ lịch sử trò chuyện, học thói quen theo khung giờ và kết nối đầy đủ Google Sheet, đồng hồ, check-in, gửi xe, chỉ đường, thời tiết. Bấm 🎙️ để ra lệnh hoặc dặn mình nhớ quy tắc mới nhé!';
 const DEFAULT_AI_AGENT_CFG = {
   apiKey: '',
   model: 'gemini-3.5-flash-lite',
@@ -7844,10 +7903,363 @@ const DEFAULT_AI_AGENT_CFG = {
   handsFree: false
 };
 
+function makeWelcomeAiMsg() {
+  return { role: 'bot', text: AI_WELCOME_TEXT, ts: nowHHMM(), dateIso: getTodayISO(), isWelcome: true };
+}
+
+function loadAiChatHistory() {
+  try {
+    const raw = localStorage.getItem(AI_CHAT_HISTORY_KEY);
+    if (raw) {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr) && arr.length > 0) {
+        const clean = arr.filter(m => m && typeof m.text === 'string' && m.text.trim() && (m.role === 'user' || m.role === 'bot' || m.role === 'sys'));
+        if (clean.length > 0) return clean.slice(-80);
+      }
+    }
+  } catch (e) {}
+  return [makeWelcomeAiMsg()];
+}
+
+function saveAiChatHistory() {
+  try {
+    const trimmed = (Array.isArray(aiAgent.messages) ? aiAgent.messages : [])
+      .filter(m => m && typeof m.text === 'string' && m.text.trim() && m.text !== '🎙️ Đang nhận diện giọng nói...')
+      .slice(-80)
+      .map(m => {
+        const out = {
+          role: m.role,
+          text: m.text,
+          ts: m.ts || nowHHMM(),
+          dateIso: m.dateIso || getTodayISO()
+        };
+        if (m.isWelcome) out.isWelcome = true;
+        if (m.mapUrl) out.mapUrl = m.mapUrl;
+        if (m.pdfVisitId) out.pdfVisitId = m.pdfVisitId;
+        if (Array.isArray(m.schedImgs) && m.schedImgs.length) out.schedImgs = m.schedImgs.slice(0, 6);
+        if (m.links) out.links = m.links;
+        return out;
+      });
+    localStorage.setItem(AI_CHAT_HISTORY_KEY, JSON.stringify(trimmed.length ? trimmed : [makeWelcomeAiMsg()]));
+  } catch (e) {}
+}
+
+function clearAiChatHistory() {
+  if (!confirm('Xóa lịch sử khung chat này?\n\n(Yên tâm: Trí nhớ dài hạn & thói quen bot đã học về bạn VẪN ĐƯỢC GIỮ NGUYÊN)')) return;
+  aiAgent.messages = [makeWelcomeAiMsg()];
+  aiAgent.cfgOpen = false;
+  saveAiChatHistory();
+  renderAiAgentModal();
+  showToast('Đã làm mới khung chat (giữ nguyên Trí nhớ AI)');
+}
+
+function getCurrentTimeSlot() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 11) return 'morning';
+  if (h >= 11 && h < 18) return 'afternoon';
+  return 'evening';
+}
+function getSlotLabelVN(slot) {
+  if (slot === 'morning') return 'Buổi sáng (05h–11h)';
+  if (slot === 'afternoon') return 'Buổi chiều (11h–18h)';
+  return 'Buổi tối (18h–05h)';
+}
+
+function defaultAiMemory() {
+  return {
+    facts: [],
+    actionStats: { morning: {}, afternoon: {}, evening: {} },
+    recentIntents: [],
+    totalChats: 0,
+    updatedAt: 0,
+    _dirtyAt: 0
+  };
+}
+function loadAiMemory() {
+  const def = defaultAiMemory();
+  try {
+    const raw = localStorage.getItem(AI_MEMORY_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && typeof p === 'object') {
+        return {
+          facts: Array.isArray(p.facts) ? p.facts.filter(f => f && f.text) : [],
+          actionStats: {
+            morning: (p.actionStats && p.actionStats.morning) || {},
+            afternoon: (p.actionStats && p.actionStats.afternoon) || {},
+            evening: (p.actionStats && p.actionStats.evening) || {}
+          },
+          recentIntents: Array.isArray(p.recentIntents) ? p.recentIntents.slice(-20) : [],
+          totalChats: Number(p.totalChats) || 0,
+          updatedAt: Number(p.updatedAt) || 0,
+          _dirtyAt: Number(p._dirtyAt) || 0
+        };
+      }
+    }
+  } catch (e) {}
+  return def;
+}
+function saveAiMemory(mem, syncToSheet) {
+  try {
+    mem.updatedAt = Date.now();
+    if (syncToSheet) mem._dirtyAt = Date.now();
+    localStorage.setItem(AI_MEMORY_KEY, JSON.stringify(mem));
+  } catch (e) {}
+  if (syncToSheet) queueWriteSync(['ai_memory']);
+}
+
+function addAiMemoryFact(rawText, cat) {
+  const clean = String(rawText || '').trim();
+  if (!clean || clean.length < 3) return null;
+  const mem = loadAiMemory();
+  const normNew = normSearch(clean);
+  const existingIdx = mem.facts.findIndex(f => {
+    const nf = normSearch(f.text || '');
+    return nf === normNew || (nf.length >= 10 && (nf.includes(normNew) || normNew.includes(nf)));
+  });
+  const nowIso = new Date().toISOString();
+  if (existingIdx >= 0) {
+    mem.facts[existingIdx] = { ...mem.facts[existingIdx], text: clean, cat: cat || mem.facts[existingIdx].cat || 'Quy tắc', updatedAt: nowIso };
+    saveAiMemory(mem, true);
+    return { updated: true, fact: mem.facts[existingIdx] };
+  }
+  const newFact = {
+    id: 'mem_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+    cat: String(cat || 'Quy tắc').trim(),
+    text: clean,
+    updatedAt: nowIso
+  };
+  mem.facts.unshift(newFact);
+  if (mem.facts.length > 60) mem.facts = mem.facts.slice(0, 60);
+  saveAiMemory(mem, true);
+  return { updated: false, fact: newFact };
+}
+
+function removeAiMemoryFactById(id) {
+  const mem = loadAiMemory();
+  const before = mem.facts.length;
+  mem.facts = mem.facts.filter(f => f.id !== id);
+  if (mem.facts.length !== before) {
+    saveAiMemory(mem, true);
+    showToast('Đã xóa ghi nhớ này khỏi Trí nhớ AI');
+    renderAiAgentModal();
+  }
+}
+
+function removeAiMemoryFactByQuery(query) {
+  const q = normSearch(query || '');
+  if (!q) return 0;
+  const mem = loadAiMemory();
+  const qWords = q.split(/\s+/).filter(w => w.length >= 2);
+  const before = mem.facts.length;
+  mem.facts = mem.facts.filter(f => {
+    const nf = normSearch(f.text || '');
+    if (nf.includes(q)) return false;
+    if (qWords.length >= 2) {
+      const hits = qWords.filter(w => nf.includes(w)).length;
+      if (hits / qWords.length >= 0.7) return false;
+    }
+    return true;
+  });
+  const removed = before - mem.facts.length;
+  if (removed > 0) saveAiMemory(mem, true);
+  return removed;
+}
+
+function addAiMemoryFromUi() {
+  const inp = document.getElementById('ai-mem-new-input');
+  const catEl = document.getElementById('ai-mem-new-cat');
+  if (!inp) return;
+  const val = inp.value.trim();
+  if (!val) return showToast('Nhập nội dung muốn bot nhớ');
+  addAiMemoryFact(val, catEl ? catEl.value : 'Quy tắc');
+  inp.value = '';
+  showToast('🧠 Bot đã ghi nhớ lâu dài & đồng bộ Sheet!');
+  renderAiAgentModal();
+}
+
+function recordAiHabit(userText, actionList) {
+  const mem = loadAiMemory();
+  const slot = getCurrentTimeSlot();
+  mem.totalChats = (Number(mem.totalChats) || 0) + 1;
+  const acts = (Array.isArray(actionList) ? actionList : []).map(a => a && a.action).filter(Boolean);
+  if (!mem.actionStats[slot]) mem.actionStats[slot] = {};
+  acts.forEach(aName => {
+    if (aName === 'REMEMBER_FACT' || aName === 'FORGET_FACT') return;
+    mem.actionStats[slot][aName] = (Number(mem.actionStats[slot][aName]) || 0) + 1;
+  });
+  const cleanTxt = String(userText || '').trim().slice(0, 90);
+  if (cleanTxt) {
+    mem.recentIntents.push({ ts: getTodayISO() + ' ' + nowHHMM(), slot, text: cleanTxt, acts });
+    if (mem.recentIntents.length > 20) mem.recentIntents = mem.recentIntents.slice(-20);
+  }
+  const shouldSync = (mem.totalChats % 5 === 0);
+  saveAiMemory(mem, shouldSync);
+}
+
+function mergeAiMemoryFromSheetRows(rows) {
+  const local = loadAiMemory();
+  const localFresh = !!(local._dirtyAt && (Date.now() - local._dirtyAt < 120000));
+  if (localFresh) return;
+  const sheetFacts = [];
+  let sheetHabits = null;
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (!r || r.length < 4) continue;
+    const type = String(r[1] || '').trim().toUpperCase();
+    if (type === 'FACT') {
+      const txt = String(r[3] || '').trim();
+      if (txt) {
+        sheetFacts.push({
+          id: String(r[0] || ('sf_' + i)),
+          cat: String(r[2] || 'Quy tắc').trim(),
+          text: txt,
+          updatedAt: String(r[4] || '')
+        });
+      }
+    } else if (type === 'HABITS') {
+      try { sheetHabits = JSON.parse(String(r[3] || '{}')); } catch (_) {}
+    }
+  }
+  let changed = false;
+  if (sheetFacts.length > 0) {
+    local.facts = sheetFacts;
+    changed = true;
+  }
+  if (sheetHabits && typeof sheetHabits === 'object' && (Number(sheetHabits.totalChats) || 0) >= (Number(local.totalChats) || 0)) {
+    if (sheetHabits.actionStats) local.actionStats = {
+      morning: sheetHabits.actionStats.morning || {},
+      afternoon: sheetHabits.actionStats.afternoon || {},
+      evening: sheetHabits.actionStats.evening || {}
+    };
+    if (Array.isArray(sheetHabits.recentIntents) && sheetHabits.recentIntents.length) {
+      local.recentIntents = sheetHabits.recentIntents.slice(-20);
+    }
+    local.totalChats = Number(sheetHabits.totalChats) || local.totalChats;
+    changed = true;
+  }
+  if (changed) saveAiMemory(local, false);
+}
+
+const AI_ACTION_TO_CHIP = {
+  PLAN_ROUTE: '🗺️ Tối ưu tuyến ngắn nhất hôm nay',
+  SITE_INFO: SITE_CHIP,
+  START_TIMER: '▶ Bắt đầu bấm giờ điểm tiếp theo',
+  COMPLETE_VISIT: '✅ Chốt điểm vừa làm xong',
+  SYNC_RENAME_DRIVE: '🔄 Quét & đổi tên ảnh + PDF trên Drive',
+  SCAN_PDFS: '📄 Quét & đổi tên PDF mới trên Drive',
+  SCAN_SCHEDULE_IMAGES: '🖼️ Quét ảnh lịch công việc mới',
+  CHECK_MAIL: '📧 Kiểm tra mail xuất kho mới nhất',
+  ADD_PARKING: '🚗 Ghi vé gửi xe hôm nay',
+  UPDATE_INVENTORY: '🧪 Kiểm tra tồn kho hóa chất'
+};
+
+function buildTodaySmartBriefing() {
+  const A = computeAnalytics();
+  const today = getTodayISO();
+  const slot = getCurrentTimeSlot();
+  const mem = loadAiMemory();
+  const sToday = state.schedules.find(x => x.d === today);
+  const todayVisits = state.visits.filter(v => v.d === today);
+
+  const dayLocs = sToday ? splitLocations(sToday.dt).filter(l => !/^\[hủy\]|^nghỉ|^không có/i.test(l.trim())) : [];
+  const nightLocs = sToday ? splitLocations(sToday.nt).filter(l => !/^\[hủy\]|^nghỉ|^không có/i.test(l.trim())) : [];
+  const allLocs = dayLocs.map(l => ({ raw: l, field: 'dt' })).concat(nightLocs.map(l => ({ raw: l, field: 'nt' })));
+
+  const isDoneLoc = (rawLoc) => {
+    const cn = cleanSchedSiteName(rawLoc);
+    if (!cn) return true;
+    const qn = normSiteTokensForMatch(cn);
+    return todayVisits.some(v => {
+      const vn = normSiteTokensForMatch(v.n || '');
+      return vn && qn && (vn === qn || vn.includes(qn) || qn.includes(vn));
+    });
+  };
+  const pendingLocs = allLocs.filter(x => !isDoneLoc(x.raw));
+  const nextPending = pendingLocs[0] ? (cleanSchedSiteName(pendingLocs[0].raw) || pendingLocs[0].raw) : '';
+
+  const allReconcile = computeDynamicReconcile(A, today.slice(0, 7));
+  const todayReconcile = allReconcile.filter(x => x.d === today);
+  const missingParkToday = todayReconcile.filter(x => x.kind === 'missing_parking');
+  const missingPdfToday = todayReconcile.filter(x => x.kind === 'missing_pdf');
+  const lowStock = CHEM_DEFS.filter(cd => {
+    const inp = Number(state.inventory[cd.key]) || 0;
+    const used = Number(A.chemTotals[cd.key]) || 0;
+    const rem = inp - used;
+    return rem < 0 || (inp > 0 && rem / inp <= 0.15);
+  });
+
+  const slotStats = (mem.actionStats && mem.actionStats[slot]) || {};
+  const topSlotActs = Object.entries(slotStats)
+    .filter(([k, v]) => v > 0 && AI_ACTION_TO_CHIP[k])
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([k]) => k);
+
+  const summaryParts = [];
+  if (schedTimer.active) {
+    const actName = cleanSchedSiteName(schedTimer.active.name) || schedTimer.active.name;
+    summaryParts.push(`⏱ Đang bấm giờ: ${actName}`);
+  }
+  if (allLocs.length > 0) {
+    if (pendingLocs.length > 0) {
+      summaryParts.push(`Còn ${pendingLocs.length}/${allLocs.length} điểm (tiếp: ${nextPending})`);
+    } else {
+      summaryParts.push(`✓ Đã xong hết ${allLocs.length}/${allLocs.length} điểm hôm nay`);
+    }
+  } else {
+    summaryParts.push(`Hôm nay (${fmtDate(today)}) chưa có lịch đi điểm`);
+  }
+  if (missingParkToday.length) summaryParts.push(`${missingParkToday.length} điểm chưa ghi vé xe`);
+  if (missingPdfToday.length) summaryParts.push(`${missingPdfToday.length} biên bản thiếu PDF`);
+  if (lowStock.length) summaryParts.push(`Kho thấp: ${lowStock.slice(0, 2).map(c => c.short).join(', ')}`);
+
+  const chips = [];
+  const pushChip = (txt) => { if (txt && !chips.includes(txt)) chips.push(txt); };
+
+  if (schedTimer.active) {
+    const actName = cleanSchedSiteName(schedTimer.active.name) || schedTimer.active.name;
+    pushChip(`Chốt xong điểm ${actName}`);
+  }
+  pushChip('Hôm nay tôi cần làm gì?');
+  if (pendingLocs.length >= 2) pushChip('Tối ưu tuyến đường hôm nay từ nhà về nhà');
+  if (pendingLocs.length >= 1 && !schedTimer.active) {
+    pushChip(`Bắt đầu bấm giờ ${nextPending}`);
+    pushChip(SITE_CHIP);
+  }
+  if (slot === 'evening' || (allLocs.length > 0 && pendingLocs.length === 0)) {
+    pushChip('Đã tải ảnh và PDF lên Drive, đổi tên đồng bộ giúp tôi');
+  }
+  if (missingParkToday.length) {
+    pushChip(`Ghi vé gửi xe cho ${missingParkToday[0].site} ${missingParkToday[0].suggestFee}đ`);
+  }
+  if (lowStock.length) {
+    pushChip('Tồn kho hóa chất nào đang sắp hết?');
+  }
+  topSlotActs.forEach(aKey => pushChip(AI_ACTION_TO_CHIP[aKey]));
+  pushChip('Quét ảnh lịch công việc mới');
+  pushChip('Quét và đổi tên PDF mới trên Drive');
+
+  return {
+    today,
+    slot,
+    allCount: allLocs.length,
+    doneCount: allLocs.length - pendingLocs.length,
+    pendingLocs,
+    nextPending,
+    missingParkToday,
+    missingPdfToday,
+    lowStock,
+    topSlotActs,
+    factCount: mem.facts.length,
+    totalChats: mem.totalChats,
+    bannerText: summaryParts.join(' • '),
+    chips: chips.slice(0, 7)
+  };
+}
+
 let aiAgent = {
-  messages: [
-    { role: 'bot', text: 'Chào Vinh! Mình đã kết nối đầy đủ Google Sheet, điều khiển đồng hồ bấm giờ, check-in, gửi xe, chỉ đường và thời tiết/giao thông. Bấm 🎙️ để ra lệnh nhé!' }
-  ],
+  messages: loadAiChatHistory(),
   busy: false,
   listening: false,
   recordingAudio: false,
@@ -7856,6 +8268,7 @@ let aiAgent = {
   audioStream: null,
   recognition: null,
   cfgOpen: false,
+  memOpen: false,
   silenceTimer: null
 };
 
@@ -8021,18 +8434,22 @@ function stopAiVoiceRecognition() {
 }
 
 function renderAiAgentModal() {
+  saveAiChatHistory();
   const cfg = loadAiAgentCfg();
   const inApk = isAndroidWebView();
-  const quickCmds = [
-    SITE_CHIP,
-    'Quét ảnh lịch công việc mới',
-    'Xem ảnh lịch mới nhất',
-    'Quét và cập nhật PDF mới trên Drive',
-    'Bắt đầu bấm giờ điểm tiếp theo',
-    'Tồn kho hóa chất nào đang thiếu?'
-  ];
+  const brief = buildTodaySmartBriefing();
+  const mem = loadAiMemory();
+  const quickCmds = brief.chips;
 
+  let lastDateShown = '';
   const logHtml = aiAgent.messages.map(m => {
+    let dateSep = '';
+    const dIso = m.dateIso || '';
+    if (dIso && dIso !== lastDateShown) {
+      lastDateShown = dIso;
+      const dLbl = dIso === getTodayISO() ? 'Hôm nay • ' + fmtDate(dIso) : fmtDate(dIso);
+      dateSep = `<div class="ai-date-sep">${esc(dLbl)}</div>`;
+    }
     let extra = '';
     if (m.mapUrl) {
       const uaNow = navigator.userAgent || '';
@@ -8059,20 +8476,64 @@ function renderAiAgentModal() {
         ).join('') +
         `<button type="button" class="btn btn-outline btn-sm" style="width:100%" onclick="openScheduleImagesModal(false)">📂 Xem toàn bộ danh sách ảnh lịch</button></div>`;
     }
-    return `<div class="ai-msg ${m.role}">${esc(m.text)}${extra}${m.links || ''}</div>`;
+    const tsHtml = (m.ts && m.role !== 'sys' && !m.isWelcome) ? `<div class="ai-msg-ts">${esc(m.ts)}</div>` : '';
+    return `${dateSep}<div class="ai-msg ${m.role}">${esc(m.text)}${extra}${m.links || ''}${tsHtml}</div>`;
   }).join('') + (aiAgent.busy ? '<div class="ai-msg bot" style="opacity:0.75">⏳ Đang xử lý...</div>' : '');
 
   const isMicActive = aiAgent.listening || aiAgent.recordingAudio;
 
+  const habitSummaryLines = ['morning', 'afternoon', 'evening'].map(sl => {
+    const st = (mem.actionStats && mem.actionStats[sl]) || {};
+    const top = Object.entries(st).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} (${v})`).join(', ');
+    return top ? `<div>• <strong>${getSlotLabelVN(sl)}:</strong> ${esc(top)}</div>` : '';
+  }).filter(Boolean).join('');
+
+  const memPanelHtml = aiAgent.memOpen ? `
+    <div class="ai-mem-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <strong style="color:var(--navy)">🧠 Trí nhớ dài hạn của Bot (${mem.facts.length} mục)</strong>
+        <span class="muted">${mem.totalChats} lượt học</span>
+      </div>
+      <div class="muted" style="margin-bottom:8px">Bạn có thể nói trực tiếp với bot <em>"Nhớ nhé, ..."</em> hoặc tự thêm quy tắc bên dưới. Trí nhớ này tự lưu lâu dài &amp; đồng bộ lên tab <code>AI_Memory</code>.</div>
+      <div style="display:flex;gap:5px;margin-bottom:8px">
+        <select id="ai-mem-new-cat" style="width:94px;min-height:34px;border:1px solid #CBD5E1;border-radius:8px;padding:3px 6px;font-size:11.5px;font-weight:700">
+          <option value="Quy tắc">Quy tắc</option>
+          <option value="Cơ sở">Cơ sở</option>
+          <option value="Thói quen">Thói quen</option>
+          <option value="Hóa chất">Hóa chất</option>
+        </select>
+        <input type="text" id="ai-mem-new-input" placeholder="VD: Quán X miễn phí gửi xe..." style="flex:1;min-height:34px;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px;font-size:12px" onkeydown="if(event.key==='Enter'){addAiMemoryFromUi();}">
+        <button type="button" class="btn btn-teal btn-sm" style="min-height:34px;padding:0 10px" onclick="addAiMemoryFromUi()">+ Lưu</button>
+      </div>
+      ${mem.facts.length ? `<div style="max-height:140px;overflow-y:auto;margin-bottom:6px">
+        ${mem.facts.map(f => `<div class="ai-mem-item">
+          <div style="flex:1;min-width:0"><span class="badge b-blue" style="font-size:10px;padding:1px 6px;margin-right:4px">${esc(f.cat || 'Quy tắc')}</span>${esc(f.text)}</div>
+          <button type="button" class="loc-del-btn" style="width:20px;height:20px;font-size:12px" title="Quên mục này" data-mid="${esc(f.id)}" onclick="removeAiMemoryFactById(this.dataset.mid)">×</button>
+        </div>`).join('')}
+      </div>` : `<div class="muted" style="margin-bottom:6px">Chưa có quy tắc nào. Hãy dặn bot 1 điều để bot bắt đầu nhớ!</div>`}
+      ${habitSummaryLines ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">
+        <div style="font-weight:700;color:var(--navy);margin-bottom:3px">📊 Thói quen bot tự học theo giờ:</div>
+        ${habitSummaryLines}
+      </div>` : ''}
+    </div>
+  ` : '';
+
   openModal(`
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;margin-bottom:8px;flex-wrap:wrap">
       <h3 style="margin:0;color:var(--navy);font-size:15px">🎙️ Trợ lý AI</h3>
-      <div style="display:flex;gap:5px;align-items:center">
-        ${!inApk ? `<button type="button" class="btn ${cfg.handsFree ? 'btn-teal' : 'btn-outline'} btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="toggleAiHandsFree()">${cfg.handsFree ? '🎧 Rảnh tay: BẬT' : '🎧 Rảnh tay'}</button>` : '<span class="badge b-teal">Chế độ APK</span>'}
-        <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="toggleAiSpeak()">${cfg.speakReply ? '🔊 Đọc' : '🔇 Tắt'}</button>
-        <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;padding:3px 8px;font-size:11px" onclick="aiAgent.cfgOpen=!aiAgent.cfgOpen;renderAiAgentModal()">⚙️</button>
+      <div style="display:flex;gap:4px;align-items:center">
+        <button type="button" class="btn ${aiAgent.memOpen ? 'btn-teal' : 'btn-outline'} btn-sm" style="min-height:28px;padding:3px 7px;font-size:11px" onclick="aiAgent.memOpen=!aiAgent.memOpen;aiAgent.cfgOpen=false;renderAiAgentModal()">🧠 ${mem.facts.length}</button>
+        ${!inApk ? `<button type="button" class="btn ${cfg.handsFree ? 'btn-teal' : 'btn-outline'} btn-sm" style="min-height:28px;padding:3px 7px;font-size:11px" onclick="toggleAiHandsFree()">${cfg.handsFree ? '🎧 BẬT' : '🎧 Rảnh tay'}</button>` : '<span class="badge b-teal">APK</span>'}
+        <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;padding:3px 7px;font-size:11px" onclick="toggleAiSpeak()">${cfg.speakReply ? '🔊' : '🔇'}</button>
+        <button type="button" class="btn ${aiAgent.cfgOpen ? 'btn-primary' : 'btn-outline'} btn-sm" style="min-height:28px;padding:3px 7px;font-size:11px" onclick="aiAgent.cfgOpen=!aiAgent.cfgOpen;aiAgent.memOpen=false;renderAiAgentModal()">⚙️</button>
       </div>
     </div>
+
+    <div class="ai-brief-box">
+      <strong>📌 ${getSlotLabelVN(brief.slot)}:</strong> ${esc(brief.bannerText)}
+    </div>
+
+    ${memPanelHtml}
 
     ${aiAgent.cfgOpen ? `
       <div class="card" style="padding:10px;margin-bottom:10px">
@@ -8094,7 +8555,7 @@ function renderAiAgentModal() {
         </div>
         <div class="btn-row">
           <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="saveAiCfgFromModal()">Lưu cấu hình</button>
-          <button type="button" class="btn btn-outline btn-sm" onclick="aiAgent.messages=[aiAgent.messages[0]];aiAgent.cfgOpen=false;renderAiAgentModal()">Xóa chat</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="clearAiChatHistory()">🗑️ Xóa chat</button>
         </div>
       </div>
     ` : ''}
@@ -8102,7 +8563,7 @@ function renderAiAgentModal() {
     <div class="ai-chat-log" id="aiChatLog">${logHtml}</div>
 
     <div class="chips" style="margin-bottom:8px">
-      ${quickCmds.map(c => `<button type="button" class="chip" onclick="sendAiPrompt('${esc(c)}')">${esc(c)}</button>`).join('')}
+      ${quickCmds.map(c => `<button type="button" class="chip" data-cmd="${esc(c)}" onclick="sendAiPrompt(this.dataset.cmd)">${esc(c)}</button>`).join('')}
     </div>
 
     <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
@@ -8117,10 +8578,10 @@ function renderAiAgentModal() {
       ${aiAgent.recordingAudio
         ? '🔴 Đang ghi âm — ngừng nói 1,6s app tự gửi hoặc bấm ⏹'
         : (inApk
-          ? 'Bấm 🎙️ để nói lệnh (tự gửi khi ngừng nói)'
+          ? 'Bấm 🎙️ để nói lệnh (lịch sử chat & trí nhớ tự lưu bền vững)'
           : (cfg.handsFree
             ? (aiAgent.listening ? '🎧 Chế độ Rảnh tay đang nghe liên tục — dừng 1,2s là tự gửi' : '🎧 Chế độ Rảnh tay đang BẬT')
-            : (aiAgent.listening ? '🔴 Đang nghe — ngừng nói 1,2s app tự gửi' : 'Bấm 🎙️ để nói hoặc bật "🎧 Rảnh tay"')))}
+            : (aiAgent.listening ? '🔴 Đang nghe — ngừng nói 1,2s app tự gửi' : 'Bấm 🎙️ để nói • Lịch sử chat tự lưu, không mất khi tải lại')))}
     </div>
   `);
 
@@ -8260,7 +8721,7 @@ function startAiVoiceRecognition(isHandsFree) {
     rec.continuous = !!isHandsFree;
     aiAgent.recognition = rec;
     aiAgent.listening = true;
-    if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+    saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
 
     let finalTranscript = '';
     let sentAlready = false;
@@ -8295,7 +8756,7 @@ function startAiVoiceRecognition(isHandsFree) {
       } else if (ev.error !== 'no-speech' && ev.error !== 'aborted') {
         showToast('Lỗi thu âm: ' + ev.error);
       }
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     };
     rec.onend = () => {
       clearTimeout(aiAgent.silenceTimer);
@@ -8353,7 +8814,7 @@ const getGps = () => new Promise((ok, no) => navigator.geolocation.getCurrentPos
 async function showSiteInfo(site) {
   const say = (text, mapUrl) => {
     aiAgent.messages.push({ role: 'bot', text, mapUrl: mapUrl || '' });
-    if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+    saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     speakAiVietnamese(text);
   };
   const raw = site || findNextSite();
@@ -8484,6 +8945,32 @@ function buildSmartContextForQuery(userText) {
 
   if (/(canh bao|loi|thieu pdf|doi chieu)/.test(qNorm) && state.alerts && state.alerts.length) {
     blocks.push(`\n=== CẢNH BÁO ===\n` + state.alerts.map(a => `[${a.sv}] ${a.d} ${a.t}: ${a.ds}`).join('\n'));
+  }
+
+  // Tiêm tình hình việc hôm nay + Trí nhớ dài hạn & Thói quen đã học để Bot chủ động hiểu Vinh cần gì!
+  const brief = buildTodaySmartBriefing();
+  const mem = loadAiMemory();
+  const todayPlanLines = [
+    `Khung giờ hiện tại: ${getSlotLabelVN(brief.slot)}.`,
+    `Tiến độ hôm nay: Đã chốt ${brief.doneCount}/${brief.allCount} điểm.` + (brief.pendingLocs.length ? ` Còn chưa làm: ${brief.pendingLocs.map(x => x.raw).join(' ; ')}.` : ' Đã hoàn thành hết các điểm trong lịch!'),
+    brief.missingParkToday.length ? `Điểm hôm nay chưa ghi vé gửi xe: ${brief.missingParkToday.map(x => `${x.site} (thường ${fmtVnd(x.suggestFee)})`).join(', ')}.` : '',
+    brief.missingPdfToday.length ? `Biên bản hôm nay chưa có PDF: ${brief.missingPdfToday.map(x => x.site).join(', ')}.` : '',
+    brief.lowStock.length ? `Vật tư/hóa chất tồn thấp hoặc âm: ${brief.lowStock.map(c => c.short).join(', ')}.` : ''
+  ].filter(Boolean);
+  blocks.push('\n=== TÌNH HÌNH THỰC TẾ HÔM NAY (DÙNG ĐỂ CHỦ ĐỘNG GỢI Ý) ===\n' + todayPlanLines.join('\n'));
+
+  const memLines = [];
+  if (mem.facts.length) {
+    memLines.push('Các quy tắc & ghi nhớ Vinh đã dặn:\n' + mem.facts.map((f, idx) => `${idx + 1}. [${f.cat || 'Quy tắc'}] ${f.text}`).join('\n'));
+  }
+  if (brief.topSlotActs.length) {
+    memLines.push(`Thói quen Vinh hay làm vào ${getSlotLabelVN(brief.slot)}: ${brief.topSlotActs.join(', ')}.`);
+  }
+  if (mem.recentIntents.length) {
+    memLines.push('5 yêu cầu gần nhất của Vinh: ' + mem.recentIntents.slice(-5).map(x => `"${x.text}" (${x.ts})`).join(' | '));
+  }
+  if (memLines.length) {
+    blocks.push('\n=== TRÍ NHỚ DÀI HẠN & THÓI QUEN CỦA VINH ===\n' + memLines.join('\n'));
   }
 
   const extraSheets = getExtraSheetsCache();
@@ -8809,7 +9296,7 @@ async function syncAndRenameDriveViaExec(maxPdfs, maxImgs, syncCalendar, rescanL
   let json = null;
   try { json = JSON.parse(txt); } catch (_) {}
   if (!json || !json.ok) {
-    throw new Error((json && json.error) || 'Code.gs chưa bật cổng sync_and_rename_all (hãy cập nhật Code_v73_AutoAll.js và Triển khai lại)');
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng sync_and_rename_all (hãy cập nhật Code_v74_AutoAll.js và Triển khai lại)');
   }
   if (Array.isArray(json.files) && json.files.length) {
     indexDrivePdfFiles(json.files);
@@ -9066,6 +9553,18 @@ async function planSmartRouteForDay(dateIso, field, opts) {
 }
 
 function executeAiAction(action, data) {
+  if (action === 'REMEMBER_FACT') {
+    const factTxt = String((data && (data.fact || data.text || data.note)) || '').trim();
+    const cat = String((data && data.category) || 'Quy tắc').trim();
+    if (!factTxt) return { feedback: '', mapUrl: '' };
+    const r = addAiMemoryFact(factTxt, cat);
+    return { feedback: r ? `🧠 Đã ghi nhớ lâu dài [${cat}]: "${factTxt}"` : '', mapUrl: '' };
+  }
+  if (action === 'FORGET_FACT') {
+    const q = String((data && (data.query || data.fact || data.text)) || '').trim();
+    const nDel = removeAiMemoryFactByQuery(q);
+    return { feedback: nDel > 0 ? `🧠 Đã xóa ${nDel} ghi nhớ liên quan tới "${q}".` : `Không thấy ghi nhớ nào khớp "${q}".`, mapUrl: '' };
+  }
   data = data || {};
   if (!action || action === 'NONE') return { feedback: '', mapUrl: '' };
 
@@ -9103,7 +9602,7 @@ function executeAiAction(action, data) {
 
   if (action === 'SYNC_SHEETS') {
     Promise.all([syncFromGoogleSheets(false), fetchExtraSheetsForAi(false)]).then(() => {
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     });
     return { feedback: 'Đang đồng bộ dữ liệu mới nhất từ Google Sheet...', mapUrl: '' };
   }
@@ -9120,11 +9619,11 @@ function executeAiAction(action, data) {
       aiAgent.messages.push({ role: 'bot', text: summary, mapUrl: '' });
       if (res.stockSummary) aiAgent.messages.push({ role: 'sys', text: '✅ ' + res.stockSummary });
       syncFromGoogleSheets(false);
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
       speakAiVietnamese(`Đã kiểm tra Gmail, có ${mails.length} thư mới.`);
     }).catch(err => {
       aiAgent.messages.push({ role: 'bot', text: '⚠️ Chưa check được mail: ' + err.message, mapUrl: '' });
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     });
     return { feedback: 'Đang gọi Apps Script đọc Gmail...', mapUrl: '' };
   }
@@ -9167,13 +9666,13 @@ function executeAiAction(action, data) {
       if (errs.length) lines.push('⚠️ Lưu ý: ' + errs.slice(0, 3).join(' | '));
       aiAgent.messages.push({ role: 'bot', text: lines.join('\n'), mapUrl: '' });
       renderCurrent();
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
       speakAiVietnamese((pdfItems.length || renamedImgs.length)
         ? `Đã đồng bộ và đổi tên chuẩn ngày tháng năm gạch ngang tên cơ sở cho ${pdfItems.length} báo cáo PDF và ${imgItems.length} ảnh công việc.`
         : 'Đã kiểm tra thư mục Ảnh và PDF, hiện chưa có file mới.');
     }).catch(err => {
       aiAgent.messages.push({ role: 'bot', text: '⚠️ Chưa đồng bộ đổi tên được: ' + err.message, mapUrl: '' });
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     });
     return { feedback: 'Đang quét cả Ảnh công việc & PDF trên Drive để tự đổi tên theo chuẩn ngày-tháng-năm - tên cơ sở...', mapUrl: '' };
   }
@@ -9208,11 +9707,11 @@ function executeAiAction(action, data) {
       if (errs.length) msg += '\n⚠️ Lỗi: ' + errs.slice(0, 3).join(' | ');
       aiAgent.messages.push({ role: 'bot', text: msg, mapUrl: '' });
       renderCurrent();
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
       speakAiVietnamese(items.length > 0 ? `Đã tự động cập nhật xong ${items.length} biên bản PDF mới và trừ kho hóa chất trên app.` : 'Đã đồng bộ xong toàn bộ biên bản PDF và tồn kho hóa chất trên app.');
     }).catch(err => {
       aiAgent.messages.push({ role: 'bot', text: '⚠️ Chưa quét được PDF mới: ' + err.message, mapUrl: '' });
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     });
     return { feedback: 'Đang quét thư mục Rentokil/PDF, đọc hóa chất sử dụng và tự trừ tồn kho trên app...', mapUrl: '' };
   }
@@ -9252,13 +9751,13 @@ function executeAiAction(action, data) {
           renderCurrent();
         }
       });
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
       const totalDay = items.reduce((s, x) => s + (x.dayCount || 0), 0);
       const totalNight = items.reduce((s, x) => s + (x.nightCount || 0), 0);
       speakAiVietnamese(items.length > 0 ? `Đã cập nhật xong lịch làm việc từ ảnh mới nhất: ${totalDay} điểm ca ngày và ${totalNight} điểm ca tối.` : 'Chưa tìm thấy ảnh lịch mới trên Drive.');
     }).catch(err => {
       aiAgent.messages.push({ role: 'bot', text: '⚠️ Chưa quét được ảnh lịch mới: ' + err.message, mapUrl: '' });
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     });
     return { feedback: 'Đang tự động đọc ảnh công việc mới nhất (cả ca ngày & ca tối), lọc đúng phần của Vinh và cập nhật lịch...', mapUrl: '' };
   }
@@ -9269,7 +9768,7 @@ function executeAiAction(action, data) {
     fetchScheduleImagesListViaExec(lim).then(files => {
       if (!files.length) {
         aiAgent.messages.push({ role: 'bot', text: 'Thư mục Rentokil/Ảnh công việc hàng ngày hiện chưa có ảnh nào.', mapUrl: '' });
-        if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+        saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
         return;
       }
       if (openLatest) {
@@ -9283,10 +9782,10 @@ function executeAiAction(action, data) {
         mapUrl: '',
         schedImgs: files
       });
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     }).catch(err => {
       aiAgent.messages.push({ role: 'bot', text: '⚠️ Chưa lấy được ảnh lịch: ' + err.message, mapUrl: '' });
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     });
     return { feedback: 'Đang lấy danh sách ảnh công việc mới nhất trên Google Drive...', mapUrl: '' };
   }
@@ -9331,7 +9830,7 @@ function executeAiAction(action, data) {
         aiAgent.messages.push({ role: 'bot', text: lines.join('\n'), mapUrl: plan.mapUrl || '' });
         aiAgent.messages.push({ role: 'sys', text: '💡 Bạn có thể bấm nút Bản đồ để đi cả tuyến, hoặc nói "Lưu thứ tự này vào lịch".' });
       }
-      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     };
 
     const useCustomOrigin = rawOrigin && !/^(gps|hiện tại|hien tai)$/i.test(rawOrigin);
@@ -9783,7 +10282,7 @@ async function sendAiPrompt(userText, audio) {
   // Khóa ngay lập tức trước mọi lệnh await để không bao giờ bị gửi trùng 2 lần!
   aiAgent.busy = true;
   stopAiSpeech();
-  const userMsg = { role: 'user', text: userText || '🎙️ Đang nhận diện giọng nói...' };
+  const userMsg = { role: 'user', text: userText || '🎙️ Đang nhận diện giọng nói...', ts: nowHHMM(), dateIso: getTodayISO() };
   aiAgent.messages.push(userMsg);
   renderAiAgentModal();
 
@@ -9801,10 +10300,10 @@ async function sendAiPrompt(userText, audio) {
     }
   }
 
-  // Lọc bỏ tin nhắn lỗi JSON thô (nếu có) khỏi history để không làm nhiễu lượt trả lời mới
-  const history = aiAgent.messages.slice(1, -1)
-    .filter(m => m.role !== 'sys' && m.text && !String(m.text).trim().startsWith('{"'))
-    .slice(-10)
+  // Lọc bỏ tin nhắn chào & lỗi JSON thô khỏi history, giữ 16 lượt gần nhất để nối mạch mượt cả sau khi tải lại trang
+  const history = aiAgent.messages.slice(0, -1)
+    .filter(m => !m.isWelcome && m.role !== 'sys' && m.text && !String(m.text).trim().startsWith('{"'))
+    .slice(-16)
     .map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
 
   try {
@@ -9830,7 +10329,11 @@ async function sendAiPrompt(userText, audio) {
       '- VIEW_SCHEDULE_IMAGES {limit:6, openLatest:false} (CHỈ dùng khi Vinh muốn mở xem ảnh gốc mà KHÔNG yêu cầu cập nhật/quét/đọc lịch)',
       '- SAVE_CONTACT {site,manager,phone,addr,note} (lưu hoặc cập nhật SĐT quản lý cơ sở & đồng bộ Sheet)',
       '- OPEN_PDF {site, date:"YYYY-MM-DD", openNow:true/false, jumpToTab:true/false} (tìm đúng báo cáo PDF của 1 cơ sở, hiện nút Mở PDF trực tiếp và lọc đúng cơ sở đó ở tab Check-in)',
+      '- REMEMBER_FACT {fact:"Nội dung ngắn gọn cần nhớ lâu dài", category:"Quy tắc|Cơ sở|Thói quen|Hóa chất"} (TỰ ĐỘNG GỌI mỗi khi Vinh dặn quy tắc, sở thích, ghi chú cơ sở, hoặc sửa cách làm như "nhớ nhé...", "từ nay...", "quán X miễn phí gửi xe", "tôi không lấy MXT")',
+      '- FORGET_FACT {query:"Từ khóa cần quên"} (khi Vinh bảo quên hoặc xóa một quy tắc đã lưu)',
       '- OPEN_TAB {tab:"work|chem|recs|more|overview", subTab:"schedule|checkin|contacts|parking|qr|report", date:"YYYY-MM-DD", query:""}',
+      'PHONG CÁCH THÔNG MINH & CHỦ ĐỘNG:',
+      '- Luôn đọc kỹ mục TRÍ NHỚ DÀI HẠN & TÌNH HÌNH THỰC TẾ HÔM NAY trước khi trả lời. Khi Vinh hỏi "hôm nay làm gì", "còn việc gì không", hoặc vừa hoàn thành 1 việc, hãy chủ động nhắc ngắn gọn bước tiếp theo hợp lý nhất (điểm còn lại, tối ưu tuyến, vé xe chưa ghi, PDF/ảnh chưa đổi tên, hoặc tồn kho sắp hết).',
       'QUY TẮC ĐIỀU HƯỚNG:',
       '- Khi Vinh muốn xem dữ liệu/lịch của 1 ngày cụ thể -> dùng OPEN_TAB với tab:"work", subTab:"schedule", date:"YYYY-MM-DD" (KHÔNG về overview).',
       '- Khi Vinh hỏi xem báo cáo / biên bản / PDF của 1 CƠ SỞ CỤ THỂ (vd: "xem báo cáo Circle K Tràng Tiền", "mở PDF Movenpick") -> dùng OPEN_PDF {site:"Tên cơ sở chính xác trong danh sách", date:"YYYY-MM-DD", openNow:false, jumpToTab:true} (hoặc OPEN_TAB với subTab:"checkin", date:"YYYY-MM-DD", query:"Tên cơ sở chính xác"). BẮT BUỘC điền đúng tên cơ sở vào site/query để lọc ra đúng 1 cơ sở đó, KHÔNG mở cả ngày.',
@@ -9863,7 +10366,7 @@ async function sendAiPrompt(userText, audio) {
 
     if (audio && out.transcript) userMsg.text = '🎙️ ' + out.transcript;
     const reply = out.reply || 'Đã xử lý xong.';
-    const botMsg = { role: 'bot', text: reply, mapUrl: '' };
+    const botMsg = { role: 'bot', text: reply, mapUrl: '', ts: nowHHMM(), dateIso: getTodayISO() };
     aiAgent.messages.push(botMsg);
     aiAgent.busy = false;
 
@@ -9927,13 +10430,16 @@ async function sendAiPrompt(userText, audio) {
       if (rAutoPdf.feedback) aiAgent.messages.push({ role: 'sys', text: '✅ ' + rAutoPdf.feedback });
     }
 
+    recordAiHabit(spokenOrTyped, acts);
+    saveAiChatHistory();
     if (isOpen() && !left) renderAiAgentModal();
     speakAiVietnamese(reply, () => {
       if (!isAndroidWebView() && loadAiAgentCfg().handsFree && !acts.length && isOpen()) startAiVoiceRecognition(true);
     });
   } catch (err) {
     aiAgent.busy = false;
-    aiAgent.messages.push({ role: 'bot', text: '⚠️ Lỗi Trợ lý AI: ' + err.message });
+    aiAgent.messages.push({ role: 'bot', text: '⚠️ Lỗi Trợ lý AI: ' + err.message, ts: nowHHMM(), dateIso: getTodayISO() });
+    saveAiChatHistory();
     if (isOpen()) renderAiAgentModal();
   }
 }
