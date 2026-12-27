@@ -1398,7 +1398,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v57</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v58</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -3113,9 +3113,15 @@ function saveContact() {
   const note = (document.getElementById('ct-note').value || '').trim();
   if (!name) return showToast('Vui lòng nhập tên công ty / cơ sở');
   if (!state.contacts || typeof state.contacts !== 'object') state.contacts = {};
+  if (!state.contactTombstones || typeof state.contactTombstones !== 'object') state.contactTombstones = {};
   const newKey = normSearch(name);
-  if (oldKey && oldKey !== newKey) delete state.contacts[oldKey];
-  state.contacts[newKey] = { name, manager, phone, addr, note };
+  if (oldKey && oldKey !== newKey) {
+    delete state.contacts[oldKey];
+    state.contactTombstones[oldKey] = Date.now();
+  }
+  delete state.contactTombstones[newKey];
+  state.contacts[newKey] = { name, manager, phone, addr, note, _updatedAt: Date.now() };
+  state._contactsDirtyAt = Date.now();
   saveState();
   closeModal();
   showToast('Đã lưu liên hệ ' + name);
@@ -3125,7 +3131,10 @@ function saveContact() {
 
 function deleteContact(key) {
   if (!confirm('Xóa thông tin liên hệ này?')) return;
+  if (!state.contactTombstones || typeof state.contactTombstones !== 'object') state.contactTombstones = {};
   if (state.contacts && state.contacts[key]) delete state.contacts[key];
+  state.contactTombstones[key] = Date.now();
+  state._contactsDirtyAt = Date.now();
   saveState();
   closeModal();
   showToast('Đã xóa liên hệ');
@@ -5580,28 +5589,44 @@ async function syncFromGoogleSheets(isManual) {
       } catch (e) { failedParts.push('Gửi xe'); }
     }
 
-    // 7. Contacts (tab Lien_He — tùy chọn, bỏ qua êm nếu Sheet chưa có tab này)
+    // 7. Contacts (tab Lien_He — hợp nhất an toàn, giữ sửa/xóa cục bộ mới nhất)
     if (cfg.contactsUrl) {
       try {
         const rows = await fetchCSV(cfg.contactsUrl);
         let ctAdded = 0;
+        const tomb = state.contactTombstones || {};
+        const localFresh = !!(state._contactsDirtyAt && (Date.now() - state._contactsDirtyAt < 120000));
         if (rows.length > 1 && rows[0].some(h => /cơ sở|khách hàng|tên/i.test(String(h || '')))) {
+          const sheetMap = {};
           for (let ri = 1; ri < rows.length; ri++) {
             const r = rows[ri];
             const name = (r[1] || r[0] || '').trim();
             const manager = (r[2] || '').trim();
-            const phone = (r[3] || '').trim();
+            let phone = String(r[3] || '').trim();
+            if (/^'/.test(phone)) phone = phone.slice(1).trim();
             const addr = (r[4] || '').trim();
             const note = (r[5] || '').trim();
-            if (name && (manager || phone)) {
+            if (name && (manager || phone || addr || note)) {
               const k = normSearch(name);
-              if (k) {
-                state.contacts[k] = { name, manager, phone, addr, note };
+              if (k && !tomb[k]) {
+                sheetMap[k] = { name, manager, phone, addr, note };
                 ctAdded++;
               }
             }
           }
-          if (ctAdded > 0) updatedParts.push(`${ctAdded} liên hệ`);
+          if (ctAdded > 0) {
+            if (!state.contacts || typeof state.contacts !== 'object') state.contacts = {};
+            if (localFresh) {
+              Object.entries(sheetMap).forEach(([k, v]) => {
+                const cur = state.contacts[k];
+                const curFresh = cur && cur._updatedAt && (Date.now() - cur._updatedAt < 120000);
+                if (!curFresh) state.contacts[k] = v;
+              });
+            } else {
+              state.contacts = sheetMap;
+            }
+            updatedParts.push(`${ctAdded} liên hệ`);
+          }
         }
       } catch (e) {}
     }
@@ -5857,6 +5882,7 @@ async function flushWriteQueue(isManual) {
       throw new Error('Link /exec chưa bật quyền Anyone');
     }
     saveOutbox([]);
+    if (state._contactsDirtyAt) { delete state._contactsDirtyAt; saveState(); }
     const now = new Date();
     const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
     const msg = (jsonRes && jsonRes.summary) ? jsonRes.summary : pending.join(', ');
