@@ -1232,6 +1232,28 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
 [data-theme="dark"] .alert-card.high { background: #2A1215; border-color: #7F1D1D; }
 [data-theme="dark"] .visit-chems { background: #172554; color: #93C5FD; }
 [data-theme="dark"] .rec-card.cat-at { background: #0E292B; }
+.month-select {
+  flex: 1;
+  min-height: 34px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+  background: #fff;
+  font-family: inherit;
+}
+.pdf-viewer-frame {
+  width: 100%;
+  height: 58vh;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  display: block;
+  margin-bottom: 10px;
+}
+[data-theme="dark"] .month-select,
 [data-theme="dark"] .field input,
 [data-theme="dark"] .field select,
 [data-theme="dark"] .field textarea,
@@ -1398,7 +1420,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v70</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v72</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -1994,6 +2016,17 @@ function getStdPdfName(v) {
   let datePart = '';
   if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
     const [y, m, day] = d.split('-');
+    datePart = `${day}-${m}-${y}`;
+  }
+  const site = String(v.n || 'Bien_Ban').trim().replace(/[\\/:*?"<>|]/g, '-');
+  return datePart ? `${datePart} - ${site}.pdf` : `${site}.pdf`;
+}
+function getLegacyStdPdfName(v) {
+  if (!v) return '';
+  const d = String(v.d || '').trim();
+  let datePart = '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    const [y, m, day] = d.split('-');
     datePart = `${day}.${m}.${y.slice(2)}`;
   }
   const site = String(v.n || 'Bien_Ban').trim().replace(/[\\/:*?"<>|]/g, '-');
@@ -2005,30 +2038,79 @@ function buildDriveFileViewUrl(fileId) {
   return fileId ? ('https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view?usp=drivesdk') : '';
 }
 
+function indexDrivePdfFiles(filesArr) {
+  const map = {};
+  const list = [];
+  (Array.isArray(filesArr) ? filesArr : []).forEach(it => {
+    if (!it || !it.name || !it.id) return;
+    const norm = normSearch(it.name);
+    map[norm] = it.id;
+    list.push({ id: it.id, name: it.name, norm });
+  });
+  state.drivePdfMap = map;
+  state.drivePdfList = list;
+}
+
+function resolveDrivePdfId(v) {
+  if (!v) return '';
+  if (v.pdfUrl && String(v.pdfUrl).trim()) {
+    const extId = extractDriveId(v.pdfUrl);
+    if (extId) return extId;
+  }
+  const fnRaw = String(v.f || '').trim();
+  if (/khong pdf/i.test(normSearch(fnRaw))) return '';
+  const stdKey = normSearch(getStdPdfName(v));
+  const stdNightKey = normSearch(getStdPdfName(v).replace(/\.pdf$/i, ' (Ca toi).pdf'));
+  const legKey = normSearch(getLegacyStdPdfName(v));
+  const fnKey = normSearch(fnRaw);
+
+  const liveMap = (state && state.drivePdfMap && typeof state.drivePdfMap === 'object') ? state.drivePdfMap : null;
+  if (liveMap) {
+    if (stdKey && liveMap[stdKey]) return liveMap[stdKey];
+    if (v.s === 'T' && stdNightKey && liveMap[stdNightKey]) return liveMap[stdNightKey];
+    if (legKey && liveMap[legKey]) return liveMap[legKey];
+    if (fnKey && liveMap[fnKey]) return liveMap[fnKey];
+    // Khớp linh hoạt cả chuẩn mới (DD-MM-YYYY) lẫn chuẩn cũ (DD.MM.YY / DD-MM-YY) + tên cơ sở
+    const d = String(v.d || '').trim();
+    const datePrefixes = [];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+      const [y, m, day] = d.split('-');
+      datePrefixes.push(`${day}-${m}-${y}`, `${day}.${m}.${y}`, `${day}.${m}.${y.slice(2)}`, `${day}-${m}-${y.slice(2)}`);
+    }
+    const siteTokens = normSiteTokensForMatch(v.n || '').split(' ').filter(w => w.length >= 2);
+    const wantNight = v.s === 'T';
+    let bestId = '';
+    let bestScore = 0;
+    const entries = Object.entries(liveMap);
+    for (let i = 0; i < entries.length; i++) {
+      const [kNorm, fid] = entries[i];
+      if (!fid) continue;
+      if (datePrefixes.length && !datePrefixes.some(px => kNorm.startsWith(px))) continue;
+      const kTokStr = normSiteTokensForMatch(kNorm.replace(/\.pdf$/i, ''));
+      if (!siteTokens.length) continue;
+      const hits = siteTokens.filter(t => kTokStr.includes(t)).length;
+      const ratio = hits / siteTokens.length;
+      if (ratio >= 0.7) {
+        const isNightFile = /\(ca\s*toi\)/.test(kNorm);
+        const shiftBonus = (wantNight === isNightFile) ? 0.25 : 0;
+        const sc = ratio + shiftBonus;
+        if (sc > bestScore) { bestScore = sc; bestId = fid; }
+      }
+    }
+    if (bestId) return bestId;
+  }
+  return '';
+}
+
 function getVisitPdfDriveUrl(v) {
   if (!v) return '';
   if (v.pdfUrl && String(v.pdfUrl).trim()) return String(v.pdfUrl).trim();
   const fnRaw = String(v.f || '').trim();
   if (/khong pdf/i.test(normSearch(fnRaw))) return '';
-  const stdKey = normSearch(getStdPdfName(v));
-  const fnKey = normSearch(fnRaw);
-
-  // 1. Khớp theo link đồng bộ động từ Drive (Code.gs list_pdfs) nếu có
-  const liveMap = (state && state.drivePdfMap && typeof state.drivePdfMap === 'object') ? state.drivePdfMap : null;
-  if (liveMap) {
-    if (stdKey && liveMap[stdKey]) return liveMap[stdKey].startsWith('http') ? liveMap[stdKey] : buildDriveFileViewUrl(liveMap[stdKey]);
-    if (fnKey && liveMap[fnKey]) return liveMap[fnKey].startsWith('http') ? liveMap[fnKey] : buildDriveFileViewUrl(liveMap[fnKey]);
-  }
-
-  // 2. Khớp theo tên file cũ riêng biệt (phân biệt 2 biên bản trùng tên trong cùng ngày như TLJ 17/12)
-  if (fnKey && PRELOADED_PDF_OLD_IDS[fnKey]) return buildDriveFileViewUrl(PRELOADED_PDF_OLD_IDS[fnKey]);
-
-  // 3. Khớp trực tiếp theo tên chuẩn đã đổi trên Google Drive (108/108 file PDF)
-  if (stdKey && PRELOADED_PDF_IDS[stdKey]) return buildDriveFileViewUrl(PRELOADED_PDF_IDS[stdKey]);
-  if (fnRaw && PRELOADED_PDF_LINKS[fnRaw]) return PRELOADED_PDF_LINKS[fnRaw];
-
-  // 4. Dự phòng cho file PDF mới sau này: tìm trên Drive bằng tên chuẩn DD.MM.YY - [Tên cơ sở] (không tìm tên cũ đã đổi)
-  if (fnRaw && (fnRaw.toLowerCase().endsWith('.pdf') || !/nhập trên app|chốt bằng/i.test(fnRaw))) {
+  const fid = resolveDrivePdfId(v);
+  if (fid) return fid.startsWith('http') ? fid : buildDriveFileViewUrl(fid);
+  // Chỉ dùng link dự phòng khi thực sự có tên file .pdf mà chưa tải danh sách Drive
+  if (fnRaw && fnRaw.toLowerCase().endsWith('.pdf') && (!state.drivePdfMap || !Object.keys(state.drivePdfMap).length)) {
     const stdNoExt = getStdPdfName(v).replace(/\.pdf$/i, '').trim();
     if (stdNoExt) return 'https://drive.google.com/drive/search?q=' + encodeURIComponent(stdNoExt);
   }
@@ -2039,22 +2121,22 @@ async function syncDrivePdfMapViaExec() {
   try {
     const cfg = loadSheetsCfg();
     const url = normWriteUrl(cfg.writeUrl);
-    if (!url || !navigator.onLine) return;
+    if (!url || !navigator.onLine) return false;
     const sep = url.includes('?') ? '&' : '?';
     const res = await fetch(appendExecToken(url + sep + 'action=list_pdfs&_ts=' + Date.now()), { method: 'GET', redirect: 'follow', cache: 'no-store' });
     const txt = await res.text();
     let j = null;
     try { j = JSON.parse(txt); } catch (_) {}
     if (j && j.ok && Array.isArray(j.files) && j.files.length) {
-      const map = {};
-      j.files.forEach(it => {
-        if (it && it.name && it.id) map[normSearch(it.name)] = it.id;
-      });
-      state.drivePdfMap = map;
+      indexDrivePdfFiles(j.files);
       saveState();
+      if (!isUserEditingForm()) renderCurrent();
+      return true;
     }
   } catch (e) {}
+  return false;
 }
+
 function triggerAttachPdf(visitId) {
   let inp = document.getElementById('hidden-pdf-picker');
   if (!inp) {
@@ -2085,25 +2167,123 @@ function triggerAttachPdf(visitId) {
   };
   inp.click();
 }
+
+function base64ToBlob(b64, mimeType) {
+  const bin = atob(b64);
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type: mimeType || 'application/pdf' });
+}
+
+let _lastOpenPdfBlobUrl = null;
+function showPdfBlobInModal(v, blob, stdName, driveUrl, sourceNote) {
+  if (_lastOpenPdfBlobUrl) {
+    try { URL.revokeObjectURL(_lastOpenPdfBlobUrl); } catch (_) {}
+  }
+  _lastOpenPdfBlobUrl = URL.createObjectURL(blob);
+  const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  openModal(`
+    <h3 style="margin:0 0 4px;color:var(--navy);font-size:14.5px">📄 ${esc(v ? v.n : stdName)}</h3>
+    <div class="muted" style="margin-bottom:8px">${v ? `${fmtDate(v.d)} • ${v.i || '?'}–${v.o || '?'} • ` : ''}${esc(sourceNote || 'Sẵn sàng xem offline')}</div>
+    <iframe class="pdf-viewer-frame" src="${_lastOpenPdfBlobUrl}" title="${esc(stdName)}"></iframe>
+    ${isIOS ? `<div class="muted" style="margin-bottom:8px;font-size:11.5px">Mẹo iPhone: nếu khung xem chỉ hiện trang 1, bấm <strong>Mở toàn màn hình</strong> để cuộn đủ mọi trang PDF.</div>` : ''}
+    <div class="btn-row" style="margin-bottom:8px">
+      <a class="btn btn-teal btn-sm" style="flex:1;text-decoration:none" href="${_lastOpenPdfBlobUrl}" target="_blank" rel="noopener">🔍 Mở toàn màn hình</a>
+      <a class="btn btn-primary btn-sm" style="flex:1;text-decoration:none" href="${_lastOpenPdfBlobUrl}" download="${esc(stdName || 'Bien_Ban.pdf')}">⬇ Tải PDF</a>
+    </div>
+    <div class="btn-row">
+      ${driveUrl ? `<a class="btn btn-outline btn-sm" style="flex:1;text-decoration:none" href="${esc(driveUrl)}" target="_blank" rel="noopener">☁️ Mở trên Drive</a>` : ''}
+      <button type="button" class="btn btn-outline btn-sm" style="flex:1" onclick="closeModal()">Đóng</button>
+    </div>
+  `);
+}
+
 async function openVisitPdf(visitId) {
   const v = state.visits.find(x => x.id === visitId);
-  if (!v) return;
-  // 1. Ưu tiên mở file PDF đã đính kèm offline trên máy (IndexedDB)
+  if (!v) return showToast('Không tìm thấy biên bản #' + visitId);
+  const stdName = getStdPdfName(v) || (v.f || 'Bien_Ban.pdf');
+
+  // 1. Ưu tiên mở ngay từ bộ nhớ Offline (IndexedDB) — nhanh tức thì, không cần mạng hay đăng nhập Drive!
   if (_localPdfIds.has(String(visitId))) {
     try {
       const rec = await getLocalPdfRecord(visitId);
       if (rec && rec.blob) {
-        const url = URL.createObjectURL(rec.blob);
-        window.open(url, '_blank', 'noopener');
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        const dUrl0 = getVisitPdfDriveUrl(v);
+        showPdfBlobInModal(v, rec.blob, rec.name || stdName, dUrl0, 'Đã lưu Offline trên máy');
         return;
       }
     } catch (e) {}
   }
-  // 2. Mở link Google Drive (trực tiếp hoặc tìm kiếm đúng tên file)
-  const dUrl = getVisitPdfDriveUrl(v);
+
+  // 2. Nếu chưa có link Drive / fileId trong máy -> tự tải danh sách PDF từ /exec 1 lần
+  let fid = resolveDrivePdfId(v);
+  let dUrl = getVisitPdfDriveUrl(v);
+  const cfg = loadSheetsCfg();
+  const execUrl = normWriteUrl(cfg.writeUrl);
+
+  if (!fid && execUrl && navigator.onLine) {
+    openModal(`
+      <h3 style="margin:0 0 6px;color:var(--navy)">📄 Đang tìm biên bản PDF...</h3>
+      <div class="muted" style="margin-bottom:10px">${esc(stdName)}</div>
+      <div class="muted">Đang tải danh sách file từ Google Drive bảo mật...</div>
+    `);
+    await syncDrivePdfMapViaExec();
+    fid = resolveDrivePdfId(v);
+    dUrl = getVisitPdfDriveUrl(v);
+  }
+
+  // 3. Tải thẳng nội dung PDF qua cổng bảo mật Apps Script (action=get_pdf&token=...) -> mở được ngay cả khi Safari chưa đăng nhập Drive hoặc thư mục để Hạn chế!
+  if (fid && execUrl && navigator.onLine) {
+    openModal(`
+      <h3 style="margin:0 0 6px;color:var(--navy)">📄 Đang tải biên bản PDF...</h3>
+      <div class="muted" style="margin-bottom:10px">${esc(stdName)}</div>
+      <div class="muted" style="margin-bottom:10px">Đang tải qua kết nối bảo mật (chỉ ~1 giây và tự lưu offline cho lần sau)...</div>
+      <div class="btn-row">
+        ${dUrl ? `<a class="btn btn-outline btn-sm" style="flex:1;text-decoration:none" href="${esc(dUrl)}" target="_blank" rel="noopener">☁️ Mở thẳng Google Drive</a>` : ''}
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Hủy</button>
+      </div>
+    `);
+    try {
+      const sep = execUrl.includes('?') ? '&' : '?';
+      const reqUrl = appendExecToken(`${execUrl}${sep}action=get_pdf&fileId=${encodeURIComponent(fid)}&_ts=${Date.now()}`);
+      const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow', cache: 'no-store' });
+      const txt = await res.text();
+      let j = null;
+      try { j = JSON.parse(txt); } catch (_) {}
+      if (j && j.ok && j.dataBase64) {
+        const blob = base64ToBlob(j.dataBase64, 'application/pdf');
+        try { await saveLocalPdfBlob(visitId, blob, j.name || stdName); } catch (_) {}
+        showPdfBlobInModal(v, blob, j.name || stdName, j.viewUrl || dUrl, 'Đã tải bảo mật & lưu Offline');
+        return;
+      }
+      if (j && j.authRequired) {
+        openModal(`
+          <h3 style="margin:0 0 6px;color:#991B1B">🔒 Sai hoặc thiếu Mã bảo mật API</h3>
+          <div class="muted" style="margin-bottom:10px">${esc(j.error || 'Vui lòng kiểm tra lại Mã bảo mật (Token) trong Cài đặt đồng bộ 2 chiều.')}</div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="closeModal();openSheetsConfigModal()">Mở Cài đặt Token</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Đóng</button>
+          </div>
+        `);
+        return;
+      }
+    } catch (e) {}
+  }
+
+  // 4. Dự phòng: hiển thị nút mở link trực tiếp (tránh iOS chặn window.open sau await) hoặc đính kèm file
   if (dUrl) {
-    window.open(dUrl, '_blank', 'noopener');
+    openModal(`
+      <h3 style="margin:0 0 6px;color:var(--navy)">📄 ${esc(v.n)}</h3>
+      <div class="muted" style="margin-bottom:10px">${esc(stdName)}<br>Cập nhật <code>Code.gs</code> lên bản <strong>v72</strong> để xem PDF trực tiếp ngay trong app và tự lưu offline.</div>
+      <div class="btn-row" style="margin-bottom:8px">
+        <a class="btn btn-teal btn-block" style="text-decoration:none" href="${esc(dUrl)}" target="_blank" rel="noopener">☁️ Mở file PDF trên Google Drive ↗</a>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn btn-outline btn-sm" style="flex:1" onclick="closeModal();triggerAttachPdf(${v.id})">📎 Đính kèm PDF từ máy</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Đóng</button>
+      </div>
+    `);
     return;
   }
   showToast('Điểm này chưa có file PDF — bấm 📎 Kèm PDF để gắn file');
@@ -2671,7 +2851,7 @@ function renderOverview(A) {
 
     <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
       <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Thống kê tháng:</span>
-      <select aria-label="Lọc thống kê tổng quan theo tháng" onchange="ui.overviewMonth=this.value;ui.selectedBarDate='';renderOverview(computeAnalytics())" style="flex:1;min-height:34px;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px;font-size:13px;font-weight:700;color:var(--navy);background:#fff;font-family:inherit">
+      <select aria-label="Lọc thống kê tổng quan theo tháng" onchange="ui.overviewMonth=this.value;ui.selectedBarDate='';renderOverview(computeAnalytics())" class="month-select">
         ${availMonths.map(m => `<option value="${m}" ${curOvM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
         <option value="all" ${curOvM==='all'?'selected':''}>Tất cả các tháng</option>
       </select>
@@ -2787,7 +2967,7 @@ function renderWork(A) {
   const monthBarHtml = ui.workSubTab !== 'contacts' ? `
     <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
       <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc tháng / năm:</span>
-      <select aria-label="Lọc theo tháng năm" onchange="ui.workMonth=this.value;renderWork(computeAnalytics())" style="flex:1;min-height:34px;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px;font-size:13px;font-weight:700;color:var(--navy);background:#fff;font-family:inherit">
+      <select aria-label="Lọc theo tháng năm" onchange="ui.workMonth=this.value;renderWork(computeAnalytics())" class="month-select">
         ${months.map(m => `<option value="${m}" ${curM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
         <option value="all" ${curM==='all'?'selected':''}>Tất cả các tháng</option>
       </select>
@@ -3743,7 +3923,7 @@ function buildScheduleHtml(A) {
   return `
     <div class="card" style="padding:10px 12px">
       <div class="btn-row" style="margin-bottom:8px">
-        <button type="button" class="btn btn-teal btn-sm" style="flex:1" id="scanSchedImgBtn" onclick="triggerScanScheduleImagesFromUi('')">🖼️ Quét ảnh lịch mới</button>
+        <button type="button" class="btn btn-teal btn-sm" style="flex:1" id="scanSchedImgBtn" onclick="triggerScanScheduleImagesFromUi('')">🖼️ Quét &amp; đổi tên ảnh mới</button>
         <button type="button" class="btn btn-outline btn-sm" onclick="openScheduleImagesModal(false)">👁️ Xem ảnh lịch</button>
       </div>
       <div class="btn-row" style="justify-content:space-between">
@@ -4139,7 +4319,7 @@ function buildCheckinHtml(A) {
 
     <div class="card" style="padding:10px 12px">
       <div class="btn-row" style="margin-bottom:8px">
-        <button type="button" class="btn btn-teal btn-sm" style="flex:1" id="scanPdfDriveBtn" onclick="triggerScanPdfsFromUi()">📄 Quét &amp; nhập PDF mới từ Drive</button>
+        <button type="button" class="btn btn-teal btn-sm" style="flex:1" id="scanPdfDriveBtn" onclick="triggerScanPdfsFromUi()">📄 Quét &amp; đổi tên PDF mới</button>
       </div>
       <div class="field" style="margin-bottom:8px">
         <input type="search" id="ci-search" placeholder="Tìm khách hàng, địa chỉ, ngày..." value="${esc(ui.ciSearch)}" oninput="onCiSearch(this.value)">
@@ -4256,6 +4436,8 @@ function resetCheckinTimer() {
   showToast('Đã reset đồng hồ về 00:00:00');
 }
 function startEditVisit(id) {
+  const v = state.visits.find(x => x.id === id);
+  if (v && v.d && v.d.length >= 7) ui.workMonth = v.d.slice(0, 7);
   ui.editVisitId = id;
   ui.ciFormOpen = true;
   ui.workSubTab = 'checkin';
@@ -5208,25 +5390,44 @@ function computeDynamicReconcile(A, ymFilter) {
     return ds.d <= todayIso;
   }).sort((a, b) => b.d.localeCompare(a.d));
 
+  const stopWords = new Set(['nha', 'hang', 'khach', 'san', 'cua', 'toa', 'van', 'phong', 'cong', 'ty', 'tnhh', 'co', 'so', 'ha', 'noi', 'pho', 'phuong', 'quan', 'duong', 'tang', 'hn', 'hni', 'cafe', 'coffee', 'tra', 'sua']);
+
+  const siteMatchesVisit = (rawLoc, v) => {
+    const cn = cleanSchedSiteName(rawLoc);
+    if (!cn || !v) return false;
+    const qn = normSiteTokensForMatch(cn);
+    const vn = normSiteTokensForMatch(v.n || '');
+    const va = normSiteTokensForMatch((v.n || '') + ' ' + (v.a || ''));
+    if (!qn || !vn) return false;
+    if (vn === qn || vn.includes(qn) || qn.includes(vn) || va.includes(qn)) return true;
+    const qTokens = qn.split(' ').filter(w => w.length >= 2 && !stopWords.has(w));
+    const vTokens = vn.split(' ').filter(w => w.length >= 2 && !stopWords.has(w));
+    if (qTokens.length > 0) {
+      const hitInVa = qTokens.filter(t => va.includes(t)).length;
+      if (hitInVa / qTokens.length >= 0.65) return true;
+    }
+    if (vTokens.length > 0) {
+      const hitInQ = vTokens.filter(t => qn.includes(t)).length;
+      if (hitInQ / vTokens.length >= 0.7) return true;
+    }
+    return false;
+  };
+
   days.forEach(ds => {
     const vs = ds.visits || [];
     const matchSiteInVisits = (rawLoc, shiftCode) => {
       const cn = cleanSchedSiteName(rawLoc);
       if (!cn) return true;
-      const qn = normSiteTokensForMatch(cn);
-      if (!qn) return true;
-      return vs.some(v => {
-        if (shiftCode && v.s !== shiftCode) return false;
-        const vn = normSiteTokensForMatch(v.n || '');
-        return vn && (vn === qn || vn.includes(qn) || qn.includes(vn));
-      });
+      return vs.some(v => (!shiftCode || v.s === shiftCode) && siteMatchesVisit(rawLoc, v));
     };
 
     const checkList = (rawStr, sCode) => {
       splitLocations(rawStr).forEach(loc => {
-        if (/^\[hủy\]|^\[chung|^nghỉ|^không có/i.test(loc.trim())) return;
+        const trimmed = loc.trim();
+        if (/^\[hủy\]|^\[chung|^chung\s|^nghỉ|^không có|làm\s*bài\s*đánh\s*giá|thêm\s*thực\s*tế|ảnh\s*ghi:/i.test(trimmed)) return;
+        if (/^pdf\s*thực\s*tế:/i.test(trimmed)) return;
         const cn = cleanSchedSiteName(loc);
-        if (!cn) return;
+        if (!cn || cn.length < 3) return;
         if (!matchSiteInVisits(loc, sCode) && !matchSiteInVisits(loc, '')) {
           issues.push({
             sv: 'Cao',
@@ -5246,12 +5447,14 @@ function computeDynamicReconcile(A, ymFilter) {
     vs.forEach(v => {
       const fLow = normSearch(v.f || '');
       const isNoPdf = /khong pdf|xlps/.test(fLow);
+      const hasPdfLink = _localPdfIds.has(String(v.id)) || !!resolveDrivePdfId(v) || !!getVisitPdfDriveUrl(v);
       if (v._err) {
         issues.push({
           sv: 'Cao',
           d: ds.d,
           kind: 'bad_time',
           visitId: v.id,
+          hasPdf: hasPdfLink,
           site: v.n,
           title: `Lỗi giờ (>3h): ${v.n}`,
           desc: `Biên bản ${fmtDate(ds.d)} ghi ${v.i}–${v.o} (${v._mins} phút). Cần kiểm tra lại giờ check-out.`
@@ -5259,23 +5462,25 @@ function computeDynamicReconcile(A, ymFilter) {
       }
       const isSpray = /\bgp\b|\bmos\b|phun/i.test(String(v.sv || ''));
       const hasSprayChem = v.c && ['bit', 'kcs', 'pro', 'mxt', 'opc', 'adv', 'maa', 'rdo', 'sts'].some(k => Number(v.c[k]) > 0);
-      if (isSpray && !hasSprayChem) {
+      if (isSpray && !hasSprayChem && !/kiểm tra định kỳ|không dùng vật tư/i.test(v.nt || '')) {
         issues.push({
           sv: 'Trung bình',
           d: ds.d,
           kind: 'missing_chem',
           visitId: v.id,
+          hasPdf: hasPdfLink,
           site: v.n,
           title: `Chưa kê hóa chất: ${v.n}`,
           desc: `Dịch vụ ghi "${v.sv}" (${fmtDate(ds.d)}) nhưng chưa kê hóa chất nào.`
         });
       }
-      if (!isNoPdf && !_localPdfIds.has(String(v.id)) && !getVisitPdfDriveUrl(v)) {
+      if (!isNoPdf && !hasPdfLink) {
         issues.push({
           sv: 'Thấp',
           d: ds.d,
           kind: 'missing_pdf',
           visitId: v.id,
+          hasPdf: false,
           site: v.n,
           title: `Chưa kèm PDF: ${v.n}`,
           desc: `Biên bản ${fmtDate(ds.d)} (${v.i}–${v.o}) chưa có file hoặc link PDF.`
@@ -5295,6 +5500,7 @@ function computeDynamicReconcile(A, ymFilter) {
             d: ds.d,
             kind: 'missing_parking',
             visitId: v.id,
+            hasPdf: hasPdfLink,
             site: v.n,
             inTime: v.i,
             outTime: v.o,
@@ -5366,7 +5572,7 @@ function renderMore(A) {
     content = `
       <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
         <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc tháng / năm:</span>
-        <select aria-label="Lọc gửi xe theo tháng năm" onchange="ui.parkingMonth=this.value;renderMore(computeAnalytics())" style="flex:1;min-height:34px;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px;font-size:13px;font-weight:700;color:var(--navy);background:#fff;font-family:inherit">
+        <select aria-label="Lọc gửi xe theo tháng năm" onchange="ui.parkingMonth=this.value;renderMore(computeAnalytics())" class="month-select">
           ${pkMonths.map(m => `<option value="${m}" ${curPkM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
           <option value="all" ${curPkM==='all'?'selected':''}>Tất cả các tháng</option>
         </select>
@@ -5568,7 +5774,7 @@ function renderMore(A) {
     content = `
       <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
         <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc tháng / năm (1–5):</span>
-        <select aria-label="Lọc báo cáo theo tháng năm" onchange="onReportMonthChange(this.value)" style="flex:1;min-height:34px;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px;font-size:13px;font-weight:700;color:var(--navy);background:#fff;font-family:inherit">
+        <select aria-label="Lọc báo cáo theo tháng năm" onchange="onReportMonthChange(this.value)" class="month-select">
           ${repMonths.map(m => `<option value="${m}" ${curRepM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
           <option value="all" ${curRepM==='all'?'selected':''}>Tất cả các tháng</option>
         </select>
@@ -5596,7 +5802,10 @@ function renderMore(A) {
               } else if (it.kind === 'missing_visit') {
                 actBtn = `<button type="button" class="btn btn-primary btn-sm" style="margin-top:6px" data-d="${esc(it.d)}" data-s="${esc(it.site)}" data-sh="${esc(it.shift || 'N')}" onclick="openCheckinPrefilled({d:this.dataset.d,s:this.dataset.sh,name:this.dataset.s})">+ Tạo Check-in</button>`;
               } else if (it.visitId) {
-                actBtn = `<button type="button" class="btn btn-outline btn-sm" style="margin-top:6px" onclick="switchTab('work');startEditVisit(${it.visitId})">Mở biên bản sửa</button>`;
+                actBtn = `<div class="visit-actions" style="margin-top:6px;flex-wrap:wrap">
+                  ${it.hasPdf ? `<button type="button" class="btn btn-teal btn-sm" onclick="openVisitPdf(${it.visitId})">📄 Xem PDF</button>` : `<button type="button" class="btn btn-outline btn-sm" onclick="triggerAttachPdf(${it.visitId})">📎 Kèm PDF</button>`}
+                  <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('work');startEditVisit(${it.visitId})">Mở biên bản sửa</button>
+                </div>`;
               }
               return `<div class="alert-card ${cCls}" style="margin-bottom:8px">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px">
@@ -6219,6 +6428,9 @@ async function syncFromGoogleSheets(isManual) {
         const privRes = await fetchAllSheetsPrivateViaExec(cfg);
         if (privRes && privRes.sheets) {
           privateSheets = privRes.sheets;
+          if (Array.isArray(privRes.pdfs) && privRes.pdfs.length) {
+            indexDrivePdfFiles(privRes.pdfs);
+          }
         }
       } catch (ePriv) {
         if (ePriv && ePriv.authRequired) {
@@ -6634,7 +6846,7 @@ async function syncFromGoogleSheets(isManual) {
     if (isManual || !isUserEditingForm()) renderCurrent();
     if (updatedParts.length) {
       _lastSheetsSyncMs = Date.now();
-      syncDrivePdfMapViaExec();
+      if (!state.drivePdfMap || !Object.keys(state.drivePdfMap).length) syncDrivePdfMapViaExec();
       const warn = failedParts.length ? ` (bỏ qua: ${failedParts.join(', ')})` : '';
       const modeTag = privateSheets ? (_lastServerAuthEnabled ? '🔐 ' : '⚠️ chưa bật Token • ') : 'CSV • ';
       setSyncBar('ok', `${modeTag}Đồng bộ ${ts} • ${updatedParts.join(' • ')}${warn}`);
@@ -6677,7 +6889,7 @@ function openSheetsConfigModal() {
     <h3 style="margin:0 0 8px;color:var(--navy)">🔐 Đồng bộ 2 chiều bảo mật</h3>
     <div style="margin-bottom:8px">${authNote}</div>
     <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:9px 10px;margin-bottom:10px;font-size:12px;color:#1E3A8A">
-      <strong>Chế độ riêng tư v70:</strong> Toàn bộ dữ liệu được đọc &amp; ghi qua cổng <code>/exec</code> kèm Mã bảo mật. Bạn có thể chuyển Google Sheet về <strong>Hạn chế (Chỉ mình tôi)</strong>; file HTML trên GitHub không lưu SĐT, địa chỉ khách hay link Sheet.
+      <strong>Chế độ riêng tư v72:</strong> Toàn bộ dữ liệu được đọc &amp; ghi qua cổng <code>/exec</code> kèm Mã bảo mật. Bạn có thể chuyển Google Sheet về <strong>Hạn chế (Chỉ mình tôi)</strong>; file HTML trên GitHub không lưu SĐT, địa chỉ khách hay link Sheet.
     </div>
     <div class="field">
       <label>Link Apps Script 2 chiều (/exec — chỉ lưu trên máy này)</label>
@@ -6700,7 +6912,7 @@ function openSheetsConfigModal() {
       </div>
     </div>` : ''}
     <details style="margin-bottom:10px">
-      <summary>Link CSV dự phòng (không cần nếu đã dùng Code.gs v70)</summary>
+      <summary>Link CSV dự phòng (không cần nếu đã dùng Code.gs v72)</summary>
       <div style="margin-top:8px">
         <div class="field"><label>Tab Ton_Kho_Hoa_Chat_Vat_Tu (CSV)</label><input type="url" id="scfg-inv" value="${esc(cfg.inventoryUrl || '')}"></div>
         <div class="field"><label>Tab Lich_Ca_Tang_Ca (CSV)</label><input type="url" id="scfg-sched" value="${esc(cfg.scheduleUrl || '')}"></div>
@@ -6938,7 +7150,7 @@ async function testWriteApiUrl() {
         showToast('⚠️ Link OK nhưng SAI mã bảo mật API! Hãy nhập lại Token.');
       } else {
         const secTag = j.authEnabled ? '🔐 Đã bật mã bảo mật' : '⚠️ CHƯA bật mã bảo mật trên Code.gs';
-        showToast(`✅ Kết nối /exec OK (${j.version || 'v70'}) • ${secTag}`);
+        showToast(`✅ Kết nối /exec OK (${j.version || 'v72'}) • ${secTag}`);
       }
     } else if (txt.includes('accounts.google.com') || txt.includes('ServiceLogin')) {
       showToast('❌ Link chưa bật quyền "Anyone" (Bất kỳ ai)');
@@ -8463,6 +8675,40 @@ async function scanNewScheduleImagesViaExec(maxFiles, forceFileId, syncCalendar,
   return json;
 }
 
+async function syncAndRenameDriveViaExec(maxPdfs, maxImgs, syncCalendar, rescanLatest) {
+  const cfg = loadSheetsCfg();
+  const url = normWriteUrl(cfg.writeUrl);
+  if (!url) throw new Error('Chưa có link /exec');
+  if (!navigator.onLine) throw new Error('Đang mất mạng, không thể đồng bộ Google Drive.');
+  const aiCfg = loadAiAgentCfg();
+  const payload = withExecAuth({
+    action: 'sync_and_rename_all',
+    maxPdfs: Math.min(8, Math.max(1, Number(maxPdfs) || 5)),
+    maxImgs: Math.min(6, Math.max(1, Number(maxImgs) || 4)),
+    syncCalendar: syncCalendar !== false,
+    rescanLatest: !!rescanLatest,
+    apiKey: aiCfg.apiKey || '',
+    model: aiCfg.model || 'gemini-2.5-flash'
+  });
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    redirect: 'follow'
+  });
+  const txt = await res.text();
+  let json = null;
+  try { json = JSON.parse(txt); } catch (_) {}
+  if (!json || !json.ok) {
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng sync_and_rename_all (hãy cập nhật Code_v72_AutoAll.js và Triển khai lại)');
+  }
+  if (Array.isArray(json.files) && json.files.length) {
+    indexDrivePdfFiles(json.files);
+    saveState();
+  }
+  return json;
+}
+
 async function triggerScanScheduleImagesFromUi(forceFileId) {
   const btn = document.getElementById('scanSchedImgBtn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ AI đang đọc ảnh lịch...'; }
@@ -8774,6 +9020,55 @@ function executeAiAction(action, data) {
     return { feedback: 'Đang gọi Apps Script đọc Gmail...', mapUrl: '' };
   }
 
+  if (action === 'SYNC_RENAME_DRIVE') {
+    const maxP = Math.min(8, Math.max(1, Number(data && data.maxPdfs) || 5));
+    const maxI = Math.min(6, Math.max(1, Number(data && data.maxImgs) || 4));
+    const syncCal = data && data.syncCalendar === false ? false : true;
+    const rescan = !!(data && data.rescanLatest);
+    enqueueExecAsync(() => syncAndRenameDriveViaExec(maxP, maxI, syncCal, rescan)).then(async res => {
+      const pdfItems = (res.pdf && Array.isArray(res.pdf.items)) ? res.pdf.items : [];
+      const imgItems = (res.images && Array.isArray(res.images.items)) ? res.images.items : [];
+      const renamedImgs = (res.images && Array.isArray(res.images.renamedFiles)) ? res.images.renamedFiles : [];
+      if (pdfItems.length) applyScannedPdfItemsLocally(pdfItems);
+      await syncFromGoogleSheets(false);
+      const lines = [];
+      if (pdfItems.length) {
+        lines.push(`📄 Báo cáo PDF (${pdfItems.length} file đã đổi tên & nhập Sheet):`);
+        pdfItems.forEach((it, idx) => {
+          lines.push(`${idx + 1}. ${it.oldName && it.oldName !== it.fileName ? (it.oldName + ' → ') : ''}${it.fileName}`);
+        });
+      }
+      if (imgItems.length) {
+        lines.push(`🖼️ Ảnh công việc / lịch (${imgItems.length} mục đã xử lý & đổi tên):`);
+        imgItems.forEach((it, idx) => {
+          if (it.kind === 'work_photo') {
+            lines.push(`${idx + 1}. ${it.oldName && it.oldName !== it.fileName ? (it.oldName + ' → ') : ''}${it.fileName}`);
+          } else {
+            const nmStr = (it.renamedFiles && it.renamedFiles.length) ? it.renamedFiles.join(', ') : fmtDate(it.date);
+            lines.push(`${idx + 1}. Lịch ${fmtDate(it.date)}: ${nmStr} (${it.dayCount || 0} ngày / ${it.nightCount || 0} tối)`);
+          }
+        });
+      }
+      if (!lines.length) {
+        lines.push('✅ Đã quét cả thư mục Ảnh & PDF — hiện không có file mới nào chưa đổi tên/đồng bộ.');
+      }
+      const errs = []
+        .concat((res.pdf && res.pdf.errors) || [])
+        .concat((res.images && res.images.errors) || []);
+      if (errs.length) lines.push('⚠️ Lưu ý: ' + errs.slice(0, 3).join(' | '));
+      aiAgent.messages.push({ role: 'bot', text: lines.join('\n'), mapUrl: '' });
+      renderCurrent();
+      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+      speakAiVietnamese((pdfItems.length || renamedImgs.length)
+        ? `Đã đồng bộ và đổi tên chuẩn ngày tháng năm gạch ngang tên cơ sở cho ${pdfItems.length} báo cáo PDF và ${imgItems.length} ảnh công việc.`
+        : 'Đã kiểm tra thư mục Ảnh và PDF, hiện chưa có file mới.');
+    }).catch(err => {
+      aiAgent.messages.push({ role: 'bot', text: '⚠️ Chưa đồng bộ đổi tên được: ' + err.message, mapUrl: '' });
+      if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+    });
+    return { feedback: 'Đang quét cả Ảnh công việc & PDF trên Drive để tự đổi tên theo chuẩn ngày-tháng-năm - tên cơ sở...', mapUrl: '' };
+  }
+
   if (action === 'SCAN_PDFS') {
     const maxF = Math.min(8, Math.max(1, Number(data && data.maxFiles) || 5));
     enqueueExecAsync(() => scanNewPdfsViaExec(maxF)).then(async res => {
@@ -8785,8 +9080,8 @@ function executeAiAction(action, data) {
       const A = computeAnalytics();
       let msg = '';
       if (items.length > 0) {
-        msg = `📄 Đã đọc, đổi tên, ghi Check-in & tự trừ kho ${items.length} file PDF mới:\n` +
-          items.map((it, idx) => `${idx + 1}. ${it.site} (${fmtDate(it.date)}, ${it.inTime || '?'}–${it.outTime || '?'})${it.chemSummary ? ' • ' + it.chemSummary : ''}`).join('\n');
+        msg = `📄 Đã đọc, đổi tên chuẩn (DD-MM-YYYY - Tên cơ sở), ghi Check-in & trừ kho ${items.length} file PDF mới:\n` +
+          items.map((it, idx) => `${idx + 1}. ${it.fileName || it.site} (${it.inTime || '?'}–${it.outTime || '?'})${it.chemSummary ? ' • ' + it.chemSummary : ''}`).join('\n');
         if (deductedKeys.length) {
           const stockLines = deductedKeys.map(k => {
             const cd = CHEM_DEFS.find(x => x.key === k);
@@ -8822,9 +9117,13 @@ function executeAiAction(action, data) {
       const errs = Array.isArray(res.errors) ? res.errors : [];
       let msg = '';
       if (items.length > 0) {
-        msg = `🖼️ Đã đọc và cập nhật lịch từ ${res.imageCount || items.length} ảnh mới nhất:\n` +
+        msg = `🖼️ Đã đọc & đổi tên đồng bộ ${res.imageCount || items.length} ảnh mới nhất:\n` +
           items.map((it) => {
+            if (it.kind === 'work_photo') {
+              return `📸 Ảnh công việc (${fmtDate(it.date)}): ${it.oldName && it.oldName !== it.fileName ? (it.oldName + ' → ') : ''}${it.fileName || it.site}`;
+            }
             const parts = [`📅 Ngày ${fmtDate(it.date)} (${it.shiftType})`];
+            if (Array.isArray(it.renamedFiles) && it.renamedFiles.length) parts.push(`• Tên file ảnh: ${it.renamedFiles.join(', ')}`);
             parts.push(`• Ca ngày (${it.dayCount || 0}): ${it.dt || 'Không có'}`);
             parts.push(`• Ca tối (${it.nightCount || 0}): ${it.nt || 'Không có'}`);
             if (it.calEvents) parts.push(`• Đã đồng bộ +${it.calEvents} sự kiện lên Google Calendar`);
@@ -9416,6 +9715,7 @@ async function sendAiPrompt(userText, audio) {
       '- ADD_CHEM_LOT {code,lot,mode:"backup|replace"} (thêm số lô dự phòng hoặc thay lô đang dùng cho hóa chất & đồng bộ Sheet)',
       '- ADD_SCHEDULE {date,shift:"dt|nt",site} | REMOVE_SCHEDULE {date,shift:"dt|nt|all",site,confirmAll:false} (thêm hoặc hủy/xóa điểm khỏi lịch; CHỈ đặt confirmAll:true khi Vinh nói rõ "xóa tất cả")',
       '- CHECK_MAIL {mode:"all|rentokil",limit:12} (đọc Gmail mới nhất qua Apps Script & quét kho) | PLAN_ROUTE {date,shift:"dt|nt",origin:"nhà",returnHome:true/false} (phân tích lộ trình ngắn nhất có tính giờ hẹn cứng & km thực tế; nếu Vinh nói xuất phát từ nhà hoặc địa chỉ cụ thể thì điền origin; đặt returnHome:true nếu Vinh bảo kết thúc ở nhà/về nhà; reply ngắn gọn đang tính lộ trình, KHÔNG tự bịa số km trong reply)',
+      '- SYNC_RENAME_DRIVE {maxPdfs:5, maxImgs:4, syncCalendar:true, rescanLatest:false} (DÙNG KHI Vinh nói "đã tải ảnh và PDF lên Drive", "đổi tên file đồng bộ", "cập nhật cả ảnh lẫn PDF" — tự quét cả thư mục Ảnh công việc & thư mục PDF, đổi tên chuẩn ngày-tháng-năm - tên cơ sở (DD-MM-YYYY - Tên cơ sở) đồng bộ khớp nhau, cập nhật Sheet, tồn kho & Calendar)',
       '- SCAN_PDFS {maxFiles:5} (tự động quét thư mục Rentokil/PDF trên Google Drive, dùng AI đọc nội dung PDF mới, đổi tên file chuẩn, ghi Check-in & trừ tồn kho hóa chất lên Sheet)',
       '- SCAN_SCHEDULE_IMAGES {maxFiles:4, syncCalendar:true, rescanLatest:true} (BẮT BUỘC dùng khi Vinh nói "cập nhật lịch làm việc ảnh mới nhất", "quét ảnh lịch", "đọc ảnh lịch mới", "đã up ảnh lịch" — tự đọc lại cặp ảnh ngày+tối mới nhất, lọc chuẩn tên Vinh, ghi đè Sheet & cập nhật Google Calendar; KHÔNG dùng VIEW_SCHEDULE_IMAGES hay SYNC_SHEETS thay thế!)',
       '- VIEW_SCHEDULE_IMAGES {limit:6, openLatest:false} (CHỈ dùng khi Vinh muốn mở xem ảnh gốc mà KHÔNG yêu cầu cập nhật/quét/đọc lịch)',
