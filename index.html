@@ -1398,7 +1398,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v59</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v60</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -2840,8 +2840,8 @@ function buildMultiStopMapsUrl(orderedItems) {
   if (valid.length === 1) return buildGoogleMapsUrl(valid[0].addr, valid[0].raw);
   const dest = encodeURIComponent(valid[valid.length - 1].q);
   const wps = valid.slice(0, -1).map(x => encodeURIComponent(x.q)).join('|');
-  // Google Maps hỗ trợ mở thẳng tuyến nhiều điểm bằng xe máy (travelmode=two-wheeler)
-  return `https://www.google.com/maps/dir/?api=1&destination=${dest}&waypoints=${wps}&travelmode=two-wheeler`;
+  // Dùng travelmode=driving chuẩn Google Maps URLs (tránh lỗi "This link is not supported" từ two-wheeler)
+  return `https://www.google.com/maps/dir/?api=1&destination=${dest}&waypoints=${wps}&travelmode=driving`;
 }
 function openOptimizedRouteModal(d, field) {
   const s = state.schedules.find(x => x.d === d);
@@ -2911,17 +2911,48 @@ function applyOptimizedRouteOrder() {
 
 function buildGoogleMapsUrl(addr, fallbackName) {
   const q = buildMapQuery(addr, fallbackName);
-  return q ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q) + '&travelmode=two-wheeler' : '';
+  return q ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q) + '&travelmode=driving' : '';
+}
+
+function parseMapsUrlParams(url) {
+  try {
+    const u = new URL(url);
+    return {
+      dest: (u.searchParams.get('destination') || '').trim(),
+      waypoints: (u.searchParams.get('waypoints') || '').trim()
+    };
+  } catch (e) {
+    return { dest: '', waypoints: '' };
+  }
 }
 
 function buildAndroidMapsIntent(url) {
   try {
     const clean = String(url || '').trim();
+    const info = parseMapsUrlParams(clean);
+    if (info.dest && !info.waypoints) {
+      // 1 điểm: dùng giao thức google.navigation: mode=l (xe máy) -> ép Android mở thẳng app Google Maps, KHÔNG mở Chrome Custom Tab
+      return 'google.navigation:q=' + encodeURIComponent(info.dest) + '&mode=l';
+    }
     const noProto = clean.replace(/^https?:\/\//i, '');
-    return 'intent://' + noProto + '#Intent;scheme=https;package=com.google.android.apps.maps;S.browser_fallback_url=' + encodeURIComponent(clean) + ';end';
+    return 'intent://' + noProto + '#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.google.android.apps.maps;S.browser_fallback_url=' + encodeURIComponent(clean) + ';end';
   } catch (e) {
     return url;
   }
+}
+
+function buildGeoMapUri(url) {
+  const info = parseMapsUrlParams(url);
+  return info.dest ? ('geo:0,0?q=' + encodeURIComponent(info.dest)) : url;
+}
+
+function getDirectMapHref(url) {
+  if (!url) return '';
+  const ua = navigator.userAgent || '';
+  if (/Android/i.test(ua) && !isAndroidWebView()) {
+    return buildAndroidMapsIntent(url);
+  }
+  return url;
 }
 
 function openMapSmart(url) {
@@ -2932,15 +2963,15 @@ function openMapSmart(url) {
 
   if (isAndroidWebView()) {
     try {
-      const u = new URL(url);
-      const q = u.searchParams.get('destination') || '';
+      const info = parseMapsUrlParams(url);
+      const q = info.dest || '';
       const e = encodeURIComponent(q);
-      window._mapOpts = [buildAndroidMapsIntent(url), 'google.navigation:q=' + e + '&mode=l', 'geo:0,0?q=' + e, url];
+      window._mapOpts = ['google.navigation:q=' + e + '&mode=l', 'geo:0,0?q=' + e, url];
       window._mapAddr = q;
       openModal(`
         <h3 style="margin:0 0 6px;color:var(--navy)">Mở bản đồ</h3>
         <div class="muted" style="margin-bottom:10px">${esc(q)}</div>
-        ${['Cách 1: Mở app Google Maps', 'Cách 2: Dẫn đường xe máy ngay', 'Cách 3: Mở app bản đồ khác', 'Cách 4: Link web'].map((t, i) =>
+        ${['Cách 1: Dẫn đường xe máy (App Maps)', 'Cách 2: Xem điểm trên App Maps', 'Cách 3: Mở bản web'].map((t, i) =>
           `<button class="btn btn-teal btn-block" style="margin-bottom:8px" onclick="window.location.href=window._mapOpts[${i}]">${t}</button>`).join('')}
         <button class="btn btn-outline btn-block" onclick="copyText(window._mapAddr)">Copy địa chỉ dán vào Google Maps</button>
       `);
@@ -2949,7 +2980,6 @@ function openMapSmart(url) {
   }
 
   if (isAndroid) {
-    // Dùng Android Intent URI ép Chrome/PWA nhảy thẳng sang app Google Maps thay vì mở Chrome Custom Tab
     window.location.href = buildAndroidMapsIntent(url);
     return false;
   }
@@ -6612,7 +6642,14 @@ function renderAiAgentModal() {
   const logHtml = aiAgent.messages.map(m => {
     let extra = '';
     if (m.mapUrl) {
-      extra = `<div style="margin-top:6px"><a class="btn btn-teal btn-sm" style="text-decoration:none;width:100%" href="${esc(m.mapUrl)}" onclick="return openMapSmart(this.href)">🛵 Mở Google Maps dẫn đường ngay</a></div>`;
+      const uaNow = navigator.userAgent || '';
+      const isAndDirect = /Android/i.test(uaNow) && !isAndroidWebView();
+      const navHref = isAndDirect ? buildAndroidMapsIntent(m.mapUrl) : m.mapUrl;
+      const geoHref = isAndDirect ? buildGeoMapUri(m.mapUrl) : '';
+      extra = `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+        <a class="btn btn-teal btn-sm" style="text-decoration:none;flex:1" href="${esc(navHref)}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'}>🛵 Dẫn đường xe máy (App Maps)</a>
+        ${geoHref ? `<a class="btn btn-outline btn-sm" style="text-decoration:none" href="${esc(geoHref)}" title="Xem điểm trên ứng dụng Google Maps">📍 Xem ghim</a>` : ''}
+      </div>`;
     }
     return `<div class="ai-msg ${m.role}">${esc(m.text)}${extra}${m.links || ''}</div>`;
   }).join('') + (aiAgent.busy ? '<div class="ai-msg bot" style="opacity:0.75">⏳ Đang xử lý...</div>' : '');
