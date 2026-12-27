@@ -1398,7 +1398,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v67</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v68</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -2730,6 +2730,11 @@ function findSiteAddressFromPdf(rawSite) {
       if (sc > bestScore) { bestScore = sc; bestAddr = addr.trim(); }
       return;
     }
+    const brandGuards = ['circle', 'bonjour', 'starbucks', 'highlands', 'phuc long', 'tch', 'pizza', 'vua cha ca', 'la siesta', 'mvillage', 'vietcombank', 'gs25', 'winmart', 'tous', 'tam hao', 'gong cha', 'roji', 'kampong', 'bo de chay', 'gom bistro', 'movenpick', 'classyc', 'conifer', 'vnvc', 'eggyolk', 'marou'];
+    const qBrand = brandGuards.find(b => qNorm.includes(b));
+    if (qBrand && !cNorm.includes(qBrand)) return;
+    const cBrand = brandGuards.find(b => cNorm.includes(b));
+    if (cBrand && !qNorm.includes(cBrand)) return;
     const qTokens = qNorm.split(' ').filter(w => w.length >= 2);
     if (qTokens.length >= 2) {
       const hit = qTokens.filter(w => cNorm.includes(w)).length;
@@ -2772,11 +2777,69 @@ function buildMapQuery(addr, siteName) {
   if (cleanName) return `${cleanName}, Hà Nội`;
   return '';
 }
-// Tọa độ tham chiếu các tuyến phố & khu vực Hà Nội để tối ưu lộ trình ngắn nhất (offline, không cần API key)
+// Địa chỉ nhà mặc định của Vinh (dùng cho tối ưu lộ trình xuất phát & kết thúc tại nhà)
+const HOME_CFG_KEY = 'rentokil_vinh_home_cfg_v1';
+const GEOCACHE_KEY = 'rentokil_vinh_geocache_v1';
+const DEFAULT_HOME_CFG = {
+  label: 'Nhà (272 Kim Ngưu)',
+  addr: '272 Kim Ngưu, Hai Bà Trưng, Hà Nội',
+  coord: [21.0030, 105.8622]
+};
+
+function getHomeCfg() {
+  try {
+    const raw = localStorage.getItem(HOME_CFG_KEY);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      if (obj && obj.addr && Array.isArray(obj.coord) && obj.coord.length === 2) return obj;
+    }
+  } catch (e) {}
+  return { ...DEFAULT_HOME_CFG };
+}
+function saveHomeCfg(addr, coord, label) {
+  const obj = {
+    label: label || ('Nhà (' + String(addr || '').split(',')[0].trim() + ')'),
+    addr: String(addr || DEFAULT_HOME_CFG.addr).trim(),
+    coord: (Array.isArray(coord) && coord.length === 2) ? coord : DEFAULT_HOME_CFG.coord
+  };
+  try { localStorage.setItem(HOME_CFG_KEY, JSON.stringify(obj)); } catch (e) {}
+  return obj;
+}
+
+function loadGeoCache() {
+  try { return JSON.parse(localStorage.getItem(GEOCACHE_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+function saveGeoCache(cache) {
+  try { localStorage.setItem(GEOCACHE_KEY, JSON.stringify(cache)); } catch (e) {}
+}
+
+// Bảng tọa độ mở rộng 90+ tuyến phố & khu vực Hà Nội (sắp xếp tự động ưu tiên cụm từ dài trước)
 const HN_STREET_COORDS = [
+  ['272 kim nguu', 21.0030, 105.8622],
+  ['33 duong van be', 20.9998, 105.8725],
+  ['42 lac trung', 21.0018, 105.8655],
+  ['42+42a lac trung', 21.0018, 105.8655],
+  ['292 tran khat chan', 21.0085, 105.8578],
+  ['23m hai ba trung', 21.0252, 105.8485],
+  ['kim nguu', 21.0030, 105.8622],
+  ['lac trung', 21.0018, 105.8655],
+  ['duong van be', 20.9998, 105.8725],
+  ['vinh tuy', 21.0005, 105.8755],
+  ['thanh nhan', 21.0038, 105.8565],
+  ['vo thi sau', 21.0055, 105.8548],
+  ['dai co viet', 21.0075, 105.8475],
+  ['giai phong', 20.9935, 105.8415],
+  ['mai dong', 20.9938, 105.8625],
+  ['linh nam', 20.9855, 105.8810],
+  ['tan mai', 20.9845, 105.8535],
+  ['kim dong', 20.9825, 105.8445],
+  ['nguyen khoai', 21.0095, 105.8715],
   ['hang be', 21.0329, 105.8535],
   ['hang thung', 21.0326, 105.8548],
   ['hang dau', 21.0319, 105.8538],
+  ['hang bac', 21.0335, 105.8520],
+  ['hang phen', 21.0338, 105.8468],
+  ['hang khay', 21.0253, 105.8515],
   ['lo su', 21.0309, 105.8551],
   ['nguyen huu huan', 21.0338, 105.8545],
   ['dinh tien hoang', 21.0288, 105.8534],
@@ -2795,47 +2858,202 @@ const HN_STREET_COORDS = [
   ['bui thi xuan', 21.0145, 105.8505],
   ['mai hac de', 21.0132, 105.8512],
   ['to hien thanh', 21.0135, 105.8501],
+  ['ngo thi nham', 21.0155, 105.8535],
+  ['tran xuan soan', 21.0148, 105.8545],
+  ['doan tran nghiep', 21.0115, 105.8502],
+  ['le dai hanh', 21.0108, 105.8485],
+  ['thai phien', 21.0118, 105.8510],
+  ['quynh mai', 21.0012, 105.8588],
   ['hang chuoi', 21.0167, 105.8588],
   ['tran thanh tong', 21.0155, 105.8602],
   ['lo duc', 21.0135, 105.8582],
-  ['tran khat chan', 21.0082, 105.8560],
+  ['tran khat chan', 21.0085, 105.8578],
   ['pho hue', 21.0138, 105.8522],
   ['bach mai', 21.0020, 105.8515],
   ['le thanh nghi', 21.0018, 105.8475],
+  ['ta quang buu', 21.0038, 105.8465],
   ['minh khai', 20.9965, 105.8645],
   ['times city', 20.9955, 105.8685],
+  ['time city', 20.9955, 105.8685],
   ['truong dinh', 20.9865, 105.8478],
   ['tam trinh', 20.9840, 105.8655],
   ['bach dang', 21.0180, 105.8648],
-  ['long bien', 21.0450, 105.8900],
-  ['nguyen van cu', 21.0455, 105.8780],
-  ['ocean park', 20.9935, 105.9445],
+  ['nguyen khac can', 21.0238, 105.8568],
   ['tran quang khai', 21.0285, 105.8592],
   ['dao duy anh', 21.0128, 105.8345],
+  ['long bien', 21.0450, 105.8900],
+  ['nguyen van cu', 21.0455, 105.8780],
+  ['co linh', 21.0275, 105.9015],
+  ['sai dong', 21.0365, 105.9150],
+  ['duc giang', 21.0645, 105.8955],
+  ['ocean park', 20.9935, 105.9445],
   ['xuan thuy', 21.0375, 105.7825],
   ['cau giay', 21.0335, 105.7980],
   ['nguyen khanh toan', 21.0405, 105.8020],
   ['phan dinh phung', 21.0385, 105.8440],
   ['vo chi cong', 21.0645, 105.8180],
   ['tran duy hung', 21.0075, 105.7980],
-  ['nguyen chi thanh', 21.0235, 105.8090]
-];
+  ['nguyen chi thanh', 21.0235, 105.8090],
+  ['chua lang', 21.0245, 105.8045],
+  ['ton duc thang', 21.0235, 105.8325],
+  ['xa dan', 21.0135, 105.8355],
+  ['kham thien', 21.0195, 105.8365],
+  ['thai ha', 21.0125, 105.8225],
+  ['chua boc', 21.0085, 105.8275],
+  ['tay son', 21.0065, 105.8235],
+  ['nguyen trai', 20.9965, 105.8095],
+  ['royal city', 21.0028, 105.8155],
+  ['lang ha', 21.0155, 105.8125],
+  ['kim ma', 21.0315, 105.8165],
+  ['lieu giai', 21.0345, 105.8135],
+  ['doi nhan', 21.0385, 105.8105],
+  ['xuan dieu', 21.0655, 105.8255],
+  ['tran quang dieu', 21.0155, 105.8245],
+  ['le van luong', 21.0045, 105.8025],
+  ['keangnam', 21.0170, 105.7840],
+  ['my dinh', 21.0275, 105.7755],
+  ['linh dam', 20.9665, 105.8285]
+].sort((a, b) => b[0].length - a[0].length);
 
 function estimateSiteCoord(rawSite, addr) {
   const hay = normSearch((addr || '') + ' ' + (rawSite || ''));
+  if (!hay) return null;
+  // 1. Kiểm tra bộ nhớ tọa độ đã geocode trước đó
+  const gCache = loadGeoCache();
+  const cKey = normSearch(cleanSchedSiteName(rawSite || addr || ''));
+  if (cKey && Array.isArray(gCache[cKey]) && gCache[cKey].length === 2) return gCache[cKey];
+  // 2. Khớp bảng tuyến phố Hà Nội (ưu tiên tên dài, chính xác nhất)
   for (const [kw, lat, lng] of HN_STREET_COORDS) {
     if (hay.includes(kw)) return [lat, lng];
   }
   return null;
 }
+
+async function geocodeHanoiAddress(queryStr) {
+  const q = String(queryStr || '').trim();
+  if (!q) return null;
+  const localHit = estimateSiteCoord(q, '');
+  if (localHit) return localHit;
+  const cacheKey = normSearch(q);
+  const cache = loadGeoCache();
+  if (Array.isArray(cache[cacheKey]) && cache[cacheKey].length === 2) return cache[cacheKey];
+  if (!navigator.onLine) return null;
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 2500);
+    const fullQ = /ha noi|hà nội/i.test(q) ? q : (q + ', Hà Nội, Việt Nam');
+    const url = 'https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=vn&q=' + encodeURIComponent(fullQ);
+    const res = await fetch(url, { signal: ctrl.signal, headers: { 'Accept-Language': 'vi' } });
+    clearTimeout(t);
+    if (!res.ok) return null;
+    const arr = await res.json();
+    if (Array.isArray(arr) && arr[0] && arr[0].lat && arr[0].lon) {
+      const lat = parseFloat(arr[0].lat), lon = parseFloat(arr[0].lon);
+      if (lat >= 20.5 && lat <= 21.5 && lon >= 105.2 && lon <= 106.3) {
+        cache[cacheKey] = [lat, lon];
+        saveGeoCache(cache);
+        return [lat, lon];
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
 function haversineKm(c1, c2) {
-  if (!c1 || !c2) return 999;
+  if (!c1 || !c2) return null;
   const R = 6371;
   const dLat = (c2[0] - c1[0]) * Math.PI / 180;
   const dLng = (c2[1] - c1[1]) * Math.PI / 180;
-  const a = Math.sin(dLat/2)**2 + Math.cos(c1[0]*Math.PI/180)*Math.cos(c2[0]*Math.PI/180)*Math.sin(dLng/2)**2;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(c1[0] * Math.PI / 180) * Math.cos(c2[0] * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
+
+// Tính km đường bộ thực tế nội thành Hà Nội (hệ số đường bộ x1.28); KHÔNG BAO GIỜ trả 999!
+function calcRoadKm(c1, c2) {
+  const straight = haversineKm(c1, c2);
+  if (straight == null || !isFinite(straight)) return null;
+  if (straight < 0.05) return 0.3; // 2 điểm cùng trục phố
+  return Math.round(straight * 1.28 * 10) / 10;
+}
+
+// Giải TSP tối ưu thực sự (tối ưu toàn cục cho <= 8 điểm, 2-opt cho nhiều điểm hơn), hỗ trợ lộ trình khứ hồi về endCoord
+function solveShortestOrder(items, originCoord, endCoord) {
+  if (items.length <= 1) return items.slice();
+  const cost = (a, b) => {
+    const d = haversineKm(a, b);
+    return d == null ? 0 : d;
+  };
+  const routeCost = (arr) => {
+    let sum = originCoord ? cost(originCoord, arr[0].coord) : 0;
+    for (let i = 0; i < arr.length - 1; i++) sum += cost(arr[i].coord, arr[i + 1].coord);
+    if (endCoord) sum += cost(arr[arr.length - 1].coord, endCoord);
+    return sum;
+  };
+
+  // Exact branch-and-bound / permutation cho <= 8 điểm (rất nhanh < 5ms)
+  if (items.length <= 8) {
+    let best = null;
+    let bestC = Infinity;
+    const used = new Array(items.length).fill(false);
+    const curArr = [];
+    const dfs = (acc, prevCoord) => {
+      if (acc >= bestC) return;
+      if (curArr.length === items.length) {
+        const total = acc + (endCoord ? cost(prevCoord, endCoord) : 0);
+        if (total < bestC) {
+          bestC = total;
+          best = curArr.slice();
+        }
+        return;
+      }
+      for (let i = 0; i < items.length; i++) {
+        if (used[i]) continue;
+        used[i] = true;
+        const step = prevCoord ? cost(prevCoord, items[i].coord) : 0;
+        curArr.push(items[i]);
+        dfs(acc + step, items[i].coord);
+        curArr.pop();
+        used[i] = false;
+      }
+    };
+    dfs(0, originCoord);
+    return best || items.slice();
+  }
+
+  // Greedy nearest-neighbor + 2-opt cho > 8 điểm
+  const rem = items.slice();
+  const ordered = [];
+  let cur = originCoord || rem[0].coord;
+  while (rem.length) {
+    let bi = 0, bd = Infinity;
+    for (let i = 0; i < rem.length; i++) {
+      const d = cost(cur, rem[i].coord);
+      if (d < bd) { bd = d; bi = i; }
+    }
+    const p = rem.splice(bi, 1)[0];
+    ordered.push(p);
+    cur = p.coord;
+  }
+  let improved = true;
+  let guard = 0;
+  while (improved && guard++ < 40) {
+    improved = false;
+    const baseC = routeCost(ordered);
+    for (let i = 0; i < ordered.length - 1; i++) {
+      for (let j = i + 1; j < ordered.length; j++) {
+        const cand = ordered.slice(0, i).concat(ordered.slice(i, j + 1).reverse(), ordered.slice(j + 1));
+        if (routeCost(cand) + 1e-6 < baseC) {
+          ordered.splice(0, ordered.length, ...cand);
+          improved = true;
+          break;
+        }
+      }
+      if (improved) break;
+    }
+  }
+  return ordered;
+}
+
 function extractFixedHour(rawSite) {
   const m = String(rawSite || '').match(/(\d{1,2})h(\d{2})?/i);
   if (!m) return 9999;
@@ -2844,7 +3062,8 @@ function extractFixedHour(rawSite) {
   if (h < 6) h += 24;
   return h * 60 + min;
 }
-function optimizeRouteItems(locs, startCoord) {
+
+function optimizeRouteItems(locs, startCoord, endCoord) {
   const items = locs.map((raw, idx) => {
     const addr = findSiteAddressFromPdf(raw);
     const coord = estimateSiteCoord(raw, addr);
@@ -2858,66 +3077,78 @@ function optimizeRouteItems(locs, startCoord) {
   const noCoord = items.filter(x => !x.coord);
   if (withCoord.length <= 1) return items;
 
-  // Chọn điểm xuất phát: gần vị trí hiện tại nhất (mặc định khu Tương Mai / Hai Bà Trưng)
-  const origin = startCoord || [20.9920, 105.8520];
-  const remaining = withCoord.slice();
-  const ordered = [];
-  let cur = origin;
-
-  while (remaining.length) {
-    let bestI = 0;
-    let bestDist = Infinity;
-    for (let i = 0; i < remaining.length; i++) {
-      const dist = haversineKm(cur, remaining[i].coord);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestI = i;
-      }
-    }
-    const picked = remaining.splice(bestI, 1)[0];
-    ordered.push(picked);
-    cur = picked.coord;
-  }
+  const home = getHomeCfg();
+  const origin = startCoord || home.coord;
+  const ordered = solveShortestOrder(withCoord, origin, endCoord || null);
   return ordered.concat(noCoord);
 }
-function buildMultiStopMapsUrl(orderedItems) {
+
+function buildMultiStopMapsUrl(orderedItems, opts) {
+  opts = opts || {};
   const valid = orderedItems.filter(x => x.q);
   if (!valid.length) return '';
-  if (valid.length === 1) return buildGoogleMapsUrl(valid[0].addr, valid[0].raw);
-  const dest = encodeURIComponent(valid[valid.length - 1].q);
-  const wps = valid.slice(0, -1).map(x => encodeURIComponent(x.q)).join('|');
-  // Dùng travelmode=driving chuẩn Google Maps URLs (tránh lỗi "This link is not supported" từ two-wheeler)
-  return `https://www.google.com/maps/dir/?api=1&destination=${dest}&waypoints=${wps}&travelmode=driving`;
+  const originQ = String(opts.originQuery || '').trim();
+  const returnQ = String(opts.returnQuery || '').trim();
+
+  if (!originQ && !returnQ && valid.length === 1) {
+    return buildGoogleMapsUrl(valid[0].addr, valid[0].raw);
+  }
+  const dest = encodeURIComponent(returnQ || valid[valid.length - 1].q);
+  const wpsList = returnQ ? valid : valid.slice(0, -1);
+  const wps = wpsList.map(x => encodeURIComponent(x.q)).join('|');
+  let url = `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+  if (originQ) url += `&origin=${encodeURIComponent(originQ)}`;
+  if (wps) url += `&waypoints=${wps}`;
+  url += '&travelmode=driving';
+  return url;
 }
-function openOptimizedRouteModal(d, field) {
+
+function openOptimizedRouteModal(d, field, useHomeLoop) {
   const s = state.schedules.find(x => x.d === d);
   if (!s) return;
   const locs = splitLocations(s[field]);
   if (locs.length < 2) return showToast('Cần ít nhất 2 điểm để tối ưu lộ trình');
   const shiftLbl = field === 'nt' ? 'Ca tối' : 'Ca ngày';
+  const home = getHomeCfg();
+  const modeHome = useHomeLoop !== false;
 
-  const renderRouteModal = (startCoord, gpsLabel) => {
-    const ordered = optimizeRouteItems(locs, startCoord);
-    const multiUrl = buildMultiStopMapsUrl(ordered);
+  const renderRouteModal = (startCoord, gpsLabel, isHomeLoop) => {
+    const endCoord = isHomeLoop ? home.coord : null;
+    const ordered = optimizeRouteItems(locs, startCoord, endCoord);
+    const multiUrl = buildMultiStopMapsUrl(ordered, isHomeLoop ? { originQuery: home.addr, returnQuery: home.addr } : {});
     let totalKm = 0;
-    for (let i = 0; i < ordered.length - 1; i++) {
-      if (ordered[i].coord && ordered[i+1].coord) totalKm += haversineKm(ordered[i].coord, ordered[i+1].coord);
-    }
+    let prevCoord = startCoord;
+    const legKms = ordered.map((it) => {
+      const km = (prevCoord && it.coord) ? calcRoadKm(prevCoord, it.coord) : null;
+      if (km != null) totalKm += km;
+      if (it.coord) prevCoord = it.coord;
+      return km;
+    });
+    const returnKm = (isHomeLoop && prevCoord && home.coord) ? calcRoadKm(prevCoord, home.coord) : null;
+    if (returnKm != null) totalKm += returnKm;
+    totalKm = Math.round(totalKm * 10) / 10;
+    const estMin = Math.round(totalKm * 3.2);
     window._lastOptRoute = { d, field, ordered };
 
     openModal(`
       <h3 style="margin:0 0 6px;color:var(--navy)">🗺️ Tuyến xe máy ngắn nhất (${shiftLbl})</h3>
+      <div class="btn-row" style="margin-bottom:8px">
+        <button type="button" class="chip ${isHomeLoop ? 'active' : ''}" onclick="openOptimizedRouteModal('${d}','${field}',true)">🏠 Từ nhà → Về nhà</button>
+        <button type="button" class="chip ${!isHomeLoop ? 'active' : ''}" onclick="openOptimizedRouteModal('${d}','${field}',false)">📍 Từ GPS hiện tại</button>
+      </div>
       <div class="muted" style="margin-bottom:10px">
-        Ngày ${fmtDate(d)} • ${ordered.length} điểm${totalKm > 0 ? ` • Quãng đường ước tính ~<strong>${fmtNum(totalKm, 1)} km</strong>` : ''}<br>
-        Điểm xuất phát: <strong>${esc(gpsLabel)}</strong>
+        Ngày ${fmtDate(d)} • ${ordered.length} điểm${totalKm > 0 ? ` • Tổng ~<strong>${fmtNum(totalKm, 1)} km</strong> (~${estMin}p chạy xe)` : ''}<br>
+        Xuất phát: <strong>${esc(gpsLabel)}</strong>${isHomeLoop ? ' → Kết thúc tại nhà' : ''}
       </div>
       <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:8px 10px;margin-bottom:12px">
+        ${isHomeLoop ? `<div style="padding:4px 0;border-bottom:1px dashed #E2E8F0;font-size:12px;color:#0F766E;font-weight:700">🏁 Xuất phát: ${esc(home.addr)}</div>` : ''}
         ${ordered.map((it, i) => `
-          <div style="padding:5px 0;${i < ordered.length - 1 ? 'border-bottom:1px dashed #E2E8F0;' : ''}">
-            <div style="font-weight:700;font-size:13px;color:var(--navy)">${i+1}. ${esc(it.raw)}</div>
-            ${it.addr ? `<div style="font-size:11.5px;color:#475569">📍 ${esc(it.addr)}</div>` : '<div style="font-size:11px;color:#94A3B8">Chưa có địa chỉ PDF (tìm theo tên)</div>'}
+          <div style="padding:5px 0;border-bottom:1px dashed #E2E8F0">
+            <div style="font-weight:700;font-size:13px;color:var(--navy)">${i+1}. ${esc(it.raw)} ${legKms[i] != null ? `<span style="color:#0F766E;font-size:11.5px">• +${fmtNum(legKms[i], 1)} km</span>` : `<span style="color:#94A3B8;font-size:11px">• chưa rõ km</span>`}</div>
+            ${it.addr ? `<div style="font-size:11.5px;color:#475569">📍 ${esc(it.addr)}</div>` : '<div style="font-size:11px;color:#94A3B8">Tìm trên Maps theo tên điểm</div>'}
           </div>
         `).join('')}
+        ${isHomeLoop ? `<div style="padding:5px 0 0;font-size:12px;color:#0F766E;font-weight:700">🏠 Về nhà: ${esc(home.addr)}${returnKm != null ? ` • +${fmtNum(returnKm, 1)} km` : ''}</div>` : ''}
       </div>
       <div class="btn-row" style="margin-bottom:8px">
         <a class="btn btn-teal" style="flex:1;text-decoration:none" href="${esc(multiUrl)}" target="_blank" rel="noopener">🛵 Mở cả tuyến trên Google Maps</a>
@@ -2929,15 +3160,17 @@ function openOptimizedRouteModal(d, field) {
     `);
   };
 
-  if (navigator.geolocation) {
-    showToast('Đang xác định vị trí để xếp tuyến ngắn nhất...');
+  if (modeHome) {
+    renderRouteModal(home.coord, home.addr, true);
+  } else if (navigator.geolocation) {
+    showToast('Đang xác định vị trí GPS...');
     navigator.geolocation.getCurrentPosition(
-      (pos) => renderRouteModal([pos.coords.latitude, pos.coords.longitude], 'Vị trí GPS hiện tại của bạn'),
-      () => renderRouteModal([20.9920, 105.8520], 'Khu vực Tương Mai / Hai Bà Trưng'),
+      (pos) => renderRouteModal([pos.coords.latitude, pos.coords.longitude], 'Vị trí GPS hiện tại', false),
+      () => renderRouteModal(home.coord, home.addr, false),
       { timeout: 3000, maximumAge: 60000 }
     );
   } else {
-    renderRouteModal([20.9920, 105.8520], 'Khu vực Tương Mai / Hai Bà Trưng');
+    renderRouteModal(home.coord, home.addr, false);
   }
 }
 function applyOptimizedRouteOrder() {
@@ -7679,7 +7912,8 @@ async function openScheduleImageViewer(fileId, fileName, updatedStr, viewUrl) {
   }
 }
 
-function planSmartRouteForDay(dateIso, field, startCoord) {
+async function planSmartRouteForDay(dateIso, field, opts) {
+  opts = (Array.isArray(opts) ? { startCoord: opts } : (opts || {}));
   const d = (dateIso && /^\d{4}-\d{2}-\d{2}$/.test(dateIso)) ? dateIso : getTodayISO();
   const sc = state.schedules.find(x => x.d === d);
   if (!sc) return null;
@@ -7687,91 +7921,123 @@ function planSmartRouteForDay(dateIso, field, startCoord) {
   const locs = splitLocations(sc[f]).filter(cleanSchedSiteName);
   if (!locs.length) return { d, field: f, items: [], totalKm: 0, totalTravelMin: 0 };
 
-  const enriched = locs.map((raw, idx) => {
+  const home = getHomeCfg();
+  const originCoord = opts.startCoord || home.coord;
+  const originLabel = opts.originLabel || home.addr;
+  const originQuery = opts.originQuery || '';
+  const endCoord = opts.endCoord || (opts.returnHome ? originCoord : null);
+  const endLabel = opts.endLabel || (opts.returnHome ? originLabel : '');
+  const returnQuery = opts.returnQuery || (opts.returnHome ? (originQuery || home.addr) : '');
+
+  const enriched = [];
+  for (let idx = 0; idx < locs.length; idx++) {
+    const raw = locs[idx];
     const addr = findSiteAddressFromPdf(raw);
-    const coord = estimateSiteCoord(raw, addr);
+    let coord = estimateSiteCoord(raw, addr);
+    if (!coord && navigator.onLine) {
+      coord = await geocodeHanoiAddress(addr || cleanSchedSiteName(raw) || raw);
+    }
     const fixedTime = extractFixedHour(raw);
-    return { raw, idx, name: cleanSchedSiteName(raw) || raw, addr, coord, fixedTime };
-  });
+    enriched.push({ raw, idx, name: cleanSchedSiteName(raw) || raw, addr, coord, fixedTime });
+  }
 
   const fixed = enriched.filter(x => x.fixedTime < 9999).sort((a, b) => a.fixedTime - b.fixedTime);
   const flex = enriched.filter(x => x.fixedTime >= 9999);
-  const origin = startCoord || [20.9920, 105.8520];
 
-  const ordered = [];
-  let cur = origin;
-  const flexPool = flex.slice();
-
-  const pickNearestFlex = (targetCoord) => {
-    if (!flexPool.length) return null;
-    if (!targetCoord) return flexPool.shift();
-    let bi = 0, bd = Infinity;
-    for (let i = 0; i < flexPool.length; i++) {
-      const dist = flexPool[i].coord ? haversineKm(cur, flexPool[i].coord) + haversineKm(flexPool[i].coord, targetCoord) * 0.35 : 999;
-      if (dist < bd) { bd = dist; bi = i; }
-    }
-    return flexPool.splice(bi, 1)[0];
-  };
-
+  let ordered = [];
   if (!fixed.length) {
-    const rem = enriched.slice();
-    while (rem.length) {
-      let bi = 0, bd = Infinity;
-      for (let i = 0; i < rem.length; i++) {
-        const dist = rem[i].coord ? haversineKm(cur, rem[i].coord) : 999;
-        if (dist < bd) { bd = dist; bi = i; }
-      }
-      const p = rem.splice(bi, 1)[0];
-      ordered.push(p);
-      if (p.coord) cur = p.coord;
-    }
+    const withC = enriched.filter(x => x.coord);
+    const noC = enriched.filter(x => !x.coord);
+    ordered = (withC.length > 1 ? solveShortestOrder(withC, originCoord, endCoord) : withC).concat(noC);
   } else {
+    let cur = originCoord;
     let curMin = f === 'nt' ? (20 * 60 + 30) : (9 * 60);
+    const flexPool = flex.slice();
+    const pickNearestFlex = (targetCoord) => {
+      if (!flexPool.length) return null;
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < flexPool.length; i++) {
+        const c = flexPool[i].coord;
+        if (!c) continue;
+        const d1 = haversineKm(cur, c);
+        const d2 = targetCoord ? haversineKm(c, targetCoord) : 0;
+        const score = (d1 == null ? 50 : d1) + (d2 == null ? 0 : d2 * 0.35);
+        if (score < bd) { bd = score; bi = i; }
+      }
+      return flexPool.splice(bi, 1)[0];
+    };
     for (let fi = 0; fi < fixed.length; fi++) {
       const fx = fixed[fi];
       while (flexPool.length && (curMin + 65) < fx.fixedTime) {
         const nxtF = pickNearestFlex(fx.coord);
         if (!nxtF) break;
-        const legKm = (cur && nxtF.coord) ? haversineKm(cur, nxtF.coord) : 2.5;
-        const legMin = Math.max(8, Math.round(legKm * 3.5));
-        ordered.push({ ...nxtF, legKm, legMin, estInMin: curMin + legMin, locked: false });
+        const km = calcRoadKm(cur, nxtF.coord);
+        const legMin = km != null ? Math.max(4, Math.round(km * 3.2)) : 10;
+        ordered.push({ ...nxtF, estInMin: curMin + legMin, locked: false });
         curMin += legMin + 45;
         if (nxtF.coord) cur = nxtF.coord;
       }
-      const legKm = (cur && fx.coord) ? haversineKm(cur, fx.coord) : 2.5;
-      const legMin = Math.max(8, Math.round(legKm * 3.5));
-      const estInMin = Math.max(fx.fixedTime, curMin + legMin);
-      ordered.push({ ...fx, legKm, legMin, estInMin, locked: true });
+      const kmFx = calcRoadKm(cur, fx.coord);
+      const legMinFx = kmFx != null ? Math.max(4, Math.round(kmFx * 3.2)) : 10;
+      const estInMin = Math.max(fx.fixedTime, curMin + legMinFx);
+      ordered.push({ ...fx, estInMin, locked: true });
       curMin = estInMin + 45;
       if (fx.coord) cur = fx.coord;
     }
-    while (flexPool.length) {
-      const nxtF = pickNearestFlex(null);
-      if (!nxtF) break;
-      const legKm = (cur && nxtF.coord) ? haversineKm(cur, nxtF.coord) : 2.5;
-      const legMin = Math.max(8, Math.round(legKm * 3.5));
-      ordered.push({ ...nxtF, legKm, legMin, estInMin: curMin + legMin, locked: false });
-      curMin += legMin + 45;
-      if (nxtF.coord) cur = nxtF.coord;
+    if (flexPool.length) {
+      const remWithC = flexPool.filter(x => x.coord);
+      const remNoC = flexPool.filter(x => !x.coord);
+      const tail = (remWithC.length > 1 ? solveShortestOrder(remWithC, cur, endCoord) : remWithC).concat(remNoC);
+      tail.forEach(it => {
+        const km = calcRoadKm(cur, it.coord);
+        const legMin = km != null ? Math.max(4, Math.round(km * 3.2)) : 10;
+        ordered.push({ ...it, estInMin: curMin + legMin, locked: false });
+        curMin += legMin + 45;
+        if (it.coord) cur = it.coord;
+      });
     }
   }
 
-  let totalKm = 0, totalTravelMin = 0;
+  let totalKm = 0, totalTravelMin = 0, unknownLegs = 0;
   const fmtM = (mins) => {
     const mm = ((mins % 1440) + 1440) % 1440;
     return `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`;
   };
-  const items = ordered.map((it, i) => {
-    const legKm = it.legKm != null ? it.legKm : ((i === 0 ? haversineKm(origin, it.coord) : haversineKm(ordered[i-1].coord, it.coord)) || 2.5);
-    const legMin = it.legMin != null ? it.legMin : Math.max(8, Math.round(legKm * 3.5));
-    if (i > 0) { totalKm += legKm; totalTravelMin += legMin; }
+
+  let prevCoord = originCoord;
+  const items = ordered.map((it) => {
+    const legKm = (prevCoord && it.coord) ? calcRoadKm(prevCoord, it.coord) : null;
+    const legMin = legKm != null ? Math.max(3, Math.round(legKm * 3.2)) : null;
+    if (legKm != null) {
+      totalKm += legKm;
+      totalTravelMin += legMin;
+    } else {
+      unknownLegs++;
+    }
+    if (it.coord) prevCoord = it.coord;
     const estIn = it.estInMin != null ? fmtM(it.estInMin) : '';
     const estOut = it.estInMin != null ? fmtM(it.estInMin + 45) : '';
-    return { ...it, legKm: Math.round(legKm * 10) / 10, legMin, estIn, estOut };
+    return { ...it, legKm, legMin, estIn, estOut };
   });
 
-  window._lastOptRoute = { d, field: f, ordered: items.map(x => ({ raw: x.raw, addr: x.addr, coord: x.coord, q: buildMapQuery(x.addr, x.raw) })) };
-  return { d, field: f, items, totalKm: Math.round(totalKm * 10) / 10, totalTravelMin, mapUrl: buildMultiStopMapsUrl(window._lastOptRoute.ordered) };
+  let returnKm = null, returnMin = null;
+  if (endCoord && prevCoord) {
+    returnKm = calcRoadKm(prevCoord, endCoord);
+    if (returnKm != null) {
+      returnMin = Math.max(3, Math.round(returnKm * 3.2));
+      totalKm += returnKm;
+      totalTravelMin += returnMin;
+    }
+  }
+
+  totalKm = Math.round(totalKm * 10) / 10;
+  const orderedForMaps = items.map(x => ({ raw: x.raw, addr: x.addr, coord: x.coord, q: buildMapQuery(x.addr, x.raw) }));
+  window._lastOptRoute = { d, field: f, ordered: orderedForMaps };
+  return {
+    d, field: f, items, totalKm, totalTravelMin, unknownLegs,
+    originLabel, endLabel, returnKm, returnMin,
+    mapUrl: buildMultiStopMapsUrl(orderedForMaps, { originQuery, returnQuery })
+  };
 }
 
 function executeAiAction(action, data) {
@@ -7791,7 +8057,8 @@ function executeAiAction(action, data) {
     const s = state.schedules.find(x => x.d === (data.date || getTodayISO()));
     const locs = s ? splitLocations(s[data.shift === 'nt' ? 'nt' : 'dt']).filter(cleanSchedSiteName) : [];
     if (!locs.length) return { feedback: 'Ca này chưa có điểm nào.', mapUrl: '' };
-    const mapUrl = buildMultiStopMapsUrl(optimizeRouteItems(locs));
+    const home = getHomeCfg();
+    const mapUrl = buildMultiStopMapsUrl(optimizeRouteItems(locs, home.coord, null));
     setTimeout(() => openMapSmart(mapUrl), 900);
     return { feedback: `Mở tuyến ${locs.length} điểm trên Google Maps`, mapUrl };
   }
@@ -7949,30 +8216,63 @@ function executeAiAction(action, data) {
   if (action === 'PLAN_ROUTE') {
     const d = (data && data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date)) ? data.date : getTodayISO();
     const f = (data && data.shift === 'nt') ? 'nt' : 'dt';
-    const runPlan = (coord, srcLbl) => {
-      const plan = planSmartRouteForDay(d, f, coord);
+    const lastUserText = (aiAgent.messages.slice().reverse().find(m => m.role === 'user') || {}).text || '';
+    const home = getHomeCfg();
+
+    const rawOrigin = String((data && (data.origin || data.startPoint || data.from)) || '').trim();
+    const mentionsHomeStart = /(từ\s*nhà|tu\s*nha|xuất\s*phát\s*ở\s*nhà|xuat\s*phat\s*o\s*nha|272\s*kim\s*ngưu|272\s*kim\s*nguu|kim\s*ngưu|kim\s*nguu)/i.test(lastUserText + ' ' + rawOrigin);
+    const mentionsReturnHome = !!(data && (data.returnHome || data.roundTrip)) || /(kết\s*thúc\s*(?:ở|tại)\s*nhà|ket\s*thuc\s*(?:o|tai)\s*nha|về\s*nhà|ve\s*nha|quay\s*về|khứ\s*hồi|khu\s*hoi)/i.test(lastUserText);
+
+    const runPlan = async (coord, srcLbl, originQuery, returnHomeFlag) => {
+      const plan = await planSmartRouteForDay(d, f, {
+        startCoord: coord,
+        originLabel: srcLbl,
+        originQuery: originQuery || '',
+        returnHome: !!returnHomeFlag,
+        endCoord: returnHomeFlag ? coord : null,
+        endLabel: returnHomeFlag ? srcLbl : '',
+        returnQuery: returnHomeFlag ? (originQuery || home.addr) : ''
+      });
       if (!plan || !plan.items.length) {
         aiAgent.messages.push({ role: 'bot', text: `Ngày ${fmtDate(d)} không có điểm nào trong ${f === 'nt' ? 'ca tối' : 'ca ngày'}.`, mapUrl: '' });
       } else {
         const lines = [
-          `🗺️ Lộ trình hợp lý ${f === 'nt' ? 'ca tối' : 'ca ngày'} (${fmtDate(d)}) • ~${plan.totalKm} km • di chuyển ~${plan.totalTravelMin}p (${srcLbl}):`,
-          ...plan.items.map((it, idx) => `${idx + 1}. ${it.name}${it.locked ? ' [Hẹn cứng]' : ''}${it.estIn ? ` (${it.estIn}–${it.estOut})` : ''}${idx > 0 ? ` • +${it.legKm}km` : ''}`)
+          `🗺️ Lộ trình tối ưu ${f === 'nt' ? 'ca tối' : 'ca ngày'} (${fmtDate(d)}) • ~${fmtNum(plan.totalKm, 1)} km • chạy xe ~${plan.totalTravelMin}p:`,
+          `🏁 Xuất phát: ${srcLbl}`,
+          ...plan.items.map((it, idx) => {
+            const kmTag = it.legKm != null ? ` • +${fmtNum(it.legKm, 1)}km` : ' • (chưa rõ km)';
+            return `${idx + 1}. ${it.name}${it.locked ? ' [Hẹn cứng]' : ''}${it.estIn ? ` (${it.estIn}–${it.estOut})` : ''}${kmTag}`;
+          })
         ];
+        if (plan.endLabel) {
+          lines.push(`🏠 Kết thúc: ${plan.endLabel}${plan.returnKm != null ? ` • +${fmtNum(plan.returnKm, 1)}km` : ''}`);
+        }
+        if (plan.unknownLegs > 0) {
+          lines.push(`ℹ️ Có ${plan.unknownLegs} chặng chưa có tọa độ sẵn (Google Maps vẫn dẫn đường chính xác khi bấm nút bên dưới).`);
+        }
         aiAgent.messages.push({ role: 'bot', text: lines.join('\n'), mapUrl: plan.mapUrl || '' });
-        aiAgent.messages.push({ role: 'sys', text: '💡 Bạn có thể nói "Lưu thứ tự này vào lịch" hoặc bấm nút bản đồ bên trên.' });
+        aiAgent.messages.push({ role: 'sys', text: '💡 Bạn có thể bấm nút Bản đồ để đi cả tuyến, hoặc nói "Lưu thứ tự này vào lịch".' });
       }
       if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     };
-    if (navigator.geolocation) {
+
+    const useCustomOrigin = rawOrigin && !/^(gps|hiện tại|hien tai)$/i.test(rawOrigin);
+    if (useCustomOrigin || mentionsHomeStart) {
+      const addrStr = useCustomOrigin && !/^(nhà|nha|home)$/i.test(rawOrigin) ? rawOrigin : home.addr;
+      (async () => {
+        const c = (await geocodeHanoiAddress(addrStr)) || home.coord;
+        await runPlan(c, addrStr, addrStr, mentionsReturnHome);
+      })();
+    } else if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        pos => runPlan([pos.coords.latitude, pos.coords.longitude], 'GPS hiện tại'),
-        () => runPlan([20.9920, 105.8520], 'khu Tương Mai/HBT'),
+        pos => runPlan([pos.coords.latitude, pos.coords.longitude], 'GPS hiện tại', '', mentionsReturnHome),
+        () => runPlan(home.coord, home.addr, home.addr, mentionsReturnHome),
         { timeout: 2500, maximumAge: 60000 }
       );
     } else {
-      runPlan([20.9920, 105.8520], 'khu Tương Mai/HBT');
+      runPlan(home.coord, home.addr, home.addr, mentionsReturnHome);
     }
-    return { feedback: 'Đang phân tích lộ trình & giờ hẹn...', mapUrl: '' };
+    return { feedback: 'Đang tính lộ trình ngắn nhất & km thực tế...', mapUrl: '' };
   }
 
   if (action === 'OPEN_TAB') {
@@ -8384,7 +8684,7 @@ async function sendAiPrompt(userText, audio) {
       '- FINISH_BOTTLE {code} (báo hết chai hóa chất đang dùng -> tự chuyển lô dự phòng lên làm lô chính & đồng bộ Sheet)',
       '- ADD_CHEM_LOT {code,lot,mode:"backup|replace"} (thêm số lô dự phòng hoặc thay lô đang dùng cho hóa chất & đồng bộ Sheet)',
       '- ADD_SCHEDULE {date,shift:"dt|nt",site} | REMOVE_SCHEDULE {date,shift:"dt|nt|all",site} (thêm hoặc hủy/xóa điểm khỏi lịch & đồng bộ Sheet)',
-      '- CHECK_MAIL {mode:"all|rentokil",limit:12} (đọc Gmail mới nhất qua Apps Script & quét kho) | PLAN_ROUTE {date,shift:"dt|nt"} (phân tích lộ trình ngắn nhất có tính giờ hẹn cứng & km)',
+      '- CHECK_MAIL {mode:"all|rentokil",limit:12} (đọc Gmail mới nhất qua Apps Script & quét kho) | PLAN_ROUTE {date,shift:"dt|nt",origin:"272 Kim Ngưu, Hai Bà Trưng, Hà Nội",returnHome:true/false} (phân tích lộ trình ngắn nhất có tính giờ hẹn cứng & km thực tế; địa chỉ nhà Vinh là 272 Kim Ngưu, Hai Bà Trưng, Hà Nội; đặt returnHome:true nếu Vinh bảo kết thúc ở nhà/về nhà; reply ngắn gọn đang tính lộ trình, KHÔNG tự bịa số km trong reply)',
       '- SCAN_PDFS {maxFiles:5} (tự động quét thư mục Rentokil/PDF trên Google Drive, dùng AI đọc nội dung PDF mới, đổi tên file chuẩn, ghi Check-in & trừ tồn kho hóa chất lên Sheet)',
       '- SCAN_SCHEDULE_IMAGES {maxFiles:4, syncCalendar:true, rescanLatest:true} (BẮT BUỘC dùng khi Vinh nói "cập nhật lịch làm việc ảnh mới nhất", "quét ảnh lịch", "đọc ảnh lịch mới", "đã up ảnh lịch" — tự đọc lại cặp ảnh ngày+tối mới nhất, lọc chuẩn tên Vinh, ghi đè Sheet & cập nhật Google Calendar; KHÔNG dùng VIEW_SCHEDULE_IMAGES hay SYNC_SHEETS thay thế!)',
       '- VIEW_SCHEDULE_IMAGES {limit:6, openLatest:false} (CHỈ dùng khi Vinh muốn mở xem ảnh gốc mà KHÔNG yêu cầu cập nhật/quét/đọc lịch)',
