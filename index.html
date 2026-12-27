@@ -1398,7 +1398,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v63</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v64</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -7713,7 +7713,7 @@ function executeAiAction(action, data) {
 
   if (action === 'SCAN_PDFS') {
     const maxF = Math.min(8, Math.max(1, Number(data && data.maxFiles) || 5));
-    scanNewPdfsViaExec(maxF).then(res => {
+    enqueueExecAsync(() => scanNewPdfsViaExec(maxF)).then(res => {
       const items = Array.isArray(res.items) ? res.items : [];
       const errs = Array.isArray(res.errors) ? res.errors : [];
       let msg = '';
@@ -7739,7 +7739,7 @@ function executeAiAction(action, data) {
   if (action === 'SCAN_SCHEDULE_IMAGES') {
     const maxF = Math.min(6, Math.max(1, Number(data && data.maxFiles) || 4));
     const syncCal = data && data.syncCalendar === false ? false : true;
-    scanNewScheduleImagesViaExec(maxF, '', syncCal).then(res => {
+    enqueueExecAsync(() => scanNewScheduleImagesViaExec(maxF, '', syncCal)).then(res => {
       const items = Array.isArray(res.items) ? res.items : [];
       const errs = Array.isArray(res.errors) ? res.errors : [];
       let msg = '';
@@ -8091,6 +8091,85 @@ function executeAiAction(action, data) {
   return { feedback: '', mapUrl: '' };
 }
 
+let _execAsyncChain = Promise.resolve();
+function enqueueExecAsync(fn) {
+  const run = _execAsyncChain.then(() => fn(), () => fn());
+  _execAsyncChain = run.catch(() => {});
+  return run;
+}
+
+function repairMalformedAiJson(str) {
+  let s = String(str || '').trim();
+  const f = s.indexOf('{');
+  if (f !== -1) s = s.slice(f);
+  // Bỏ markdown code fence nếu có
+  s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  // Sửa lỗi thiếu dấu " đóng tên key như "maxFiles:4 -> "maxFiles":4
+  s = s.replace(/"([A-Za-z0-9_]+)\s*:/g, '"$1":');
+  // Sửa dấu phẩy thừa trước } hoặc ]
+  s = s.replace(/,\s*([}\]])/g, '$1');
+  // Đóng ngoặc nếu bị cắt cụt cuối chuỗi
+  let inStr = false, escCh = false;
+  const stack = [];
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (escCh) { escCh = false; continue; }
+    if (c === '\\') { escCh = true; continue; }
+    if (c === '"') { inStr = !inStr; continue; }
+    if (inStr) continue;
+    if (c === '{' || c === '[') stack.push(c === '{' ? '}' : ']');
+    else if ((c === '}' || c === ']') && stack.length && stack[stack.length - 1] === c) stack.pop();
+  }
+  if (inStr) s += '"';
+  while (stack.length) s += stack.pop();
+  s = s.replace(/,\s*([}\]])/g, '$1');
+  return s;
+}
+
+function parseAiJsonSafe(rawText) {
+  const raw = String(rawText || '').trim();
+  if (!raw) return { reply: 'Đã xử lý xong.', actions: [] };
+
+  // 1. Thử JSON.parse trực tiếp
+  const sIdx = raw.indexOf('{');
+  const eIdx = raw.lastIndexOf('}');
+  if (sIdx !== -1 && eIdx > sIdx) {
+    try {
+      const obj = JSON.parse(raw.slice(sIdx, eIdx + 1));
+      if (obj && typeof obj === 'object') return obj;
+    } catch (_) {}
+  }
+
+  // 2. Tự vá các lỗi cú pháp JSON thường gặp của LLM (thiếu dấu ", phẩy thừa, cắt cụt)
+  try {
+    const repaired = repairMalformedAiJson(raw);
+    const obj2 = JSON.parse(repaired);
+    if (obj2 && typeof obj2 === 'object') return obj2;
+  } catch (_) {}
+
+  // 3. Fallback trích xuất an toàn reply + actions bằng Regex (KHÔNG BAO GIỜ in JSON thô ra khung chat)
+  const out = { reply: '', transcript: '', actions: [] };
+  const unesc = (x) => String(x || '').replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+  const mRep = raw.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  if (mRep) out.reply = unesc(mRep[1]);
+  const mTr = raw.match(/"transcript"\s*:\s*"((?:[^"\\]|\\.)*)"/);
+  if (mTr) out.transcript = unesc(mTr[1]);
+
+  const actRe = /"action"\s*:\s*"([A-Z_]+)"(?:\s*,\s*"data"\s*:\s*(\{[^}]*\}))?/g;
+  let am;
+  while ((am = actRe.exec(raw)) !== null) {
+    let dObj = {};
+    if (am[2]) {
+      try { dObj = JSON.parse(repairMalformedAiJson(am[2])); } catch (_) {}
+    }
+    if (am[1] && am[1] !== 'NONE') out.actions.push({ action: am[1], data: dObj });
+  }
+  if (!out.reply) {
+    out.reply = out.actions.length ? 'Đang thực hiện yêu cầu của anh...' : raw.replace(/^\{.*\}$/s, 'Xin lỗi, phản hồi AI bị gián đoạn — anh thử nói lại giúp em nhé.');
+  }
+  return out;
+}
+
 async function sendAiPrompt(userText, audio) {
   if (aiAgent.busy) return;
   if (userText === SITE_CHIP) {
@@ -8106,6 +8185,13 @@ async function sendAiPrompt(userText, audio) {
   }
   const isOpen = () => document.getElementById('modalBackdrop').classList.contains('open');
 
+  // Khóa ngay lập tức trước mọi lệnh await để không bao giờ bị gửi trùng 2 lần!
+  aiAgent.busy = true;
+  stopAiSpeech();
+  const userMsg = { role: 'user', text: userText || '🎙️ Đang nhận diện giọng nói...' };
+  aiAgent.messages.push(userMsg);
+  renderAiAgentModal();
+
   // Auto-refresh Google Sheets if user explicitly asks about latest Sheet data
   if (navigator.onLine) {
     const wantsSheet = typeof userText === 'string' && /(google\s*sheet|sheet|bảng\s*tính|đồng\s*bộ|mới\s*nhất|cập\s*nhật)/i.test(userText);
@@ -8120,13 +8206,11 @@ async function sendAiPrompt(userText, audio) {
     }
   }
 
-  const history = aiAgent.messages.slice(1).filter(m => m.role !== 'sys').slice(-10)
+  // Lọc bỏ tin nhắn lỗi JSON thô (nếu có) khỏi history để không làm nhiễu lượt trả lời mới
+  const history = aiAgent.messages.slice(1, -1)
+    .filter(m => m.role !== 'sys' && m.text && !String(m.text).trim().startsWith('{"'))
+    .slice(-10)
     .map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
-  const userMsg = { role: 'user', text: userText || '🎙️ Đang nhận diện giọng nói...' };
-  aiAgent.messages.push(userMsg);
-  aiAgent.busy = true;
-  stopAiSpeech();
-  renderAiAgentModal();
 
   try {
     if (!navigator.onLine) throw new Error('Đang mất mạng');
@@ -8165,7 +8249,7 @@ async function sendAiPrompt(userText, audio) {
     const reqBody = JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [...history, { role: 'user', parts }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.35 }
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.15, maxOutputTokens: 2048 }
     });
     let res = null;
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -8179,9 +8263,7 @@ async function sendAiPrompt(userText, audio) {
     }
     const cand = (await res.json()).candidates[0];
     const raw = cand.content.parts.filter(p => !p.thought).map(p => p.text || '').join('');
-    let out;
-    try { out = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); }
-    catch (e) { out = { reply: raw.trim(), actions: [] }; }
+    const out = parseAiJsonSafe(raw);
 
     if (audio && out.transcript) userMsg.text = '🎙️ ' + out.transcript;
     const reply = out.reply || 'Đã xử lý xong.';
