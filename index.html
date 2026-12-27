@@ -1537,7 +1537,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v80</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v81</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -5985,20 +5985,8 @@ function computeDynamicReconcile(A, ymFilter) {
           desc: `Biên bản ${fmtDate(ds.d)} ghi ${v.i}–${v.o} (${v._mins} phút). Cần kiểm tra lại giờ check-out.`
         });
       }
-      const isSpray = /\bgp\b|\bmos\b|phun/i.test(String(v.sv || ''));
-      const hasSprayChem = v.c && ['bit', 'kcs', 'pro', 'mxt', 'opc', 'adv', 'maa', 'rdo', 'sts'].some(k => Number(v.c[k]) > 0);
-      if (isSpray && !hasSprayChem && !/kiểm tra định kỳ|không dùng vật tư/i.test(v.nt || '')) {
-        issues.push({
-          sv: 'Trung bình',
-          d: ds.d,
-          kind: 'missing_chem',
-          visitId: v.id,
-          hasPdf: hasPdfLink,
-          site: v.n,
-          title: `Chưa kê hóa chất: ${v.n}`,
-          desc: `Dịch vụ ghi "${v.sv}" (${fmtDate(ds.d)}) nhưng chưa kê hóa chất nào.`
-        });
-      }
+      // Không cảnh báo thiếu hóa chất/vật tư (nhiều điểm chỉ thay keo đèn, kiểm tra bẫy hoặc không dùng thêm hóa chất)
+      // Không cảnh báo vé gửi xe trong phần tự đối chiếu
       if (!isNoPdf && !hasPdfLink) {
         issues.push({
           sv: 'Thấp',
@@ -6010,30 +5998,6 @@ function computeDynamicReconcile(A, ymFilter) {
           title: `Chưa kèm PDF: ${v.n}`,
           desc: `Biên bản ${fmtDate(ds.d)} (${v.i}–${v.o}) chưa có file hoặc link PDF.`
         });
-      }
-      const pkHint = getSmartParkingHint(v.n);
-      if (pkHint && pkHint.fee > 0) {
-        const hasPkToday = (state.parking || []).some(p => {
-          if (p.d !== ds.d) return false;
-          const pn = normSiteTokensForMatch(p.site || '');
-          const vn = normSiteTokensForMatch(v.n || '');
-          return pn && vn && (pn === vn || pn.includes(vn) || vn.includes(pn));
-        });
-        if (!hasPkToday) {
-          issues.push({
-            sv: 'Trung bình',
-            d: ds.d,
-            kind: 'missing_parking',
-            visitId: v.id,
-            hasPdf: hasPdfLink,
-            site: v.n,
-            inTime: v.i,
-            outTime: v.o,
-            suggestFee: pkHint.fee,
-            title: `Chưa ghi vé gửi xe: ${v.n}`,
-            desc: `Điểm này thường mất ${fmtVnd(pkHint.fee)} (${pkHint.count} lần trước), ngày ${fmtDate(ds.d)} chưa ghi gửi xe.`
-          });
-        }
       }
     });
   });
@@ -6308,7 +6272,7 @@ function renderMore(A) {
       ${(() => {
         const dynList = computeDynamicReconcile(A, curRepM);
         const hiCnt = dynList.filter(x => x.sv === 'Cao').length;
-        const isOpen = ui.repOpen['dyn-reconcile'] !== false;
+        const isOpen = !!ui.repOpen['dyn-reconcile'];
         return `<details class="card acc-card ${hiCnt ? 'acc-high' : 'acc-done'}" ${isOpen ? 'open' : ''} ontoggle="ui.repOpen['dyn-reconcile']=this.open">
           <summary>
             <span>0. Tự đối chiếu cuối ngày (Tự động)</span>
@@ -6341,7 +6305,7 @@ function renderMore(A) {
                 <div style="font-size:12px;margin-top:2px">${esc(it.desc)}</div>
                 ${actBtn}
               </div>`;
-            }).join('') + (dynList.length > 30 ? `<div class="muted">Hiển thị 30/${dynList.length} mục mới nhất.</div>` : '') : `<div class="muted" style="color:#065F46;font-weight:700">✓ Tất cả ngày trong ${fmtMonthVN(curRepM)} đều khớp lịch, hóa chất, PDF và vé xe!</div>`}
+            }).join('') + (dynList.length > 30 ? `<div class="muted">Hiển thị 30/${dynList.length} mục mới nhất.</div>` : '') : `<div class="muted" style="color:#065F46;font-weight:700">✓ Tất cả ngày trong ${fmtMonthVN(curRepM)} đều khớp lịch, giờ làm và biên bản PDF!</div>`}
           </div>
         </details>`;
       })()}
@@ -10968,7 +10932,7 @@ async function sendAiPrompt(userText, audio) {
       '- FORGET_FACT {query:"Từ khóa cần quên"} (khi Vinh bảo quên hoặc xóa một quy tắc đã lưu)',
       '- OPEN_TAB {tab:"work|chem|recs|more|overview", subTab:"schedule|checkin|contacts|parking|qr|report", date:"YYYY-MM-DD", query:""}',
       'PHONG CÁCH THÔNG MINH & CHỦ ĐỘNG:',
-      '- Luôn đọc kỹ mục TRÍ NHỚ DÀI HẠN & TÌNH HÌNH THỰC TẾ HÔM NAY trước khi trả lời. Khi Vinh hỏi "hôm nay làm gì", "còn việc gì không", hoặc vừa hoàn thành 1 việc, hãy chủ động nhắc ngắn gọn bước tiếp theo hợp lý nhất (điểm còn lại, tối ưu tuyến, vé xe chưa ghi, PDF/ảnh chưa đổi tên, hoặc tồn kho sắp hết).',
+      '- Luôn đọc kỹ mục TRÍ NHỚ DÀI HẠN & TÌNH HÌNH THỰC TẾ HÔM NAY trước khi trả lời. Khi Vinh hỏi "hôm nay làm gì", "còn việc gì không", hoặc vừa hoàn thành 1 việc, hãy chủ động nhắc ngắn gọn bước tiếp theo hợp lý nhất (điểm còn lại, tối ưu tuyến, PDF/ảnh chưa đổi tên, hoặc tồn kho sắp hết).',
       'QUY TẮC ĐIỀU HƯỚNG:',
       '- Khi Vinh muốn xem dữ liệu/lịch của 1 ngày cụ thể -> dùng OPEN_TAB với tab:"work", subTab:"schedule", date:"YYYY-MM-DD" (KHÔNG về overview).',
       '- Khi Vinh hỏi xem báo cáo / biên bản / PDF của 1 CƠ SỞ CỤ THỂ (vd: "xem báo cáo Circle K Tràng Tiền", "mở PDF Movenpick") -> dùng OPEN_PDF {site:"Tên cơ sở chính xác trong danh sách", date:"YYYY-MM-DD", openNow:false, jumpToTab:true} (hoặc OPEN_TAB với subTab:"checkin", date:"YYYY-MM-DD", query:"Tên cơ sở chính xác"). BẮT BUỘC điền đúng tên cơ sở vào site/query để lọc ra đúng 1 cơ sở đó, KHÔNG mở cả ngày.',
