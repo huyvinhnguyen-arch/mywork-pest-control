@@ -1024,8 +1024,80 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   font-weight: 700;
   color: var(--steel);
   text-transform: uppercase;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
+.ov-route-sub {
+  font-size: 11.5px;
+  color: #0F766E;
+  font-weight: 700;
+  margin: -4px 0 8px;
+}
+.ov-stop-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 6px 0;
+  border-bottom: 1px dashed #E2E8F0;
+}
+.ov-stop-row:last-child { border-bottom: none; padding-bottom: 0; }
+.ov-stop-row.done { opacity: 0.62; }
+.ov-step-num {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--steel);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+.ov-stop-row.night .ov-step-num { background: #4F46E5; }
+.ov-stop-row.done .ov-step-num { background: #059669; }
+.ov-stop-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.35;
+}
+.ov-stop-row.done .ov-stop-name { text-decoration: line-through; }
+.ov-stop-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.ov-time-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: #EFF6FF;
+  color: #1E40AF;
+}
+.ov-time-pill.locked { background: #FEF3C7; color: #92400E; }
+.ov-done-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--green-bg);
+  color: var(--green-tx);
+}
+[data-theme="dark"] .ov-route-sub { color: #5EEAD4; }
+[data-theme="dark"] .ov-stop-row { border-bottom-color: #243249; }
+[data-theme="dark"] .ov-time-pill { background: #172554; color: #93C5FD; }
+[data-theme="dark"] .ov-time-pill.locked { background: #451A03; color: #FCD34D; }
 
 .ai-fab {
   position: fixed;
@@ -1465,7 +1537,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v74</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v75</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -2741,6 +2813,242 @@ function renderCurrent() {
 // ------------------------------------------------------------------
 // TAB 1: TỔNG QUAN
 // ------------------------------------------------------------------
+const AI_ROUTE_PLANS_KEY = 'rentokil_vinh_ai_route_plans_v1';
+let _bgRouteGeoDoneKeys = new Set();
+
+function loadAiRoutePlans() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(AI_ROUTE_PLANS_KEY) || '{}');
+    return (obj && typeof obj === 'object') ? obj : {};
+  } catch (e) { return {}; }
+}
+function saveAiRoutePlan(dateIso, field, planObj) {
+  if (!dateIso || !planObj || !Array.isArray(planObj.items)) return;
+  const f = field === 'nt' ? 'nt' : 'dt';
+  const all = loadAiRoutePlans();
+  // Dọn các kế hoạch cũ hơn 7 ngày để localStorage luôn gọn
+  const cutoffMs = Date.now() - 7 * 86400000;
+  Object.keys(all).forEach(k => {
+    if (all[k] && all[k].updatedAt && all[k].updatedAt < cutoffMs) delete all[k];
+  });
+  all[`${dateIso}|${f}`] = {
+    d: dateIso,
+    field: f,
+    originLabel: planObj.originLabel || '',
+    totalKm: Number(planObj.totalKm) || 0,
+    totalTravelMin: Number(planObj.totalTravelMin) || 0,
+    items: planObj.items.map(it => ({
+      raw: String(it.raw || it.name || ''),
+      name: String(it.name || cleanSchedSiteName(it.raw) || it.raw || ''),
+      addr: String(it.addr || ''),
+      estIn: String(it.estIn || ''),
+      estOut: String(it.estOut || ''),
+      locked: !!it.locked,
+      legKm: it.legKm != null ? Number(it.legKm) : null
+    })),
+    updatedAt: Date.now()
+  };
+  try { localStorage.setItem(AI_ROUTE_PLANS_KEY, JSON.stringify(all)); } catch (e) {}
+}
+
+function buildSyncSmartRoute(locs, field) {
+  const f = field === 'nt' ? 'nt' : 'dt';
+  const activeLocs = (Array.isArray(locs) ? locs : []).filter(raw => {
+    const t = String(raw || '').trim();
+    if (!t || /^\[hủy\]|^nghỉ|^không có/i.test(t)) return false;
+    return true;
+  });
+  if (!activeLocs.length) return { items: [], totalKm: 0, totalTravelMin: 0, needsGeocode: false, source: 'auto' };
+
+  const home = getHomeCfg();
+  const originCoord = home.coord;
+  const enriched = activeLocs.map((raw, idx) => {
+    const addr = findSiteAddressFromPdf(raw);
+    const coord = estimateSiteCoord(raw, addr);
+    const fixedTime = extractFixedHour(raw);
+    return { raw, idx, name: cleanSchedSiteName(raw) || raw, addr, coord, fixedTime };
+  });
+  const needsGeocode = enriched.some(x => !x.coord);
+
+  const fixed = enriched.filter(x => x.fixedTime < 9999).sort((a, b) => a.fixedTime - b.fixedTime);
+  const flex = enriched.filter(x => x.fixedTime >= 9999);
+
+  let ordered = [];
+  if (!fixed.length) {
+    const withC = enriched.filter(x => x.coord);
+    const noC = enriched.filter(x => !x.coord);
+    ordered = (withC.length > 1 ? solveShortestOrder(withC, originCoord, originCoord) : withC).concat(noC);
+    // Gán khung giờ dự kiến cho lộ trình không có giờ hẹn cứng
+    let cur = originCoord;
+    let curMin = f === 'nt' ? (20 * 60 + 30) : (9 * 60);
+    ordered = ordered.map(it => {
+      const km = calcRoadKm(cur, it.coord);
+      const legMin = km != null ? Math.max(4, Math.round(km * 3.2)) : 10;
+      const out = { ...it, estInMin: curMin + legMin, locked: false };
+      curMin += legMin + 45;
+      if (it.coord) cur = it.coord;
+      return out;
+    });
+  } else {
+    let cur = originCoord;
+    let curMin = f === 'nt' ? (20 * 60 + 30) : (9 * 60);
+    const flexPool = flex.slice();
+    const pickNearestFlex = (targetCoord) => {
+      if (!flexPool.length) return null;
+      let bi = 0, bd = Infinity;
+      for (let i = 0; i < flexPool.length; i++) {
+        const c = flexPool[i].coord;
+        if (!c) continue;
+        const d1 = haversineKm(cur, c);
+        const d2 = targetCoord ? haversineKm(c, targetCoord) : 0;
+        const score = (d1 == null ? 50 : d1) + (d2 == null ? 0 : d2 * 0.35);
+        if (score < bd) { bd = score; bi = i; }
+      }
+      return flexPool.splice(bi, 1)[0];
+    };
+    for (let fi = 0; fi < fixed.length; fi++) {
+      const fx = fixed[fi];
+      while (flexPool.length && (curMin + 65) < fx.fixedTime) {
+        const nxtF = pickNearestFlex(fx.coord);
+        if (!nxtF) break;
+        const km = calcRoadKm(cur, nxtF.coord);
+        const legMin = km != null ? Math.max(4, Math.round(km * 3.2)) : 10;
+        ordered.push({ ...nxtF, estInMin: curMin + legMin, locked: false });
+        curMin += legMin + 45;
+        if (nxtF.coord) cur = nxtF.coord;
+      }
+      const kmFx = calcRoadKm(cur, fx.coord);
+      const legMinFx = kmFx != null ? Math.max(4, Math.round(kmFx * 3.2)) : 10;
+      const estInMin = Math.max(fx.fixedTime, curMin + legMinFx);
+      ordered.push({ ...fx, estInMin, locked: true });
+      curMin = estInMin + 45;
+      if (fx.coord) cur = fx.coord;
+    }
+    if (flexPool.length) {
+      const remWithC = flexPool.filter(x => x.coord);
+      const remNoC = flexPool.filter(x => !x.coord);
+      const tail = (remWithC.length > 1 ? solveShortestOrder(remWithC, cur, originCoord) : remWithC).concat(remNoC);
+      tail.forEach(it => {
+        const km = calcRoadKm(cur, it.coord);
+        const legMin = km != null ? Math.max(4, Math.round(km * 3.2)) : 10;
+        ordered.push({ ...it, estInMin: curMin + legMin, locked: false });
+        curMin += legMin + 45;
+        if (it.coord) cur = it.coord;
+      });
+    }
+  }
+
+  const fmtM = (mins) => {
+    const mm = ((mins % 1440) + 1440) % 1440;
+    return `${String(Math.floor(mm / 60)).padStart(2, '0')}:${String(mm % 60).padStart(2, '0')}`;
+  };
+  let totalKm = 0, totalTravelMin = 0, prevCoord = originCoord;
+  const items = ordered.map(it => {
+    const legKm = (prevCoord && it.coord) ? calcRoadKm(prevCoord, it.coord) : null;
+    const legMin = legKm != null ? Math.max(3, Math.round(legKm * 3.2)) : null;
+    if (legKm != null) { totalKm += legKm; totalTravelMin += legMin; }
+    if (it.coord) prevCoord = it.coord;
+    const estIn = it.estInMin != null ? fmtM(it.estInMin) : '';
+    const estOut = it.estInMin != null ? fmtM(it.estInMin + 45) : '';
+    return {
+      raw: it.raw,
+      name: it.name,
+      addr: it.addr,
+      estIn,
+      estOut,
+      locked: !!it.locked,
+      legKm
+    };
+  });
+  return {
+    items,
+    totalKm: Math.round(totalKm * 10) / 10,
+    totalTravelMin,
+    needsGeocode,
+    source: 'auto'
+  };
+}
+
+function getTodayOrderedStops(todayIso, locs, field) {
+  const f = field === 'nt' ? 'nt' : 'dt';
+  const activeLocs = (Array.isArray(locs) ? locs : []).filter(raw => {
+    const t = String(raw || '').trim();
+    return t && !/^\[hủy\]|^nghỉ|^không có/i.test(t);
+  });
+  if (!activeLocs.length) return { items: [], totalKm: 0, totalTravelMin: 0, source: 'empty', needsGeocode: false };
+
+  const savedAll = loadAiRoutePlans();
+  const saved = savedAll[`${todayIso}|${f}`];
+  if (saved && Array.isArray(saved.items) && saved.items.length) {
+    const remLocs = activeLocs.slice();
+    const matched = [];
+    saved.items.forEach(si => {
+      const sKey = normSiteTokensForMatch(cleanSchedSiteName(si.raw || si.name || ''));
+      if (!sKey) return;
+      const idx = remLocs.findIndex(raw => {
+        const rKey = normSiteTokensForMatch(cleanSchedSiteName(raw));
+        return rKey && (rKey === sKey || rKey.includes(sKey) || sKey.includes(rKey));
+      });
+      if (idx >= 0) {
+        const liveRaw = remLocs.splice(idx, 1)[0];
+        matched.push({
+          raw: liveRaw,
+          name: cleanSchedSiteName(liveRaw) || si.name || liveRaw,
+          addr: findSiteAddressFromPdf(liveRaw) || si.addr || '',
+          estIn: si.estIn || '',
+          estOut: si.estOut || '',
+          locked: !!si.locked,
+          legKm: si.legKm != null ? si.legKm : null
+        });
+      }
+    });
+    if (matched.length > 0 && remLocs.length === 0) {
+      return {
+        items: matched,
+        totalKm: Number(saved.totalKm) || 0,
+        totalTravelMin: Number(saved.totalTravelMin) || 0,
+        source: 'ai_saved',
+        needsGeocode: false
+      };
+    }
+    if (matched.length > 0 && remLocs.length === 1) {
+      const extraRaw = remLocs[0];
+      matched.push({
+        raw: extraRaw,
+        name: cleanSchedSiteName(extraRaw) || extraRaw,
+        addr: findSiteAddressFromPdf(extraRaw) || '',
+        estIn: '',
+        estOut: '',
+        locked: extractFixedHour(extraRaw) < 9999,
+        legKm: null
+      });
+      return {
+        items: matched,
+        totalKm: Number(saved.totalKm) || 0,
+        totalTravelMin: Number(saved.totalTravelMin) || 0,
+        source: 'ai_saved',
+        needsGeocode: false
+      };
+    }
+  }
+
+  const autoPlan = buildSyncSmartRoute(activeLocs, f);
+  if (autoPlan.needsGeocode && navigator.onLine && activeLocs.length >= 2) {
+    const gKey = `${todayIso}|${f}|${activeLocs.length}`;
+    if (!_bgRouteGeoDoneKeys.has(gKey)) {
+      _bgRouteGeoDoneKeys.add(gKey);
+      const home = getHomeCfg();
+      planSmartRouteForDay(todayIso, f, { startCoord: home.coord, originLabel: home.addr, returnHome: true, endCoord: home.coord }).then(plan => {
+        if (plan && plan.items && plan.items.length) {
+          saveAiRoutePlan(todayIso, f, plan);
+          if (ui.tab === 'overview') renderOverview(computeAnalytics());
+        }
+      }).catch(() => {});
+    }
+  }
+  return autoPlan;
+}
+
 function renderOverview(A) {
   const todayIso = getTodayISO();
   const curOvM = ui.overviewMonth || todayIso.slice(0, 7);
@@ -2765,10 +3073,12 @@ function renderOverview(A) {
   const monthPkSum = monthPk.reduce((a, b) => a + (Number(b.fee) || 0), 0);
   const monthShortTag = curOvM === 'all' ? 'TẤT CẢ' : fmtMonthShortTag(curOvM);
 
-  const pickDate = ui.overviewDate || (A.daySummaries.some(x => x.d === todayIso) ? todayIso : (A.daySummaries[A.daySummaries.length - 1] ? A.daySummaries[A.daySummaries.length - 1].d : todayIso));
-  const todayObj = A.daySummaries.find(x => x.d === pickDate) || A.daySummaries[A.daySummaries.length - 1] || { d: todayIso, wd: getVnWeekday(todayIso), type: 'Nghỉ', dt: '', nt: '', no: '', validMin: 0 };
-  const dayLocs = todayObj ? splitLocations(todayObj.dt) : [];
-  const nightLocs = todayObj ? splitLocations(todayObj.nt) : [];
+  const todayObj = A.daySummaries.find(x => x.d === todayIso) || { d: todayIso, wd: getVnWeekday(todayIso), type: 'Nghỉ', dt: '', nt: '', no: '', validMin: 0, visits: [] };
+  const dayLocs = splitLocations(todayObj.dt);
+  const nightLocs = splitLocations(todayObj.nt);
+  const dayPlan = getTodayOrderedStops(todayIso, dayLocs, 'dt');
+  const nightPlan = getTodayOrderedStops(todayIso, nightLocs, 'nt');
+  const todayVisits = todayObj.visits || [];
 
   // SVG Bar Chart (filtered by selected month)
   const chartDays = monthDays.filter(x => x.totalCount > 0);
@@ -2820,79 +3130,72 @@ function renderOverview(A) {
   }
 
   const negItems = CHEM_DEFS.filter(cd => (Number(state.inventory[cd.key]) || 0) - (Number(A.chemTotals[cd.key]) || 0) < 0);
-  const dateOpts = [...A.daySummaries].reverse().map(x => `<option value="${x.d}" ${x.d === todayObj.d ? 'selected' : ''}>${fmtDate(x.d)} (${esc(x.wd)})</option>`).join('');
 
-  const cdToday = getDayCountdownInfo(todayObj);
-  const hrsLbl = cdToday.targetSec / 3600;
-  const loggedTodaySec = Number(schedTimer.daySec[todayObj.d]) || 0;
-  const hasManualToday = cdToday.isRunningDay || loggedTodaySec > 0;
-  const ovCdHtml = cdToday.targetSec ? `
-    <div class="cd-box ${cdToday.remSec === 0 ? 'done' : (cdToday.isRunningDay ? 'running' : '')}" id="ov-cd-box-${todayObj.d}">
-      <div class="cd-head">
-        <span>⏱ Đếm lùi định mức (${hrsLbl}h)</span>
-        <span class="cd-time" id="ov-cd-txt-${todayObj.d}">${cdToday.remSec === 0 ? `✓ Đã đủ ${hrsLbl}h` : `Còn ${fmtHMS(cdToday.remSec)} / ${hrsLbl}h`}</span>
-      </div>
-      <div class="prog-track sm"><div class="prog-bar" id="ov-cd-bar-${todayObj.d}" style="width:${cdToday.pctRem}%;background:${cdToday.remSec === 0 ? '#059669' : (cdToday.isRunningDay ? '#2563EB' : '#0F766E')}"></div></div>
-      ${hasManualToday ? `<div class="cd-actions">
-        ${cdToday.isRunningDay ? `<button type="button" class="cd-btn stop" onclick="stopDayTimer('${todayObj.d}')">⏹ Dừng lại</button>` : ''}
-        <button type="button" class="cd-btn reset" onclick="resetDayTimer('${todayObj.d}')">↺ Reset</button>
-      </div>` : ''}
-    </div>
-  ` : '';
+  const isStopDoneToday = (rawLoc) => {
+    const cn = cleanSchedSiteName(rawLoc);
+    if (!cn) return false;
+    const qn = normSiteTokensForMatch(cn);
+    return todayVisits.some(v => {
+      const vn = normSiteTokensForMatch(v.n || '');
+      return vn && qn && (vn === qn || vn.includes(qn) || qn.includes(vn));
+    });
+  };
 
-  const renderOvList = (locs, field) => {
-    if (!locs.length) return `<div class="muted">Không có điểm phân công ${field==='nt'?'ca tối':'ca ngày'}.</div>`;
-    return locs.map((t, idx) => {
-      const cn = cleanSchedSiteName(t);
-      const pdfAddr = findSiteAddressFromPdf(t);
-      const mapUrl = cn ? buildGoogleMapsUrl(pdfAddr, t) : '';
-      const rec = cn ? findContactRecord(cn) : null;
-      const telHref = (rec && rec.phone) ? ('tel:' + rec.phone.replace(/[^\d+]/g, '')) : '';
-      const isAct = schedTimer.active && schedTimer.active.d === todayObj.d && schedTimer.active.field === field && schedTimer.active.idx === idx;
-      const doneS = Number(schedTimer.itemSec[`${todayObj.d}|${field}|${idx}`]) || 0;
-      const elNow = isAct ? Math.max(0, Math.floor((Date.now() - schedTimer.active.startMs) / 1000)) : 0;
-      return `<div class="today-loc-row">
+  let stepCounter = 0;
+  const renderCleanStops = (planObj, isNight) => {
+    return planObj.items.map(it => {
+      stepCounter++;
+      const done = isStopDoneToday(it.raw);
+      const timeTag = it.locked && it.estIn
+        ? `<span class="ov-time-pill locked">⏰ Hẹn ${esc(it.estIn)}</span>`
+        : (it.estIn ? `<span class="ov-time-pill">~${esc(it.estIn)}${it.estOut ? '–' + esc(it.estOut) : ''}</span>` : '');
+      const kmTag = it.legKm != null ? `<span>+${fmtNum(it.legKm, 1)} km</span>` : '';
+      const doneTag = done ? `<span class="ov-done-pill">✓ Đã xong</span>` : '';
+      return `<div class="ov-stop-row ${isNight ? 'night' : ''} ${done ? 'done' : ''}">
+        <span class="ov-step-num">${stepCounter}</span>
         <div style="flex:1;min-width:0">
-          <div>• ${esc(t)}</div>
-          ${pdfAddr ? `<div class="loc-addr-sub">📍 ${esc(pdfAddr)}</div>` : ''}
-          ${isAct ? `<div class="loc-elapsed" id="ov-el-${todayObj.d}-${field}-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)} <button type="button" class="loc-reset-btn" onclick="resetSiteTimer('${todayObj.d}','${field}',${idx})">↺</button></div>` : '')}
-        </div>
-        <div class="loc-act-wrap">
-          ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(rec.manager || cn)}">📞</a>` : ''}
-          ${mapUrl ? `<a class="loc-map-btn" href="${esc(mapUrl)}" onclick="return openMapSmart(this.href)" title="Dẫn đường xe máy">📍</a>` : ''}
-          ${cn ? `<button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${todayObj.d}','${field}',${idx})">${isAct ? '⏹ Xong' : '▶ Bắt đầu'}</button>` : ''}
+          <div class="ov-stop-name">${esc(it.raw)}</div>
+          ${(timeTag || kmTag || doneTag) ? `<div class="ov-stop-meta">${timeTag}${kmTag}${doneTag}</div>` : ''}
+          ${it.addr ? `<div class="loc-addr-sub">${esc(it.addr)}</div>` : ''}
         </div>
       </div>`;
     }).join('');
   };
 
+  const totalStopsToday = dayPlan.items.length + nightPlan.items.length;
+  const totalRouteKm = Math.round(((dayPlan.totalKm || 0) + (nightPlan.totalKm || 0)) * 10) / 10;
+  const hasSavedAiRoute = (dayPlan.source === 'ai_saved' || nightPlan.source === 'ai_saved');
+  const routeSubHtml = totalStopsToday > 0
+    ? `<div class="ov-route-sub">🤖 ${hasSavedAiRoute ? 'Thứ tự theo lộ trình AI đã lập' : 'AI sắp xếp theo tuyến đường &amp; giờ hẹn phù hợp'}${totalRouteKm > 0 ? ` • ~${fmtNum(totalRouteKm, 1)} km` : ''}</div>`
+    : '';
+
+  let todayStopsHtml = '';
+  if (totalStopsToday === 0) {
+    todayStopsHtml = `<div class="muted" style="padding:4px 0">Hôm nay (${fmtDate(todayIso)}) chưa có điểm làm việc nào trong lịch.</div>`;
+  } else {
+    if (dayPlan.items.length) {
+      todayStopsHtml += `<div class="today-block" style="${nightPlan.items.length ? '' : 'margin-bottom:0'}">
+        <div class="today-block-lbl">Ca ngày (${dayPlan.items.length} điểm)</div>
+        ${renderCleanStops(dayPlan, false)}
+      </div>`;
+    }
+    if (nightPlan.items.length) {
+      todayStopsHtml += `<div class="today-block" style="margin-bottom:0">
+        <div class="today-block-lbl">Ca tối (${nightPlan.items.length} điểm)</div>
+        ${renderCleanStops(nightPlan, true)}
+      </div>`;
+    }
+  }
+
   document.getElementById('tab-overview').innerHTML = `
     <div class="card today-card">
       <div class="card-title">
-        <span>Lịch đi điểm (${fmtDate(todayObj.d)})</span>
+        <span>Hôm nay đi điểm nào (${fmtDate(todayIso)})</span>
         <span class="badge ${shiftBadgeClass(todayObj.type)}">${esc(todayObj.type)}</span>
       </div>
-      <div class="field" style="margin-bottom:8px">
-        <select aria-label="Chọn ngày xem lịch" onchange="ui.overviewDate=this.value;renderOverview(computeAnalytics())" style="min-height:34px;font-size:12.5px;font-weight:700;color:var(--navy)">
-          ${dateOpts}
-        </select>
-      </div>
-      ${ovCdHtml}
-      <div class="today-block">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
-          <div class="today-block-lbl" style="margin-bottom:0">Địa điểm ca ngày (${dayLocs.length})</div>
-          ${dayLocs.length >= 2 ? `<button type="button" class="route-opt-btn" onclick="openOptimizedRouteModal('${todayObj.d}','dt')">🗺️ Tuyến ngắn nhất</button>` : ''}
-        </div>
-        ${renderOvList(dayLocs, 'dt')}
-      </div>
-      <div class="today-block" style="margin-bottom:4px">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
-          <div class="today-block-lbl" style="margin-bottom:0">Địa điểm ca tối (${nightLocs.length})</div>
-          ${nightLocs.length >= 2 ? `<button type="button" class="route-opt-btn" onclick="openOptimizedRouteModal('${todayObj.d}','nt')">🗺️ Tuyến ngắn nhất</button>` : ''}
-        </div>
-        ${renderOvList(nightLocs, 'nt')}
-      </div>
-      ${todayObj.no ? `<div class="muted" style="margin-top:6px">${esc(todayObj.no)}</div>` : ''}
+      ${routeSubHtml}
+      ${todayStopsHtml}
+      ${todayObj.no ? `<div class="muted" style="margin-top:7px">${esc(todayObj.no)}</div>` : ''}
     </div>
 
     <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -3532,6 +3835,7 @@ function applyOptimizedRouteOrder() {
   const s = state.schedules.find(x => x.d === ctx.d);
   if (!s) return closeModal();
   s[ctx.field] = ctx.ordered.map(x => x.raw).join('; ');
+  saveAiRoutePlan(ctx.d, ctx.field, { items: ctx.ordered, totalKm: 0, totalTravelMin: 0 });
   saveState();
   closeModal();
   showToast('Đã sắp xếp lại lịch theo tuyến ngắn nhất!');
@@ -9790,6 +10094,48 @@ function executeAiAction(action, data) {
     return { feedback: 'Đang lấy danh sách ảnh công việc mới nhất trên Google Drive...', mapUrl: '' };
   }
 
+  if (action === 'SAVE_ROUTE_ORDER') {
+    const d = (data && data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date)) ? data.date : getTodayISO();
+    const f = (data && data.shift === 'nt') ? 'nt' : 'dt';
+    const sc = state.schedules.find(x => x.d === d);
+    if (!sc) return { feedback: `Không tìm thấy lịch ngày ${fmtDate(d)} để sắp xếp.`, mapUrl: '' };
+    const reqSites = Array.isArray(data && data.sites) ? data.sites.map(x => String(x || '').trim()).filter(Boolean) : [];
+    const curLocs = splitLocations(sc[f]);
+    let orderedRaws = [];
+    if (reqSites.length) {
+      const rem = curLocs.slice();
+      reqSites.forEach(sName => {
+        const qn = normSiteTokensForMatch(cleanSchedSiteName(sName));
+        const idx = rem.findIndex(r => {
+          const rn = normSiteTokensForMatch(cleanSchedSiteName(r));
+          return rn && qn && (rn === qn || rn.includes(qn) || qn.includes(rn));
+        });
+        if (idx >= 0) orderedRaws.push(rem.splice(idx, 1)[0]);
+      });
+      orderedRaws = orderedRaws.concat(rem);
+    } else if (window._lastOptRoute && window._lastOptRoute.d === d && window._lastOptRoute.field === f && Array.isArray(window._lastOptRoute.ordered)) {
+      orderedRaws = window._lastOptRoute.ordered.map(x => x.raw);
+    } else {
+      orderedRaws = buildSyncSmartRoute(curLocs, f).items.map(x => x.raw);
+    }
+    if (!orderedRaws.length) return { feedback: `Ngày ${fmtDate(d)} không có điểm nào trong ${f === 'nt' ? 'ca tối' : 'ca ngày'}.`, mapUrl: '' };
+    sc[f] = orderedRaws.join('; ');
+    const planItems = orderedRaws.map(r => ({
+      raw: r,
+      name: cleanSchedSiteName(r) || r,
+      addr: findSiteAddressFromPdf(r) || '',
+      estIn: '',
+      estOut: '',
+      locked: extractFixedHour(r) < 9999,
+      legKm: null
+    }));
+    saveAiRoutePlan(d, f, { items: planItems, totalKm: 0, totalTravelMin: 0 });
+    saveState();
+    renderCurrent();
+    queueWriteSync(['schedules']);
+    return { feedback: `Đã lưu thứ tự lộ trình ${f === 'nt' ? 'ca tối' : 'ca ngày'} (${fmtDate(d)}) lên Tổng quan & đồng bộ Sheet!`, mapUrl: '' };
+  }
+
   if (action === 'PLAN_ROUTE') {
     const d = (data && data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date)) ? data.date : getTodayISO();
     const f = (data && data.shift === 'nt') ? 'nt' : 'dt';
@@ -9827,8 +10173,11 @@ function executeAiAction(action, data) {
         if (plan.unknownLegs > 0) {
           lines.push(`ℹ️ Có ${plan.unknownLegs} chặng chưa có tọa độ sẵn (Google Maps vẫn dẫn đường chính xác khi bấm nút bên dưới).`);
         }
+        saveAiRoutePlan(d, f, plan);
+        window._lastOptRoute = { d, field: f, ordered: plan.items };
+        if (ui.tab === 'overview') renderOverview(computeAnalytics());
         aiAgent.messages.push({ role: 'bot', text: lines.join('\n'), mapUrl: plan.mapUrl || '' });
-        aiAgent.messages.push({ role: 'sys', text: '💡 Bạn có thể bấm nút Bản đồ để đi cả tuyến, hoặc nói "Lưu thứ tự này vào lịch".' });
+        aiAgent.messages.push({ role: 'sys', text: '✅ Đã tự cập nhật thứ tự tuyến đường này lên trang Tổng quan! Bạn có thể bấm nút Bản đồ để đi cả tuyến, hoặc nói "Lưu thứ tự này vào lịch".' });
       }
       saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     };
@@ -10322,7 +10671,7 @@ async function sendAiPrompt(userText, audio) {
       '- FINISH_BOTTLE {code} (báo hết chai hóa chất đang dùng -> tự chuyển lô dự phòng lên làm lô chính & đồng bộ Sheet)',
       '- ADD_CHEM_LOT {code,lot,mode:"backup|replace"} (thêm số lô dự phòng hoặc thay lô đang dùng cho hóa chất & đồng bộ Sheet)',
       '- ADD_SCHEDULE {date,shift:"dt|nt",site} | REMOVE_SCHEDULE {date,shift:"dt|nt|all",site,confirmAll:false} (thêm hoặc hủy/xóa điểm khỏi lịch; CHỈ đặt confirmAll:true khi Vinh nói rõ "xóa tất cả")',
-      '- CHECK_MAIL {mode:"all|rentokil",limit:12} (đọc Gmail mới nhất qua Apps Script & quét kho) | PLAN_ROUTE {date,shift:"dt|nt",origin:"nhà",returnHome:true/false} (phân tích lộ trình ngắn nhất có tính giờ hẹn cứng & km thực tế; nếu Vinh nói xuất phát từ nhà hoặc địa chỉ cụ thể thì điền origin; đặt returnHome:true nếu Vinh bảo kết thúc ở nhà/về nhà; reply ngắn gọn đang tính lộ trình, KHÔNG tự bịa số km trong reply)',
+      '- CHECK_MAIL {mode:"all|rentokil",limit:12} (đọc Gmail mới nhất qua Apps Script & quét kho) | SAVE_ROUTE_ORDER {date,shift:"dt|nt",sites:["Tên điểm 1","Tên điểm 2"]} (lưu thứ tự đi điểm theo ý Vinh hoặc lưu lại tuyến vừa tối ưu lên trang Tổng quan & Sheet) | PLAN_ROUTE {date,shift:"dt|nt",origin:"nhà",returnHome:true/false} (phân tích lộ trình ngắn nhất có tính giờ hẹn cứng & km thực tế; nếu Vinh nói xuất phát từ nhà hoặc địa chỉ cụ thể thì điền origin; đặt returnHome:true nếu Vinh bảo kết thúc ở nhà/về nhà; reply ngắn gọn đang tính lộ trình, KHÔNG tự bịa số km trong reply)',
       '- SYNC_RENAME_DRIVE {maxPdfs:5, maxImgs:4, syncCalendar:true, rescanLatest:false} (DÙNG KHI Vinh nói "đã tải ảnh và PDF lên Drive", "đổi tên file đồng bộ", "cập nhật cả ảnh lẫn PDF" — tự quét cả thư mục Ảnh công việc & thư mục PDF, đổi tên chuẩn ngày-tháng-năm - tên cơ sở (DD-MM-YYYY - Tên cơ sở) đồng bộ khớp nhau, cập nhật Sheet, tồn kho & Calendar)',
       '- SCAN_PDFS {maxFiles:5} (tự động quét thư mục Rentokil/PDF trên Google Drive, dùng AI đọc nội dung PDF mới, đổi tên file chuẩn, ghi Check-in & trừ tồn kho hóa chất lên Sheet)',
       '- SCAN_SCHEDULE_IMAGES {maxFiles:4, syncCalendar:true, rescanLatest:true} (BẮT BUỘC dùng khi Vinh nói "cập nhật lịch làm việc ảnh mới nhất", "quét ảnh lịch", "đọc ảnh lịch mới", "đã up ảnh lịch" — tự đọc lại cặp ảnh ngày+tối mới nhất, lọc chuẩn tên Vinh, ghi đè Sheet & cập nhật Google Calendar; KHÔNG dùng VIEW_SCHEDULE_IMAGES hay SYNC_SHEETS thay thế!)',
