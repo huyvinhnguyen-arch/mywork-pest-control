@@ -1398,7 +1398,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v58</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v59</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -2914,27 +2914,52 @@ function buildGoogleMapsUrl(addr, fallbackName) {
   return q ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q) + '&travelmode=two-wheeler' : '';
 }
 
+function buildAndroidMapsIntent(url) {
+  try {
+    const clean = String(url || '').trim();
+    const noProto = clean.replace(/^https?:\/\//i, '');
+    return 'intent://' + noProto + '#Intent;scheme=https;package=com.google.android.apps.maps;S.browser_fallback_url=' + encodeURIComponent(clean) + ';end';
+  } catch (e) {
+    return url;
+  }
+}
+
 function openMapSmart(url) {
   if (!url) return false;
+  const ua = navigator.userAgent || '';
+  const isAndroid = /Android/i.test(ua);
+  const isIOS = /iPhone|iPad|iPod/i.test(ua);
+
   if (isAndroidWebView()) {
     try {
       const u = new URL(url);
       const q = u.searchParams.get('destination') || '';
       const e = encodeURIComponent(q);
-      window._mapOpts = ['google.navigation:q=' + e + '&mode=l', 'geo:0,0?q=' + e, url];
+      window._mapOpts = [buildAndroidMapsIntent(url), 'google.navigation:q=' + e + '&mode=l', 'geo:0,0?q=' + e, url];
       window._mapAddr = q;
       openModal(`
         <h3 style="margin:0 0 6px;color:var(--navy)">Mở bản đồ</h3>
         <div class="muted" style="margin-bottom:10px">${esc(q)}</div>
-        ${['Cách 1: Dẫn đường ngay', 'Cách 2: Mở app bản đồ', 'Cách 3: Link web'].map((t, i) =>
+        ${['Cách 1: Mở app Google Maps', 'Cách 2: Dẫn đường xe máy ngay', 'Cách 3: Mở app bản đồ khác', 'Cách 4: Link web'].map((t, i) =>
           `<button class="btn btn-teal btn-block" style="margin-bottom:8px" onclick="window.location.href=window._mapOpts[${i}]">${t}</button>`).join('')}
         <button class="btn btn-outline btn-block" onclick="copyText(window._mapAddr)">Copy địa chỉ dán vào Google Maps</button>
       `);
       return false;
     } catch (e) {}
   }
-  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-  if (isMobile || !window.open(url, '_blank', 'noopener')) {
+
+  if (isAndroid) {
+    // Dùng Android Intent URI ép Chrome/PWA nhảy thẳng sang app Google Maps thay vì mở Chrome Custom Tab
+    window.location.href = buildAndroidMapsIntent(url);
+    return false;
+  }
+
+  if (isIOS) {
+    window.location.href = url;
+    return false;
+  }
+
+  if (!window.open(url, '_blank', 'noopener')) {
     window.location.href = url;
   }
   return false;
