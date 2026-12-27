@@ -1420,7 +1420,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v72</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v73</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -1764,6 +1764,7 @@ const STORAGE_KEY = 'rentokil_vinh_t12_2026_v19';
 const PREV_STORAGE_KEY = 'rentokil_vinh_t12_2026_v17';
 const QR_IMG_CACHE_NAME = 'rentokil-qr-images-v1';
 const OUTBOX_KEY = 'rentokil_vinh_outbox_v1';
+const INV_PATCH_KEY = 'rentokil_vinh_inv_patch_v1';
 const SCHED_TIMER_KEY = 'rentokil_vinh_sched_timer_v1';
 
 function loadSchedTimer() {
@@ -2275,7 +2276,7 @@ async function openVisitPdf(visitId) {
   if (dUrl) {
     openModal(`
       <h3 style="margin:0 0 6px;color:var(--navy)">📄 ${esc(v.n)}</h3>
-      <div class="muted" style="margin-bottom:10px">${esc(stdName)}<br>Cập nhật <code>Code.gs</code> lên bản <strong>v72</strong> để xem PDF trực tiếp ngay trong app và tự lưu offline.</div>
+      <div class="muted" style="margin-bottom:10px">${esc(stdName)}<br>Cập nhật <code>Code.gs</code> lên bản <strong>v73</strong> để xem PDF trực tiếp ngay trong app và tự lưu offline.</div>
       <div class="btn-row" style="margin-bottom:8px">
         <a class="btn btn-teal btn-block" style="text-decoration:none" href="${esc(dUrl)}" target="_blank" rel="noopener">☁️ Mở file PDF trên Google Drive ↗</a>
       </div>
@@ -4679,7 +4680,7 @@ function finishActiveChemLot(chemKey) {
   setChemLotList(chemKey, remain);
   saveState();
   renderChem(computeAnalytics());
-  queueWriteSync(['inventory']);
+  queueInventoryLotSync(chemKey);
   if (nextLot) showToast(`✅ ${name} đã chuyển sang lô mới: ${nextLot}`);
   else showToast(`Đã xóa lô cũ ${oldLot} của ${name}`);
 }
@@ -4693,7 +4694,7 @@ function removeBackupChemLot(chemKey, idx) {
   setChemLotList(chemKey, lots);
   saveState();
   renderChem(computeAnalytics());
-  queueWriteSync(['inventory']);
+  queueInventoryLotSync(chemKey);
   showToast(`Đã xóa lô dự phòng ${removed}`);
 }
 
@@ -4994,7 +4995,7 @@ async function saveChemLotFromModal(mode) {
   saveState();
   closeModal();
   renderChem(computeAnalytics());
-  queueWriteSync(['inventory']);
+  queueInventoryLotSync(key);
 }
 
 function copyAllChemLots() {
@@ -5012,12 +5013,19 @@ function copyAllChemLots() {
 }
 
 function updateInv(key, val) {
-  state.inventory[key] = Math.max(0, Number(val) || 0);
+  const raw = String(val == null ? '' : val).trim();
+  const num = raw === '' ? NaN : parseFloat(raw);
+  if (isNaN(num) || num < 0) {
+    renderChem(computeAnalytics());
+    return showToast('Số lượng nhập không hợp lệ — giữ nguyên số cũ');
+  }
+  const cleanQty = Math.max(0, num);
+  state.inventory[key] = cleanQty;
   saveState();
   const item = CHEM_DEFS.find(c => c.key === key);
-  showToast('Đã cập nhật Tổng nhập ' + (item ? item.short : key));
+  showToast('Đã cập nhật Tổng nhập ' + (item ? item.short : key) + ' (chỉ ghi riêng món này)');
   renderChem(computeAnalytics());
-  queueWriteSync(['inventory']);
+  queueInventoryQtySync(key, cleanQty);
 }
 
 function copyChemSummary() {
@@ -6101,6 +6109,7 @@ function applyPendingJsonImport(alsoPushToSheet) {
   closeModal();
   renderCurrent();
   if (alsoPushToSheet) {
+    queueFullInventorySync();
     queueWriteSync(['visits', 'schedules', 'inventory', 'parking', 'recs', 'contacts']);
     showToast('Đã khôi phục JSON & đang đẩy lên Google Sheets!');
   } else {
@@ -6112,6 +6121,7 @@ function resetOriginalData() {
   if (!confirm('Xóa bộ nhớ đệm cục bộ trên máy này và tải lại dữ liệu sạch từ Google Sheets? (Dữ liệu trên Google Sheets KHÔNG bị xóa)')) return;
   localStorage.removeItem(STORAGE_KEY);
   saveOutboxMap({});
+  clearInvPatch();
   state = defaultState();
   saveState();
   renderCurrent();
@@ -6889,7 +6899,7 @@ function openSheetsConfigModal() {
     <h3 style="margin:0 0 8px;color:var(--navy)">🔐 Đồng bộ 2 chiều bảo mật</h3>
     <div style="margin-bottom:8px">${authNote}</div>
     <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:9px 10px;margin-bottom:10px;font-size:12px;color:#1E3A8A">
-      <strong>Chế độ riêng tư v72:</strong> Toàn bộ dữ liệu được đọc &amp; ghi qua cổng <code>/exec</code> kèm Mã bảo mật. Bạn có thể chuyển Google Sheet về <strong>Hạn chế (Chỉ mình tôi)</strong>; file HTML trên GitHub không lưu SĐT, địa chỉ khách hay link Sheet.
+      <strong>Chế độ riêng tư v73:</strong> Toàn bộ dữ liệu được đọc &amp; ghi qua cổng <code>/exec</code> kèm Mã bảo mật. Bạn có thể chuyển Google Sheet về <strong>Hạn chế (Chỉ mình tôi)</strong>; file HTML trên GitHub không lưu SĐT, địa chỉ khách hay link Sheet.
     </div>
     <div class="field">
       <label>Link Apps Script 2 chiều (/exec — chỉ lưu trên máy này)</label>
@@ -6912,7 +6922,7 @@ function openSheetsConfigModal() {
       </div>
     </div>` : ''}
     <details style="margin-bottom:10px">
-      <summary>Link CSV dự phòng (không cần nếu đã dùng Code.gs v72)</summary>
+      <summary>Link CSV dự phòng (không cần nếu đã dùng Code.gs v73)</summary>
       <div style="margin-top:8px">
         <div class="field"><label>Tab Ton_Kho_Hoa_Chat_Vat_Tu (CSV)</label><input type="url" id="scfg-inv" value="${esc(cfg.inventoryUrl || '')}"></div>
         <div class="field"><label>Tab Lich_Ca_Tang_Ca (CSV)</label><input type="url" id="scfg-sched" value="${esc(cfg.scheduleUrl || '')}"></div>
@@ -7049,7 +7059,56 @@ function saveOutbox(arr) {
   saveOutboxMap(m);
 }
 
-function buildWritePayload(sections) {
+function loadInvPatch() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(INV_PATCH_KEY) || '{}');
+    if (raw && typeof raw === 'object') {
+      return {
+        fullAll: !!raw.fullAll,
+        fullRev: Number(raw.fullRev) || 0,
+        items: (raw.items && typeof raw.items === 'object') ? raw.items : {}
+      };
+    }
+  } catch (e) {}
+  return { fullAll: false, fullRev: 0, items: {} };
+}
+function saveInvPatch(patch) {
+  try { localStorage.setItem(INV_PATCH_KEY, JSON.stringify(patch || { fullAll: false, fullRev: 0, items: {} })); } catch (e) {}
+}
+function clearInvPatch() {
+  saveInvPatch({ fullAll: false, fullRev: 0, items: {} });
+}
+function queueInventoryQtySync(chemKey, totalInVal) {
+  if (!chemKey) return;
+  const patch = loadInvPatch();
+  _writeSeq = Math.max(_writeSeq + 1, Date.now());
+  const cur = patch.items[chemKey] && typeof patch.items[chemKey] === 'object' ? patch.items[chemKey] : {};
+  cur.totalIn = Math.max(0, Number(totalInVal) || 0);
+  cur.qtyRev = _writeSeq;
+  patch.items[chemKey] = cur;
+  saveInvPatch(patch);
+  queueWriteSync(['inventory']);
+}
+function queueInventoryLotSync(chemKey) {
+  if (!chemKey) return;
+  const patch = loadInvPatch();
+  _writeSeq = Math.max(_writeSeq + 1, Date.now());
+  const cur = patch.items[chemKey] && typeof patch.items[chemKey] === 'object' ? patch.items[chemKey] : {};
+  cur.lot = getChemLotSheetStr(chemKey);
+  cur.lotRev = _writeSeq;
+  patch.items[chemKey] = cur;
+  saveInvPatch(patch);
+  queueWriteSync(['inventory']);
+}
+function queueFullInventorySync() {
+  const patch = loadInvPatch();
+  _writeSeq = Math.max(_writeSeq + 1, Date.now());
+  patch.fullAll = true;
+  patch.fullRev = _writeSeq;
+  saveInvPatch(patch);
+}
+
+function buildWritePayload(sections, invPatchSnap) {
   const A = computeAnalytics();
   const payload = withExecAuth({
     action: sections.length >= 5 ? 'sync_all' : 'sync_sections',
@@ -7067,14 +7126,39 @@ function buildWritePayload(sections) {
     }));
   }
   if (sections.includes('inventory')) {
-    payload.inventory = CHEM_DEFS.map(cd => ({
-      code: cd.code,
-      key: cd.key,
-      name: cd.name,
-      totalIn: Number(state.inventory[cd.key]) || 0,
-      used: Number(A.chemTotals[cd.key]) || 0,
-      lot: getChemLotSheetStr(cd.key)
-    }));
+    const invPatch = invPatchSnap || loadInvPatch();
+    if (invPatch.fullAll) {
+      payload.inventoryMode = 'full';
+      payload.inventory = CHEM_DEFS.map(cd => ({
+        code: cd.code,
+        key: cd.key,
+        name: cd.name,
+        totalIn: Number(state.inventory[cd.key]) || 0,
+        used: Number(A.chemTotals[cd.key]) || 0,
+        lot: getChemLotSheetStr(cd.key)
+      }));
+    } else {
+      payload.inventoryMode = 'patch';
+      const dirtyItems = invPatch.items || {};
+      payload.inventory = [];
+      Object.keys(dirtyItems).forEach(k => {
+        const entry = dirtyItems[k];
+        if (!entry || typeof entry !== 'object') return;
+        const cd = CHEM_DEFS.find(c => c.key === k);
+        if (!cd) return;
+        const row = { code: cd.code, key: cd.key, name: cd.name };
+        let hasField = false;
+        if (entry.qtyRev && Object.prototype.hasOwnProperty.call(entry, 'totalIn')) {
+          row.totalIn = Math.max(0, Number(entry.totalIn) || 0);
+          hasField = true;
+        }
+        if (entry.lotRev && Object.prototype.hasOwnProperty.call(entry, 'lot')) {
+          row.lot = String(entry.lot || '');
+          hasField = true;
+        }
+        if (hasField) payload.inventory.push(row);
+      });
+    }
   }
   if (sections.includes('schedules')) {
     payload.schedules = state.schedules.map(s => ({
@@ -7150,7 +7234,7 @@ async function testWriteApiUrl() {
         showToast('⚠️ Link OK nhưng SAI mã bảo mật API! Hãy nhập lại Token.');
       } else {
         const secTag = j.authEnabled ? '🔐 Đã bật mã bảo mật' : '⚠️ CHƯA bật mã bảo mật trên Code.gs';
-        showToast(`✅ Kết nối /exec OK (${j.version || 'v72'}) • ${secTag}`);
+        showToast(`✅ Kết nối /exec OK (${j.version || 'v73'}) • ${secTag}`);
       }
     } else if (txt.includes('accounts.google.com') || txt.includes('ServiceLogin')) {
       showToast('❌ Link chưa bật quyền "Anyone" (Bất kỳ ai)');
@@ -7164,6 +7248,7 @@ async function testWriteApiUrl() {
 
 function clearOutboxAndSync() {
   saveOutboxMap({});
+  clearInvPatch();
   closeModal();
   syncFromGoogleSheets(true);
 }
@@ -7189,10 +7274,11 @@ async function flushWriteQueue(isManual) {
     return false;
   }
 
+  const invPatchSnap = pending.includes('inventory') ? deepClone(loadInvPatch()) : null;
   const runOnce = async () => {
     _writeFlushing = true;
     try {
-      const payloadStr = JSON.stringify(buildWritePayload(pending));
+      const payloadStr = JSON.stringify(buildWritePayload(pending, invPatchSnap));
       setSyncBar('pending', `Đang ghi ${pending.length} mục lên Google Sheets...`);
       const res = await fetch(url, {
         method: 'POST',
@@ -7224,6 +7310,28 @@ async function flushWriteQueue(isManual) {
         }
       });
       saveOutboxMap(curAfter);
+      if (invPatchSnap) {
+        const curInv = loadInvPatch();
+        if (invPatchSnap.fullAll && (Number(curInv.fullRev) || 0) <= (Number(invPatchSnap.fullRev) || 0)) {
+          curInv.fullAll = false;
+          curInv.fullRev = 0;
+        }
+        Object.keys(invPatchSnap.items || {}).forEach(k => {
+          const sentIt = invPatchSnap.items[k];
+          const liveIt = curInv.items && curInv.items[k];
+          if (!sentIt || !liveIt) return;
+          if (sentIt.qtyRev && (Number(liveIt.qtyRev) || 0) <= (Number(sentIt.qtyRev) || 0)) {
+            delete liveIt.totalIn;
+            delete liveIt.qtyRev;
+          }
+          if (sentIt.lotRev && (Number(liveIt.lotRev) || 0) <= (Number(sentIt.lotRev) || 0)) {
+            delete liveIt.lot;
+            delete liveIt.lotRev;
+          }
+          if (!liveIt.qtyRev && !liveIt.lotRev) delete curInv.items[k];
+        });
+        saveInvPatch(curInv);
+      }
       if (!curAfter.contacts && state._contactsDirtyAt) { delete state._contactsDirtyAt; saveState(); }
       const now = new Date();
       const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
@@ -7261,6 +7369,7 @@ async function pushAllToGoogleSheets() {
   if (!confirm('Đẩy toàn bộ dữ liệu trên máy lên Google Sheets? (Các ô sửa tay trực tiếp trên Sheet chưa kéo về máy sẽ bị ghi đè theo bản trên máy)')) return;
   state._localRestoreHold = false;
   saveState();
+  queueFullInventorySync();
   saveOutbox(['parking', 'visits', 'schedules', 'inventory', 'recs', 'contacts']);
   await flushWriteQueue(true);
 }
@@ -8700,7 +8809,7 @@ async function syncAndRenameDriveViaExec(maxPdfs, maxImgs, syncCalendar, rescanL
   let json = null;
   try { json = JSON.parse(txt); } catch (_) {}
   if (!json || !json.ok) {
-    throw new Error((json && json.error) || 'Code.gs chưa bật cổng sync_and_rename_all (hãy cập nhật Code_v72_AutoAll.js và Triển khai lại)');
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng sync_and_rename_all (hãy cập nhật Code_v73_AutoAll.js và Triển khai lại)');
   }
   if (Array.isArray(json.files) && json.files.length) {
     indexDrivePdfFiles(json.files);
@@ -9441,7 +9550,7 @@ function executeAiAction(action, data) {
     state.inventory[cd.key] = newIn;
     saveState();
     renderCurrent();
-    queueWriteSync(['inventory']);
+    queueInventoryQtySync(cd.key, newIn);
     return { feedback: `Đã cập nhật Tổng nhập ${cd.short} (${cd.code}): ${curIn} → ${newIn} ${cd.unit} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
@@ -9456,7 +9565,7 @@ function executeAiAction(action, data) {
     setChemLotList(cd.key, lots.slice(1));
     saveState();
     renderCurrent();
-    queueWriteSync(['inventory']);
+    queueInventoryLotSync(cd.key);
     if (nextLot) {
       return { feedback: `Đã báo hết chai ${cd.short} (lô ${oldLot}) → tự chuyển sang lô mới ${nextLot} & đang đồng bộ Sheet.`, mapUrl: '' };
     }
@@ -9479,14 +9588,14 @@ function executeAiAction(action, data) {
       setChemLotList(cd.key, curLots);
       saveState();
       renderCurrent();
-      queueWriteSync(['inventory']);
+      queueInventoryLotSync(cd.key);
       return { feedback: `Đã lưu lô dự phòng ${lot} cho ${cd.short} (đang dùng: ${curLots[0]}) & đang đồng bộ Sheet.`, mapUrl: '' };
     }
     const rest = curLots.slice(1).filter(x => x.toLowerCase() !== lot.toLowerCase());
     setChemLotList(cd.key, [lot, ...rest]);
     saveState();
     renderCurrent();
-    queueWriteSync(['inventory']);
+    queueInventoryLotSync(cd.key);
     return { feedback: `Đã đặt lô đang dùng của ${cd.short} thành ${lot} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
