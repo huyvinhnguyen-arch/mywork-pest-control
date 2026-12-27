@@ -1398,7 +1398,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v66</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v67</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -4775,7 +4775,7 @@ function getAlertMonthKey(al) {
   if (/^\d{4}-\d{2}/.test(ds)) return ds.slice(0, 7);
   const mFull = ds.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   if (mFull) return `${mFull[3]}-${mFull[2].padStart(2, '0')}`;
-  const mShort = ds.match(/\d{1,2}\/(\d{1,2})/);
+  const mShort = ds.match(/\b\d{1,2}\/(\d{1,2})\b/);
   if (mShort) return `2026-${mShort[1].padStart(2, '0')}`;
   return '2026-12';
 }
@@ -5553,13 +5553,12 @@ async function syncFromGoogleSheets(isManual) {
       if (low.includes('hoihoi') || low.includes('bay gian')) return 'hoi';
       if (low.includes('lumnia compact') || low.includes('lumn compact')) return 'lmc';
       if (low.includes('cento')) return 'dcg';
-      if (low.includes('lumnia slim') || low.includes('lumn slim') || /ls[12]?/.test(low)) return 'ls';
+      if (low.includes('lumnia slim') || low.includes('lumn slim') || /\bls[12]?\b/.test(low)) return 'ls';
       return '';
     };
     const parseChemSummaryFallback = (summaryStr) => {
       const out = {};
-      String(summaryStr || '').split(/[•;,
-]+/).forEach(part => {
+      String(summaryStr || '').split(/[•;,\r\n]+/).forEach(part => {
         const m = part.trim().match(/^([^:]+):\s*([\d.,]+)/);
         if (!m) return;
         const k = resolveChemKeyByName(m[1]);
@@ -7436,8 +7435,7 @@ function applyScannedPdfItemsLocally(items) {
         if (q > 0) { cObj[k] = q; deductedKeys.add(k); }
       });
     } else if (it.chemSummary) {
-      String(it.chemSummary).split(/[•;,
-]+/).forEach(part => {
+      String(it.chemSummary).split(/[•;,\r\n]+/).forEach(part => {
         const m = part.trim().match(/^([^:]+):\s*([\d.,]+)/);
         if (!m) return;
         const codeUp = m[1].trim().toUpperCase();
