@@ -1398,7 +1398,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v64</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v66</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -5530,35 +5530,77 @@ async function syncFromGoogleSheets(isManual) {
   let newVisits = null;
 
   try {
-    // 1. Visits (CheckIn_CheckOut)
+    // Helper nhận diện mã hóa chất từ tên sản phẩm hoặc chuỗi tóm tắt (dùng chung cho CSV & PDF)
+    const resolveChemKeyByName = (rawName) => {
+      const s = String(rawName || '').trim();
+      if (!s) return '';
+      const low = normSearch(s);
+      for (const cd of CHEM_DEFS) {
+        if (normSearch(cd.name) === low || normSearch(cd.short) === low || cd.code.toLowerCase() === low || cd.key === low) return cd.key;
+      }
+      if (low.includes('bithor')) return 'bit';
+      if (low.includes('cyper')) return 'kcs';
+      if (low.includes('perado')) return 'pro';
+      if (low.includes('maxxthor')) return 'mxt';
+      if (low.includes('optigard')) return 'opc';
+      if (low.includes('advion')) return 'adv';
+      if (low.includes('maxforce')) return 'maa';
+      if (low.includes('rado')) return 'rdo';
+      if (low.includes('storm')) return 'sts';
+      if (low.includes('trapcoll') || low.includes('keo chuot')) return 'tpc';
+      if (low.includes('khay chuot nho') || low.includes('khay nho')) return 'ras';
+      if (low.includes('khay chuot lon') || low.includes('khay lon')) return 'ral';
+      if (low.includes('hoihoi') || low.includes('bay gian')) return 'hoi';
+      if (low.includes('lumnia compact') || low.includes('lumn compact')) return 'lmc';
+      if (low.includes('cento')) return 'dcg';
+      if (low.includes('lumnia slim') || low.includes('lumn slim') || /ls[12]?/.test(low)) return 'ls';
+      return '';
+    };
+    const parseChemSummaryFallback = (summaryStr) => {
+      const out = {};
+      String(summaryStr || '').split(/[•;,
+]+/).forEach(part => {
+        const m = part.trim().match(/^([^:]+):\s*([\d.,]+)/);
+        if (!m) return;
+        const k = resolveChemKeyByName(m[1]);
+        const q = parseVnNum(m[2]);
+        if (k && q > 0) out[k] = (out[k] || 0) + q;
+      });
+      return out;
+    };
+
+    // 1. Visits (CheckIn_CheckOut) — không phụ thuộc chữ "STT" vì Google Sheets GVIZ headers=0 xóa chữ ở cột kiểu số
     if (cfg.visitsUrl) {
       try {
         const rows = await fetchCSV(cfg.visitsUrl);
         const parsed = [];
-        let inDetail = false;
         for (const r of rows) {
-          if (r.length > 4 && r[0].trim() === 'STT' && r[1].includes('Ngày làm việc')) { inDetail = true; continue; }
-          if (!inDetail && r.length > 4 && r[0].trim() === 'STT' && r[4].includes('khách hàng')) { inDetail = true; continue; }
-          if (inDetail && r[0] && /^\d+$/.test(r[0].trim())) {
-            const id = parseInt(r[0].trim(), 10);
-            const ci = normTimeHHMM(r[8]);
-            const co = normTimeHHMM(r[9]);
-            const minVal = r[10] ? parseInt(String(r[10]).replace(/[^\d-]/g, ''), 10) : calcMinutes(ci, co);
-            parsed.push({
-              id,
-              d: normDateISO(r[1]),
-              s: (r[3] || '').includes('tối') ? 'T' : 'N',
-              n: (r[4] || '').trim(),
-              a: (r[5] || '').trim(),
-              sv: (r[7] || '').trim(),
-              i: ci,
-              o: co,
-              m: isNaN(minVal) ? calcMinutes(ci, co) : minVal,
-              f: (r[15] || '').trim(),
-              nt: (r[16] || '').trim(),
-              c: {}
-            });
-          }
+          if (r.length < 5) continue;
+          const sttStr = String(r[0] || '').trim();
+          if (!/^\d+$/.test(sttStr)) continue;
+          const dIso = normDateISO(r[1]);
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(dIso)) continue;
+          const siteName = String(r[4] || '').trim();
+          if (!siteName || /^[\d.,\s]+$/.test(siteName) || /^tổng/i.test(siteName)) continue;
+          const id = parseInt(sttStr, 10);
+          const ci = normTimeHHMM(r[8]);
+          const co = normTimeHHMM(r[9]);
+          const minVal = r[10] ? parseInt(String(r[10]).replace(/[^\d-]/g, ''), 10) : calcMinutes(ci, co);
+          parsed.push({
+            id,
+            d: dIso,
+            s: String(r[3] || '').toLowerCase().includes('tối') ? 'T' : 'N',
+            n: siteName,
+            a: String(r[5] || '').trim(),
+            sv: String(r[7] || '').trim(),
+            i: ci,
+            o: co,
+            m: isNaN(minVal) ? calcMinutes(ci, co) : minVal,
+            f: String(r[15] || '').trim(),
+            nt: String(r[16] || '').trim(),
+            _sumRaw: String(r[14] || '').trim(),
+            c: {}
+          });
         }
         if (parsed.length > 0) {
           newVisits = parsed;
@@ -5570,33 +5612,19 @@ async function syncFromGoogleSheets(isManual) {
     // 2. Chemicals detail (Chi_Tiet_Hoa_Chat)
     if (cfg.chemUrl && (newVisits || state.visits.length)) {
       try {
-        const keyMap = {
-          'Bithor Dual Action Insecticide': 'bit',
-          'Cyper Super 600EC': 'kcs',
-          'Perado 50EC': 'pro',
-          'Maxxthor': 'mxt',
-          'Optigard C Bait': 'opc',
-          'Advion Cockroach Gel': 'adv',
-          'Maxforce Quantum': 'maa',
-          'Rado Ruồi Xanh': 'rdo',
-          'Storm 0.005 % Block Bait (viên 20g)': 'sts',
-          'Storm 0.005% Block Bait (viên 20g)': 'sts',
-          'Keo Chuột Trapcoll ABS': 'tpc',
-          'Khay Chuột Nhỏ ABS': 'ras',
-          'Khay Chuột Lớn ABS': 'ral',
-          'Bẫy Gián HoiHoi': 'hoi',
-          'Bảng Keo Đèn Lumnia Compact': 'lmc',
-          'Bảng Keo Cento': 'dcg',
-          'Bảng Keo Đèn Lumnia Slim': 'ls'
-        };
         const rows = await fetchCSV(cfg.chemUrl);
         const targetVisits = newVisits || state.visits;
         targetVisits.forEach(v => { v.c = {}; });
         const vByFile = {};
+        const vByFileNorm = {};
         const vByDateShiftSite = {};
         const vByDateSite = {};
-        targetVisits.forEach(v => {
-          if (v.f) vByFile[v.f.trim()] = v;
+        const indexVisit = (v) => {
+          if (v.f) {
+            vByFile[v.f.trim()] = v;
+            const fn = normSearch(v.f);
+            if (fn && !vByFileNorm[fn]) vByFileNorm[fn] = v;
+          }
           const dKey = normDateISO(v.d);
           const nKey = normSearch(v.n);
           const sKey = v.s === 'T' ? 'T' : 'N';
@@ -5604,26 +5632,59 @@ async function syncFromGoogleSheets(isManual) {
             if (!vByDateShiftSite[`${dKey}|${sKey}|${nKey}`]) vByDateShiftSite[`${dKey}|${sKey}|${nKey}`] = v;
             if (!vByDateSite[`${dKey}|${nKey}`]) vByDateSite[`${dKey}|${nKey}`] = v;
           }
-        });
+        };
+        targetVisits.forEach(indexVisit);
+
         let chemLines = 0;
+        let maxVisitId = targetVisits.reduce((mx, v) => Math.max(mx, Number(v.id) || 0), 0);
         for (const r of rows) {
           if (!r[0] || !/^\d+$/.test(r[0].trim())) continue;
           const pname = (r[5] || '').trim();
-          const k = keyMap[pname];
+          const k = resolveChemKeyByName(pname);
           const qty = parseVnNum(r[9]);
           if (!k || qty <= 0) continue;
           const pf = (r[12] || '').trim();
+          const pfNorm = normSearch(pf);
           const dKey = normDateISO(r[1]);
           const sKey = String(r[2] || '').toLowerCase().includes('tối') ? 'T' : 'N';
-          const nKey = normSearch(r[3]);
-          const matchedVisit = (pf && vByFile[pf])
+          const siteRaw = String(r[3] || '').trim();
+          const nKey = normSearch(siteRaw);
+          let matchedVisit = (pf && (vByFile[pf] || vByFileNorm[pfNorm]))
             || vByDateShiftSite[`${dKey}|${sKey}|${nKey}`]
             || vByDateSite[`${dKey}|${nKey}`];
+          // Nếu có dòng hóa chất hợp lệ (vd XLPS không có PDF hoặc biên bản mới) chưa khớp visit nào -> tạo visit để KHÔNG BAO GIỜ mất số trừ kho!
+          if (!matchedVisit && /^\d{4}-\d{2}-\d{2}$/.test(dKey) && siteRaw) {
+            maxVisitId++;
+            matchedVisit = {
+              id: maxVisitId,
+              d: dKey,
+              s: sKey,
+              n: siteRaw,
+              a: '',
+              sv: /khong pdf/i.test(pfNorm) ? 'RT (XLPS)' : 'GP, RT',
+              i: '',
+              o: '',
+              m: 0,
+              f: pf || 'Từ Chi_Tiet_Hoa_Chat',
+              nt: /khong pdf/i.test(pfNorm) ? 'Xử lý phát sinh (không có file PDF) — chỉ trừ vật tư' : '',
+              c: {}
+            };
+            targetVisits.push(matchedVisit);
+            indexVisit(matchedVisit);
+          }
           if (matchedVisit) {
             matchedVisit.c[k] = (matchedVisit.c[k] || 0) + qty;
             chemLines++;
           }
         }
+        // Fallback bổ sung: nếu visit nào từ CheckIn_CheckOut có cột tóm tắt hóa chất mà chưa có dòng trong Chi_Tiet_Hoa_Chat
+        targetVisits.forEach(v => {
+          if ((!v.c || !Object.keys(v.c).length) && v._sumRaw) {
+            const parsedC = parseChemSummaryFallback(v._sumRaw);
+            if (Object.keys(parsedC).length) v.c = parsedC;
+          }
+          delete v._sumRaw;
+        });
         if (chemLines > 0) updatedParts.push(`${chemLines} dòng HC`);
       } catch (e) { failedParts.push('Chi tiết HC'); }
     }
@@ -7355,20 +7416,80 @@ async function scanNewPdfsViaExec(maxFiles) {
   return json;
 }
 
+function applyScannedPdfItemsLocally(items) {
+  if (!Array.isArray(items) || !items.length) return [];
+  const deductedKeys = new Set();
+  items.forEach(it => {
+    if (!it || !it.date || !it.site) return;
+    const dIso = normDateISO(it.date);
+    const sCode = it.shift === 'T' ? 'T' : 'N';
+    const fNorm = normSearch(it.fileName || '');
+    const sNorm = normSearch(it.site);
+    let existing = state.visits.find(v =>
+      (fNorm && normSearch(v.f) === fNorm) ||
+      (v.d === dIso && v.s === sCode && normSearch(v.n) === sNorm && (!it.inTime || v.i === it.inTime))
+    );
+    const cObj = {};
+    if (it.chemicals && typeof it.chemicals === 'object') {
+      Object.entries(it.chemicals).forEach(([k, val]) => {
+        const q = Number(val) || 0;
+        if (q > 0) { cObj[k] = q; deductedKeys.add(k); }
+      });
+    } else if (it.chemSummary) {
+      String(it.chemSummary).split(/[•;,
+]+/).forEach(part => {
+        const m = part.trim().match(/^([^:]+):\s*([\d.,]+)/);
+        if (!m) return;
+        const codeUp = m[1].trim().toUpperCase();
+        const cd = CHEM_DEFS.find(x => x.code.toUpperCase() === codeUp || x.key.toUpperCase() === codeUp || normSearch(x.short) === normSearch(m[1]));
+        const q = parseVnNum(m[2]);
+        if (cd && q > 0) { cObj[cd.key] = (cObj[cd.key] || 0) + q; deductedKeys.add(cd.key); }
+      });
+    }
+    if (existing) {
+      if (Object.keys(cObj).length) existing.c = cObj;
+      if (it.fileName) existing.f = it.fileName;
+      if (it.inTime) existing.i = it.inTime;
+      if (it.outTime) existing.o = it.outTime;
+      if (it.mins != null) existing.m = Number(it.mins) || calcMinutes(existing.i, existing.o);
+    } else {
+      const nextId = Math.max(0, ...state.visits.map(v => Number(v.id) || 0)) + 1;
+      state.visits.push({
+        id: it.stt ? Math.max(nextId, Number(it.stt)) : nextId,
+        d: dIso,
+        s: sCode,
+        n: it.site,
+        a: it.address || '',
+        sv: it.services || 'GP, RT',
+        i: it.inTime || '',
+        o: it.outTime || '',
+        m: it.mins != null ? Number(it.mins) : calcMinutes(it.inTime, it.outTime),
+        f: it.fileName || '',
+        nt: it.note || 'Tự động đọc PDF',
+        c: cObj
+      });
+    }
+  });
+  saveState();
+  renderCurrent();
+  return Array.from(deductedKeys);
+}
+
 async function triggerScanPdfsFromUi() {
   const btn = document.getElementById('scanPdfDriveBtn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang quét & đọc PDF trên Drive...'; }
   showToast('Đang quét thư mục Rentokil/PDF...');
   try {
     const r = await scanNewPdfsViaExec(5);
+    if (r.processed > 0) applyScannedPdfItemsLocally(r.items || []);
     await syncFromGoogleSheets(false);
     if (r.processed > 0) {
       const names = (r.items || []).map(x => x.site).join(', ');
-      showToast(`✅ Đã nhập ${r.processed} PDF mới${r.remaining ? ` (còn ${r.remaining} file)` : ''}: ${names}`);
+      showToast(`✅ Đã nhập ${r.processed} PDF & tự trừ kho${r.remaining ? ` (còn ${r.remaining} file)` : ''}: ${names}`);
     } else if (r.errors && r.errors.length) {
       showToast('⚠️ Lỗi đọc PDF: ' + r.errors[0]);
     } else {
-      showToast('✅ Không có file PDF mới nào chưa cập nhật!');
+      showToast('✅ Đã đồng bộ xong (không có file PDF mới chưa nhập)!');
     }
   } catch (err) {
     showToast('⚠️ ' + (err && err.message ? err.message : 'Lỗi quét PDF'));
@@ -7411,7 +7532,7 @@ async function fetchScheduleImageContentViaExec(fileId) {
   return json;
 }
 
-async function scanNewScheduleImagesViaExec(maxFiles, forceFileId, syncCalendar) {
+async function scanNewScheduleImagesViaExec(maxFiles, forceFileId, syncCalendar, rescanLatest) {
   const cfg = loadSheetsCfg();
   const url = normWriteUrl(cfg.writeUrl);
   if (!url) throw new Error('Chưa có link /exec');
@@ -7422,6 +7543,7 @@ async function scanNewScheduleImagesViaExec(maxFiles, forceFileId, syncCalendar)
     maxFiles: Math.min(6, Math.max(1, Number(maxFiles) || 4)),
     syncCalendar: syncCalendar !== false,
     forceFileId: forceFileId || '',
+    rescanLatest: rescanLatest !== false,
     apiKey: aiCfg.apiKey || '',
     model: aiCfg.model || 'gemini-2.5-flash'
   };
@@ -7435,7 +7557,7 @@ async function scanNewScheduleImagesViaExec(maxFiles, forceFileId, syncCalendar)
   let json = null;
   try { json = JSON.parse(txt); } catch (_) {}
   if (!json || !json.ok) {
-    throw new Error((json && json.error) || 'Code.gs chưa bật cổng scan_schedule_images (cần dán bản Code_v63_AutoAll.js và Triển khai lại)');
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng scan_schedule_images (cần dán bản Code_v65_AutoAll.js và Triển khai lại)');
   }
   return json;
 }
@@ -7443,19 +7565,25 @@ async function scanNewScheduleImagesViaExec(maxFiles, forceFileId, syncCalendar)
 async function triggerScanScheduleImagesFromUi(forceFileId) {
   const btn = document.getElementById('scanSchedImgBtn');
   if (btn) { btn.disabled = true; btn.textContent = '⏳ AI đang đọc ảnh lịch...'; }
-  showToast(forceFileId ? 'AI đang đọc lại ảnh lịch này...' : 'Đang quét ảnh lịch mới trên Drive...');
+  showToast(forceFileId ? 'AI đang đọc lại cặp ảnh lịch này...' : 'Đang quét & cập nhật ảnh lịch mới nhất...');
   try {
-    const r = await scanNewScheduleImagesViaExec(4, forceFileId || '', true);
+    const r = await scanNewScheduleImagesViaExec(4, forceFileId || '', true, true);
     await syncFromGoogleSheets(false);
     if (r.processed > 0) {
+      const firstDate = r.items && r.items[0] && r.items[0].date;
+      if (firstDate) {
+        ui.overviewDate = firstDate;
+        ui.workMonth = firstDate.slice(0, 7);
+        renderCurrent();
+      }
       const datesStr = (r.items || []).map(x => fmtDate(x.date)).join(', ');
       const calTotal = (r.items || []).reduce((s, x) => s + (Number(x.calEvents) || 0), 0);
-      showToast(`✅ Đã cập nhật ${r.processed} ảnh lịch (${datesStr})${calTotal ? ` • +${calTotal} lịch Calendar` : ''}`);
+      showToast(`✅ Đã cập nhật lịch ${datesStr} (${r.imageCount || r.processed} ảnh)${calTotal ? ` • +${calTotal} lịch Calendar` : ''}`);
       if (forceFileId) closeModal();
     } else if (r.errors && r.errors.length) {
       showToast('⚠️ Lỗi đọc ảnh: ' + r.errors[0]);
     } else {
-      showToast('✅ Không có ảnh lịch mới nào chưa cập nhật!');
+      showToast('✅ Không tìm thấy ảnh lịch nào trên Drive!');
     }
   } catch (err) {
     showToast('⚠️ ' + (err && err.message ? err.message : 'Lỗi quét ảnh lịch'));
@@ -7713,53 +7841,83 @@ function executeAiAction(action, data) {
 
   if (action === 'SCAN_PDFS') {
     const maxF = Math.min(8, Math.max(1, Number(data && data.maxFiles) || 5));
-    enqueueExecAsync(() => scanNewPdfsViaExec(maxF)).then(res => {
+    enqueueExecAsync(() => scanNewPdfsViaExec(maxF)).then(async res => {
       const items = Array.isArray(res.items) ? res.items : [];
       const errs = Array.isArray(res.errors) ? res.errors : [];
+      const deductedKeys = applyScannedPdfItemsLocally(items);
+      // Đồng bộ lại ngay với Sheet (đợi xong để đảm bảo Check-in & Chi tiết hóa chất khớp 100%)
+      await syncFromGoogleSheets(false);
+      const A = computeAnalytics();
       let msg = '';
       if (items.length > 0) {
-        msg = `📄 Đã đọc, đổi tên và cập nhật ${items.length} file PDF mới vào Sheet:\n` +
+        msg = `📄 Đã đọc, đổi tên, ghi Check-in & tự trừ kho ${items.length} file PDF mới:\n` +
           items.map((it, idx) => `${idx + 1}. ${it.site} (${fmtDate(it.date)}, ${it.inTime || '?'}–${it.outTime || '?'})${it.chemSummary ? ' • ' + it.chemSummary : ''}`).join('\n');
+        if (deductedKeys.length) {
+          const stockLines = deductedKeys.map(k => {
+            const cd = CHEM_DEFS.find(x => x.key === k);
+            if (!cd) return '';
+            const inp = Number(state.inventory[k]) || 0;
+            const used = Number(A.chemTotals[k]) || 0;
+            return `• ${cd.short}: đã dùng ${fmtNum(used)}${cd.unit} | còn ${fmtNum(inp - used)}${cd.unit}`;
+          }).filter(Boolean);
+          if (stockLines.length) msg += '\n🧪 Tồn kho sau khi trừ:\n' + stockLines.join('\n');
+        }
         if (res.remaining > 0) msg += `\n⏳ Còn ${res.remaining} file PDF nữa — nói "Quét tiếp PDF mới" để chạy đợt tiếp theo.`;
       } else {
-        msg = '✅ Thư mục Rentokil/PDF không có file PDF mới nào chưa cập nhật.';
+        msg = `✅ Đã đồng bộ xong dữ liệu Check-in (${state.visits.length} biên bản) và tự trừ kho hóa chất trên app. Hiện không còn file PDF mới nào chưa quét trên Drive.`;
       }
       if (errs.length) msg += '\n⚠️ Lỗi: ' + errs.slice(0, 3).join(' | ');
       aiAgent.messages.push({ role: 'bot', text: msg, mapUrl: '' });
-      syncFromGoogleSheets(false);
+      renderCurrent();
       if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
-      speakAiVietnamese(items.length > 0 ? `Đã tự động cập nhật xong ${items.length} biên bản PDF mới vào hệ thống.` : 'Không có file PDF mới nào cần cập nhật.');
+      speakAiVietnamese(items.length > 0 ? `Đã tự động cập nhật xong ${items.length} biên bản PDF mới và trừ kho hóa chất trên app.` : 'Đã đồng bộ xong toàn bộ biên bản PDF và tồn kho hóa chất trên app.');
     }).catch(err => {
       aiAgent.messages.push({ role: 'bot', text: '⚠️ Chưa quét được PDF mới: ' + err.message, mapUrl: '' });
       if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     });
-    return { feedback: 'Đang quét thư mục Rentokil/PDF và dùng AI đọc nội dung file mới...', mapUrl: '' };
+    return { feedback: 'Đang quét thư mục Rentokil/PDF, đọc hóa chất sử dụng và tự trừ tồn kho trên app...', mapUrl: '' };
   }
 
   if (action === 'SCAN_SCHEDULE_IMAGES') {
     const maxF = Math.min(6, Math.max(1, Number(data && data.maxFiles) || 4));
     const syncCal = data && data.syncCalendar === false ? false : true;
-    enqueueExecAsync(() => scanNewScheduleImagesViaExec(maxF, '', syncCal)).then(res => {
+    const rescan = !(data && data.rescanLatest === false);
+    enqueueExecAsync(() => scanNewScheduleImagesViaExec(maxF, '', syncCal, rescan)).then(res => {
       const items = Array.isArray(res.items) ? res.items : [];
       const errs = Array.isArray(res.errors) ? res.errors : [];
       let msg = '';
       if (items.length > 0) {
-        msg = `🖼️ Đã đọc và cập nhật ${items.length} ảnh lịch công việc mới:\n` +
-          items.map((it, idx) => `${idx + 1}. Ngày ${fmtDate(it.date)} (${it.shiftType}) — Ngày: ${it.dayCount || 0} điểm | Tối: ${it.nightCount || 0} điểm${it.calEvents ? ` • +${it.calEvents} lịch Calendar` : ''}`).join('\n');
+        msg = `🖼️ Đã đọc và cập nhật lịch từ ${res.imageCount || items.length} ảnh mới nhất:\n` +
+          items.map((it) => {
+            const parts = [`📅 Ngày ${fmtDate(it.date)} (${it.shiftType})`];
+            parts.push(`• Ca ngày (${it.dayCount || 0}): ${it.dt || 'Không có'}`);
+            parts.push(`• Ca tối (${it.nightCount || 0}): ${it.nt || 'Không có'}`);
+            if (it.calEvents) parts.push(`• Đã đồng bộ +${it.calEvents} sự kiện lên Google Calendar`);
+            if (it.filteredOut) parts.push(`• ${it.filteredOut}`);
+            return parts.join('\n');
+          }).join('\n\n');
         if (res.remaining > 0) msg += `\n⏳ Còn ${res.remaining} ảnh nữa — nói "Quét tiếp ảnh lịch" để xử lý nốt.`;
       } else {
-        msg = '✅ Thư mục Rentokil/Ảnh công việc hàng ngày không có ảnh mới nào chưa cập nhật.';
+        msg = '✅ Thư mục Rentokil/Ảnh công việc hàng ngày hiện chưa có ảnh nào để cập nhật.';
       }
       if (errs.length) msg += '\n⚠️ Lỗi: ' + errs.slice(0, 3).join(' | ');
       aiAgent.messages.push({ role: 'bot', text: msg, mapUrl: '' });
-      syncFromGoogleSheets(false);
+      syncFromGoogleSheets(false).then(() => {
+        if (items[0] && items[0].date) {
+          ui.overviewDate = items[0].date;
+          ui.workMonth = items[0].date.slice(0, 7);
+          renderCurrent();
+        }
+      });
       if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
-      speakAiVietnamese(items.length > 0 ? `Đã tự động cập nhật xong ${items.length} ảnh lịch công việc và đồng bộ lịch.` : 'Không có ảnh lịch mới nào cần cập nhật.');
+      const totalDay = items.reduce((s, x) => s + (x.dayCount || 0), 0);
+      const totalNight = items.reduce((s, x) => s + (x.nightCount || 0), 0);
+      speakAiVietnamese(items.length > 0 ? `Đã cập nhật xong lịch làm việc từ ảnh mới nhất: ${totalDay} điểm ca ngày và ${totalNight} điểm ca tối.` : 'Chưa tìm thấy ảnh lịch mới trên Drive.');
     }).catch(err => {
       aiAgent.messages.push({ role: 'bot', text: '⚠️ Chưa quét được ảnh lịch mới: ' + err.message, mapUrl: '' });
       if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
     });
-    return { feedback: 'Đang quét thư mục Ảnh công việc hàng ngày và lọc lịch của Vinh...', mapUrl: '' };
+    return { feedback: 'Đang tự động đọc ảnh công việc mới nhất (cả ca ngày & ca tối), lọc đúng phần của Vinh và cập nhật lịch...', mapUrl: '' };
   }
 
   if (action === 'VIEW_SCHEDULE_IMAGES') {
@@ -8230,8 +8388,8 @@ async function sendAiPrompt(userText, audio) {
       '- ADD_SCHEDULE {date,shift:"dt|nt",site} | REMOVE_SCHEDULE {date,shift:"dt|nt|all",site} (thêm hoặc hủy/xóa điểm khỏi lịch & đồng bộ Sheet)',
       '- CHECK_MAIL {mode:"all|rentokil",limit:12} (đọc Gmail mới nhất qua Apps Script & quét kho) | PLAN_ROUTE {date,shift:"dt|nt"} (phân tích lộ trình ngắn nhất có tính giờ hẹn cứng & km)',
       '- SCAN_PDFS {maxFiles:5} (tự động quét thư mục Rentokil/PDF trên Google Drive, dùng AI đọc nội dung PDF mới, đổi tên file chuẩn, ghi Check-in & trừ tồn kho hóa chất lên Sheet)',
-      '- SCAN_SCHEDULE_IMAGES {maxFiles:4, syncCalendar:true} (tự động quét thư mục Rentokil/Ảnh công việc hàng ngày trên Drive, dùng AI đọc ảnh lịch mới, lọc riêng các điểm có tên Vinh, cập nhật Lịch ca vào Sheet & tạo sự kiện Google Calendar)',
-      '- VIEW_SCHEDULE_IMAGES {limit:6, openLatest:false} (xem danh sách ảnh công việc mới nhất đã tải lên Drive; đặt openLatest:true nếu Vinh bảo "mở ngay ảnh lịch mới nhất")',
+      '- SCAN_SCHEDULE_IMAGES {maxFiles:4, syncCalendar:true, rescanLatest:true} (BẮT BUỘC dùng khi Vinh nói "cập nhật lịch làm việc ảnh mới nhất", "quét ảnh lịch", "đọc ảnh lịch mới", "đã up ảnh lịch" — tự đọc lại cặp ảnh ngày+tối mới nhất, lọc chuẩn tên Vinh, ghi đè Sheet & cập nhật Google Calendar; KHÔNG dùng VIEW_SCHEDULE_IMAGES hay SYNC_SHEETS thay thế!)',
+      '- VIEW_SCHEDULE_IMAGES {limit:6, openLatest:false} (CHỈ dùng khi Vinh muốn mở xem ảnh gốc mà KHÔNG yêu cầu cập nhật/quét/đọc lịch)',
       '- SAVE_CONTACT {site,manager,phone,addr,note} (lưu hoặc cập nhật SĐT quản lý cơ sở & đồng bộ Sheet)',
       '- OPEN_PDF {site, date:"YYYY-MM-DD", openNow:true/false, jumpToTab:true/false} (tìm đúng báo cáo PDF của 1 cơ sở, hiện nút Mở PDF trực tiếp và lọc đúng cơ sở đó ở tab Check-in)',
       '- OPEN_TAB {tab:"work|chem|recs|more|overview", subTab:"schedule|checkin|contacts|parking|qr|report", date:"YYYY-MM-DD", query:""}',
@@ -8314,6 +8472,21 @@ async function sendAiPrompt(userText, audio) {
     if (userAskedPdf && !botMsg.pdfVisitId) {
       const inferred = inferVisitFromPrompt(userText || out.transcript || '', reply, '');
       if (inferred) botMsg.pdfVisitId = inferred.id;
+    }
+
+    // Guard chắc chắn: nếu Vinh nói cập nhật/quét/đọc ảnh lịch mới nhất mà AI không trả SCAN_SCHEDULE_IMAGES (hoặc nhầm sang VIEW_SCHEDULE_IMAGES / SYNC_SHEETS) -> tự chạy luôn!
+    const spokenOrTyped = String(userText || out.transcript || '');
+    const userAskedUpdateSchedImg = /(cập\s*nhật|cap\s*nhat|quét|quet|đọc|doc|nhập|nhap|lấy|lay|đồng\s*bộ|dong\s*bo).*(ảnh|anh).*(lịch|lich|công\s*việc|cong\s*viec|làm\s*việc|lam\s*viec|mới|moi)|(cập\s*nhật|cap\s*nhat|quét|quet|đọc|doc).*(lịch|lich).*(ảnh|anh)|đã\s*up\s*ảnh|da\s*up\s*anh/i.test(spokenOrTyped);
+    const hasScanSchedAct = acts.some(a => a.action === 'SCAN_SCHEDULE_IMAGES');
+    if (userAskedUpdateSchedImg && !hasScanSchedAct) {
+      const rAuto = executeAiAction('SCAN_SCHEDULE_IMAGES', { maxFiles: 4, syncCalendar: true, rescanLatest: true });
+      if (rAuto.feedback) aiAgent.messages.push({ role: 'sys', text: '✅ ' + rAuto.feedback });
+    }
+    const userAskedUpdatePdf = /(cập\s*nhật|cap\s*nhat|quét|quet|đọc|doc|nhập|nhap|đồng\s*bộ|dong\s*bo|trừ\s*kho|tru\s*kho).*(pdf|báo\s*cáo\s*mới|bao\s*cao\s*moi|biên\s*bản\s*mới|bien\s*ban\s*moi)|đã\s*up\s*pdf|da\s*up\s*pdf/i.test(spokenOrTyped);
+    const hasScanPdfAct = acts.some(a => a.action === 'SCAN_PDFS');
+    if (userAskedUpdatePdf && !hasScanPdfAct) {
+      const rAutoPdf = executeAiAction('SCAN_PDFS', { maxFiles: 5 });
+      if (rAutoPdf.feedback) aiAgent.messages.push({ role: 'sys', text: '✅ ' + rAutoPdf.feedback });
     }
 
     if (isOpen() && !left) renderAiAgentModal();
