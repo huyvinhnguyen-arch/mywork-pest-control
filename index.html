@@ -1537,7 +1537,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v75</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v76</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -3187,6 +3187,21 @@ function renderOverview(A) {
     }
   }
 
+  const allTodayStops = dayPlan.items.concat(nightPlan.items);
+  const homeCfgOv = getHomeCfg();
+  const hasHomeAddr = !!(homeCfgOv.addr && homeCfgOv.addr.trim());
+  const ovAllMapUrl = allTodayStops.length
+    ? buildMultiStopMapsUrl(allTodayStops, hasHomeAddr ? { originQuery: homeCfgOv.addr, returnQuery: homeCfgOv.addr } : {})
+    : '';
+  const uaOv = navigator.userAgent || '';
+  const isAndDirectOv = /Android/i.test(uaOv) && !isAndroidWebView();
+  const ovNavHref = ovAllMapUrl ? (isAndDirectOv ? buildAndroidMapsIntent(ovAllMapUrl) : ovAllMapUrl) : '';
+  const ovMapBtnHtml = ovAllMapUrl ? `
+    <div style="margin-top:9px">
+      <a class="btn btn-teal btn-sm btn-block" data-native-map="${isAndDirectOv ? '1' : '0'}" style="text-decoration:none" href="${esc(ovNavHref)}" ${isAndDirectOv ? '' : 'onclick="return openMapSmart(this.href)"'}>🗺️ Mở cả tuyến hôm nay trên App Google Maps (${allTodayStops.length} điểm)</a>
+    </div>
+  ` : '';
+
   document.getElementById('tab-overview').innerHTML = `
     <div class="card today-card">
       <div class="card-title">
@@ -3195,6 +3210,7 @@ function renderOverview(A) {
       </div>
       ${routeSubHtml}
       ${todayStopsHtml}
+      ${ovMapBtnHtml}
       ${todayObj.no ? `<div class="muted" style="margin-top:7px">${esc(todayObj.no)}</div>` : ''}
     </div>
 
@@ -3422,9 +3438,12 @@ function cleanAddressForMaps(addr) {
   if (s && !/hà nội/i.test(s)) s += ', Hà Nội';
   return s;
 }
+function sanitizeMapQueryStr(s) {
+  return String(s || '').replace(/\s*\+\s*/g, ' ').replace(/\s+/g, ' ').trim();
+}
 function buildMapQuery(addr, siteName) {
-  const cleanName = cleanSchedSiteName(siteName || '');
-  const cleanAddr = cleanAddressForMaps(addr || '');
+  const cleanName = sanitizeMapQueryStr(cleanSchedSiteName(siteName || ''));
+  const cleanAddr = sanitizeMapQueryStr(cleanAddressForMaps(addr || ''));
   if (cleanName && cleanAddr) {
     // Nếu tên đã chứa địa chỉ thì không lặp lại
     if (normSearch(cleanName).includes(normSearch(cleanAddr.split(',')[0]))) return cleanAddr;
@@ -3741,19 +3760,28 @@ function optimizeRouteItems(locs, startCoord, endCoord) {
 
 function buildMultiStopMapsUrl(orderedItems, opts) {
   opts = opts || {};
-  const valid = orderedItems.filter(x => x.q);
+  const valid = (Array.isArray(orderedItems) ? orderedItems : [])
+    .map(x => {
+      if (!x) return null;
+      const q = sanitizeMapQueryStr(x.q || buildMapQuery(x.addr || '', x.raw || x.name || ''));
+      return q ? { ...x, q } : null;
+    })
+    .filter(Boolean);
   if (!valid.length) return '';
-  const originQ = String(opts.originQuery || '').trim();
-  const returnQ = String(opts.returnQuery || '').trim();
+  const originQ = sanitizeMapQueryStr(opts.originQuery || '');
+  const returnQ = sanitizeMapQueryStr(opts.returnQuery || '');
 
   if (!originQ && !returnQ && valid.length === 1) {
-    return buildGoogleMapsUrl(valid[0].addr, valid[0].raw);
+    return buildGoogleMapsUrl(valid[0].addr, valid[0].raw || valid[0].name);
   }
-  const dest = encodeURIComponent(returnQ || valid[valid.length - 1].q);
-  const wpsList = returnQ ? valid : valid.slice(0, -1);
-  const wps = wpsList.map(x => encodeURIComponent(x.q)).join('|');
-  let url = `https://www.google.com/maps/dir/?api=1&destination=${dest}`;
+  const destRaw = returnQ || valid[valid.length - 1].q;
+  let wpsList = returnQ ? valid.slice() : valid.slice(0, -1);
+  // Google Maps Mobile hỗ trợ tối đa 9 điểm dừng trung gian (+ điểm đi + điểm đến = 11 điểm)
+  if (wpsList.length > 9) wpsList = wpsList.slice(0, 9);
+  const wps = wpsList.map(x => encodeURIComponent(x.q)).join('%7C');
+  let url = 'https://www.google.com/maps/dir/?api=1';
   if (originQ) url += `&origin=${encodeURIComponent(originQ)}`;
+  url += `&destination=${encodeURIComponent(destRaw)}`;
   if (wps) url += `&waypoints=${wps}`;
   url += '&travelmode=driving';
   return url;
@@ -3807,7 +3835,7 @@ function openOptimizedRouteModal(d, field, useHomeLoop) {
         ${isHomeLoop ? `<div style="padding:5px 0 0;font-size:12px;color:#0F766E;font-weight:700">🏠 Về nhà: ${esc(home.addr)}${returnKm != null ? ` • +${fmtNum(returnKm, 1)} km` : ''}</div>` : ''}
       </div>
       <div class="btn-row" style="margin-bottom:8px">
-        <a class="btn btn-teal" style="flex:1;text-decoration:none" href="${esc(multiUrl)}" target="_blank" rel="noopener">🛵 Mở cả tuyến trên Google Maps</a>
+        <a class="btn btn-teal" data-native-map="${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '1' : '0'}" style="flex:1;text-decoration:none" href="${esc(getDirectMapHref(multiUrl))}" ${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '' : 'onclick="return openMapSmart(this.href)"'}>🗺️ Mở cả tuyến trên App Google Maps (${ordered.length} điểm)</a>
       </div>
       <div class="btn-row">
         <button class="btn btn-primary btn-sm" style="flex:1" onclick="applyOptimizedRouteOrder()">Lưu thứ tự này vào Lịch</button>
@@ -3850,26 +3878,41 @@ function buildGoogleMapsUrl(addr, fallbackName) {
   return q ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(q) + '&travelmode=driving' : '';
 }
 
+function isNativeMapSchemeUrl(url) {
+  return /^(?:intent:|google\.navigation:|geo:|comgooglemaps:)/i.test(String(url || '').trim());
+}
+
 function parseMapsUrlParams(url) {
   try {
-    const u = new URL(url);
-    return {
-      dest: (u.searchParams.get('destination') || '').trim(),
-      waypoints: (u.searchParams.get('waypoints') || '').trim()
-    };
+    const raw = String(url || '').trim();
+    if (isNativeMapSchemeUrl(raw)) return { origin: '', dest: '', waypoints: '', stopCount: 0, isMulti: /waypoints=/i.test(raw) };
+    const u = new URL(raw);
+    const origin = (u.searchParams.get('origin') || '').trim();
+    const dest = (u.searchParams.get('destination') || '').trim();
+    const waypoints = (u.searchParams.get('waypoints') || '').trim();
+    const wpCount = waypoints ? waypoints.split('|').filter(Boolean).length : 0;
+    const isMulti = wpCount > 0 || !!(origin && dest);
+    const stopCount = wpCount > 0 ? (wpCount + (origin && normSearch(origin) === normSearch(dest) ? 0 : 1)) : (dest ? 1 : 0);
+    return { origin, dest, waypoints, wpCount, stopCount, isMulti };
   } catch (e) {
-    return { dest: '', waypoints: '' };
+    return { origin: '', dest: '', waypoints: '', wpCount: 0, stopCount: 0, isMulti: false };
   }
 }
 
 function buildAndroidMapsIntent(url) {
   try {
-    const clean = String(url || '').trim();
+    const cleanRaw = String(url || '').trim();
+    if (!cleanRaw) return '';
+    // KHÔNG bao giờ bọc chồng 2 lần nếu đã là intent:/google.navigation:/geo:
+    if (isNativeMapSchemeUrl(cleanRaw)) return cleanRaw;
+    // Đảm bảo không còn ký tự '|' thô gây lỗi parser Android Intent
+    const clean = cleanRaw.replace(/\|/g, '%7C');
     const info = parseMapsUrlParams(clean);
-    if (info.dest && !info.waypoints) {
-      // 1 điểm: dùng giao thức google.navigation: mode=l (xe máy) -> ép Android mở thẳng app Google Maps, KHÔNG mở Chrome Custom Tab
+    if (info.dest && !info.waypoints && !info.origin) {
+      // 1 điểm duy nhất: mở thẳng dẫn đường xe máy (mode=l) trong App Google Maps
       return 'google.navigation:q=' + encodeURIComponent(info.dest) + '&mode=l';
     }
+    // Nhiều điểm / cả tuyến: ép mở thẳng gói com.google.android.apps.maps với ĐỦ toàn bộ điểm dừng!
     const noProto = clean.replace(/^https?:\/\//i, '');
     return 'intent://' + noProto + '#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.google.android.apps.maps;S.browser_fallback_url=' + encodeURIComponent(clean) + ';end';
   } catch (e) {
@@ -3884,6 +3927,7 @@ function buildGeoMapUri(url) {
 
 function getDirectMapHref(url) {
   if (!url) return '';
+  if (isNativeMapSchemeUrl(url)) return url;
   const ua = navigator.userAgent || '';
   if (/Android/i.test(ua) && !isAndroidWebView()) {
     return buildAndroidMapsIntent(url);
@@ -3893,16 +3937,35 @@ function getDirectMapHref(url) {
 
 function openMapSmart(url) {
   if (!url) return false;
+  const raw = String(url).trim();
+  if (isNativeMapSchemeUrl(raw)) {
+    window.location.href = raw;
+    return false;
+  }
+  const cleanUrl = raw.replace(/\|/g, '%7C');
   const ua = navigator.userAgent || '';
   const isAndroid = /Android/i.test(ua);
   const isIOS = /iPhone|iPad|iPod/i.test(ua);
 
   if (isAndroidWebView()) {
     try {
-      const info = parseMapsUrlParams(url);
+      const info = parseMapsUrlParams(cleanUrl);
+      const intentUrl = buildAndroidMapsIntent(cleanUrl);
+      if (info.isMulti) {
+        window._mapOpts = [intentUrl, cleanUrl];
+        window._mapAddr = [info.origin, ...(info.waypoints ? info.waypoints.split('|') : []), info.dest].filter(Boolean).join(' -> ');
+        openModal(`
+          <h3 style="margin:0 0 6px;color:var(--navy)">🛵 Mở cả tuyến trên App Maps</h3>
+          <div class="muted" style="margin-bottom:10px">${esc(window._mapAddr)}</div>
+          <button class="btn btn-teal btn-block" style="margin-bottom:8px" onclick="window.location.href=window._mapOpts[0]">Mở thẳng App Google Maps (đủ tất cả điểm)</button>
+          <button class="btn btn-outline btn-block" style="margin-bottom:8px" onclick="window.location.href=window._mapOpts[1]">Mở bản trình duyệt web</button>
+          <button class="btn btn-outline btn-block" onclick="copyText(window._mapAddr)">Copy danh sách tuyến</button>
+        `);
+        return false;
+      }
       const q = info.dest || '';
       const e = encodeURIComponent(q);
-      window._mapOpts = ['google.navigation:q=' + e + '&mode=l', 'geo:0,0?q=' + e, url];
+      window._mapOpts = ['google.navigation:q=' + e + '&mode=l', 'geo:0,0?q=' + e, cleanUrl];
       window._mapAddr = q;
       openModal(`
         <h3 style="margin:0 0 6px;color:var(--navy)">Mở bản đồ</h3>
@@ -3916,26 +3979,30 @@ function openMapSmart(url) {
   }
 
   if (isAndroid) {
-    window.location.href = buildAndroidMapsIntent(url);
+    window.location.href = buildAndroidMapsIntent(cleanUrl);
     return false;
   }
 
   if (isIOS) {
-    window.location.href = url;
+    window.location.href = cleanUrl;
     return false;
   }
 
-  if (!window.open(url, '_blank', 'noopener')) {
-    window.location.href = url;
+  if (!window.open(cleanUrl, '_blank', 'noopener')) {
+    window.location.href = cleanUrl;
   }
   return false;
 }
 document.addEventListener('click', e => {
-  const a = e.target.closest && e.target.closest('a[href*="google.com/maps"]');
+  const a = e.target.closest && e.target.closest('a[href]');
   if (!a) return;
+  const rawHref = (a.getAttribute('href') || '').trim();
+  // Cho phép link intent://, google.navigation:, geo: nhảy thẳng sang App Google Maps mà KHÔNG bị chặn hay bọc trùng!
+  if (isNativeMapSchemeUrl(rawHref) || a.dataset.nativeMap === '1') return;
+  if (!rawHref.includes('google.com/maps')) return;
   e.preventDefault();
   e.stopPropagation();
-  openMapSmart(a.href);
+  openMapSmart(rawHref);
 }, true);
 
 function findContactRecord(companyName) {
@@ -8758,11 +8825,15 @@ function renderAiAgentModal() {
     if (m.mapUrl) {
       const uaNow = navigator.userAgent || '';
       const isAndDirect = /Android/i.test(uaNow) && !isAndroidWebView();
+      const mInfo = parseMapsUrlParams(m.mapUrl);
       const navHref = isAndDirect ? buildAndroidMapsIntent(m.mapUrl) : m.mapUrl;
-      const geoHref = isAndDirect ? buildGeoMapUri(m.mapUrl) : '';
+      const geoHref = (isAndDirect && !mInfo.isMulti) ? buildGeoMapUri(m.mapUrl) : '';
+      const btnLabel = mInfo.isMulti
+        ? `🗺️ Mở cả tuyến trên App Maps${mInfo.stopCount > 1 ? ` (${mInfo.stopCount} điểm)` : ''}`
+        : '🛵 Dẫn đường xe máy (App Maps)';
       extra = `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
-        <a class="btn btn-teal btn-sm" style="text-decoration:none;flex:1" href="${esc(navHref)}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'}>🛵 Dẫn đường xe máy (App Maps)</a>
-        ${geoHref ? `<a class="btn btn-outline btn-sm" style="text-decoration:none" href="${esc(geoHref)}" title="Xem điểm trên ứng dụng Google Maps">📍 Xem ghim</a>` : ''}
+        <a class="btn btn-teal btn-sm" data-native-map="${isAndDirect ? '1' : '0'}" style="text-decoration:none;flex:1" href="${esc(navHref)}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'}>${btnLabel}</a>
+        ${geoHref ? `<a class="btn btn-outline btn-sm" data-native-map="1" style="text-decoration:none" href="${esc(geoHref)}" title="Xem điểm trên ứng dụng Google Maps">📍 Xem ghim</a>` : ''}
       </div>`;
     }
     if (m.pdfVisitId) {
@@ -9733,8 +9804,10 @@ async function planSmartRouteForDay(dateIso, field, opts) {
   const d = (dateIso && /^\d{4}-\d{2}-\d{2}$/.test(dateIso)) ? dateIso : getTodayISO();
   const sc = state.schedules.find(x => x.d === d);
   if (!sc) return null;
-  const f = field === 'nt' ? 'nt' : 'dt';
-  const locs = splitLocations(sc[f]).filter(cleanSchedSiteName);
+  const f = (field === 'nt' || field === 'all') ? field : 'dt';
+  const locs = (f === 'all')
+    ? splitLocations(sc.dt).concat(splitLocations(sc.nt)).filter(cleanSchedSiteName)
+    : splitLocations(sc[f]).filter(cleanSchedSiteName);
   if (!locs.length) return { d, field: f, items: [], totalKm: 0, totalTravelMin: 0 };
 
   const home = getHomeCfg();
@@ -9882,13 +9955,22 @@ function executeAiAction(action, data) {
   }
 
   if (action === 'OPEN_ROUTE') {
-    const s = state.schedules.find(x => x.d === (data.date || getTodayISO()));
-    const locs = s ? splitLocations(s[data.shift === 'nt' ? 'nt' : 'dt']).filter(cleanSchedSiteName) : [];
-    if (!locs.length) return { feedback: 'Ca này chưa có điểm nào.', mapUrl: '' };
+    const d = (data && data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date)) ? data.date : getTodayISO();
+    const s = state.schedules.find(x => x.d === d);
+    if (!s) return { feedback: `Ngày ${fmtDate(d)} chưa có lịch điểm nào.`, mapUrl: '' };
+    const shReq = String((data && data.shift) || 'all').toLowerCase();
+    const dayL = splitLocations(s.dt).filter(cleanSchedSiteName);
+    const nightL = splitLocations(s.nt).filter(cleanSchedSiteName);
+    let orderedStops = [];
+    if (shReq === 'dt') orderedStops = getTodayOrderedStops(d, dayL, 'dt').items;
+    else if (shReq === 'nt') orderedStops = getTodayOrderedStops(d, nightL, 'nt').items;
+    else orderedStops = getTodayOrderedStops(d, dayL, 'dt').items.concat(getTodayOrderedStops(d, nightL, 'nt').items);
+    if (!orderedStops.length) return { feedback: 'Ca này chưa có điểm nào.', mapUrl: '' };
     const home = getHomeCfg();
-    const mapUrl = buildMultiStopMapsUrl(optimizeRouteItems(locs, home.coord, null));
-    setTimeout(() => openMapSmart(mapUrl), 900);
-    return { feedback: `Mở tuyến ${locs.length} điểm trên Google Maps`, mapUrl };
+    const hasHome = !!(home.addr && home.addr.trim());
+    const mapUrl = buildMultiStopMapsUrl(orderedStops, hasHome ? { originQuery: home.addr, returnQuery: home.addr } : {});
+    setTimeout(() => openMapSmart(mapUrl), 350);
+    return { feedback: `Đang mở App Google Maps với cả tuyến ${orderedStops.length} điểm (${fmtDate(d)})`, mapUrl };
   }
 
   if (action === 'CALL') {
@@ -10096,7 +10178,8 @@ function executeAiAction(action, data) {
 
   if (action === 'SAVE_ROUTE_ORDER') {
     const d = (data && data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date)) ? data.date : getTodayISO();
-    const f = (data && data.shift === 'nt') ? 'nt' : 'dt';
+    const reqSh = String((data && data.shift) || '').toLowerCase();
+    const f = (reqSh === 'nt' || reqSh === 'all') ? reqSh : 'dt';
     const sc = state.schedules.find(x => x.d === d);
     if (!sc) return { feedback: `Không tìm thấy lịch ngày ${fmtDate(d)} để sắp xếp.`, mapUrl: '' };
     const reqSites = Array.isArray(data && data.sites) ? data.sites.map(x => String(x || '').trim()).filter(Boolean) : [];
@@ -10160,7 +10243,7 @@ function executeAiAction(action, data) {
         aiAgent.messages.push({ role: 'bot', text: `Ngày ${fmtDate(d)} không có điểm nào trong ${f === 'nt' ? 'ca tối' : 'ca ngày'}.`, mapUrl: '' });
       } else {
         const lines = [
-          `🗺️ Lộ trình tối ưu ${f === 'nt' ? 'ca tối' : 'ca ngày'} (${fmtDate(d)}) • ~${fmtNum(plan.totalKm, 1)} km • chạy xe ~${plan.totalTravelMin}p:`,
+          `🗺️ Lộ trình tối ưu ${f === 'all' ? 'cả ngày + tối' : (f === 'nt' ? 'ca tối' : 'ca ngày')} (${fmtDate(d)}) • ~${fmtNum(plan.totalKm, 1)} km • chạy xe ~${plan.totalTravelMin}p:`,
           `🏁 Xuất phát: ${srcLbl}`,
           ...plan.items.map((it, idx) => {
             const kmTag = it.legKm != null ? ` • +${fmtNum(it.legKm, 1)}km` : ' • (chưa rõ km)';
@@ -10173,8 +10256,10 @@ function executeAiAction(action, data) {
         if (plan.unknownLegs > 0) {
           lines.push(`ℹ️ Có ${plan.unknownLegs} chặng chưa có tọa độ sẵn (Google Maps vẫn dẫn đường chính xác khi bấm nút bên dưới).`);
         }
-        saveAiRoutePlan(d, f, plan);
-        window._lastOptRoute = { d, field: f, ordered: plan.items };
+        if (f !== 'all') {
+          saveAiRoutePlan(d, f, plan);
+          window._lastOptRoute = { d, field: f, ordered: plan.items };
+        }
         if (ui.tab === 'overview') renderOverview(computeAnalytics());
         aiAgent.messages.push({ role: 'bot', text: lines.join('\n'), mapUrl: plan.mapUrl || '' });
         aiAgent.messages.push({ role: 'sys', text: '✅ Đã tự cập nhật thứ tự tuyến đường này lên trang Tổng quan! Bạn có thể bấm nút Bản đồ để đi cả tuyến, hoặc nói "Lưu thứ tự này vào lịch".' });
@@ -10662,7 +10747,7 @@ async function sendAiPrompt(userText, audio) {
       'Trả lời tiếng Việt tự nhiên, ngắn gọn (sẽ được đọc thành tiếng). Trả lời được mọi chủ đề kiến thức chung lẫn dữ liệu công việc bên dưới. KHÔNG bịa số liệu/địa chỉ/SĐT; không chắc thì nói rõ. Liều pha hóa chất phải theo nhãn. Hiểu cách nói tắt, không dấu và câu nối tiếp.',
       'BẮT BUỘC trả về JSON thuần: {"transcript":"lời người dùng nếu là âm thanh","reply":"...","actions":[{"action":"...","data":{}}]}. Không có lệnh thì actions=[].',
       'DANH SÁCH ACTIONS:',
-      '- OPEN_MAP {site,address} | OPEN_ROUTE {date,shift:"dt|nt"} | CALL {site}',
+      '- OPEN_MAP {site,address} | OPEN_ROUTE {date,shift:"dt|nt|all"} (nhảy thẳng sang App Google Maps với ĐỦ tất cả điểm dừng của cả tuyến) | CALL {site}',
       '- SITE_INFO {site} (xem thời tiết & giao thông; để site rỗng nếu hỏi điểm sắp đến; reply chỉ nói đang kiểm tra)',
       '- START_TIMER {site,date,shift:"dt|nt"} (bắt đầu bấm giờ 1 điểm hoặc để site rỗng cho điểm tiếp theo)',
       '- STOP_TIMER {openCheckin:true/false} (dừng đồng hồ đang chạy) | RESET_TIMER {date}',
@@ -10671,7 +10756,7 @@ async function sendAiPrompt(userText, audio) {
       '- FINISH_BOTTLE {code} (báo hết chai hóa chất đang dùng -> tự chuyển lô dự phòng lên làm lô chính & đồng bộ Sheet)',
       '- ADD_CHEM_LOT {code,lot,mode:"backup|replace"} (thêm số lô dự phòng hoặc thay lô đang dùng cho hóa chất & đồng bộ Sheet)',
       '- ADD_SCHEDULE {date,shift:"dt|nt",site} | REMOVE_SCHEDULE {date,shift:"dt|nt|all",site,confirmAll:false} (thêm hoặc hủy/xóa điểm khỏi lịch; CHỈ đặt confirmAll:true khi Vinh nói rõ "xóa tất cả")',
-      '- CHECK_MAIL {mode:"all|rentokil",limit:12} (đọc Gmail mới nhất qua Apps Script & quét kho) | SAVE_ROUTE_ORDER {date,shift:"dt|nt",sites:["Tên điểm 1","Tên điểm 2"]} (lưu thứ tự đi điểm theo ý Vinh hoặc lưu lại tuyến vừa tối ưu lên trang Tổng quan & Sheet) | PLAN_ROUTE {date,shift:"dt|nt",origin:"nhà",returnHome:true/false} (phân tích lộ trình ngắn nhất có tính giờ hẹn cứng & km thực tế; nếu Vinh nói xuất phát từ nhà hoặc địa chỉ cụ thể thì điền origin; đặt returnHome:true nếu Vinh bảo kết thúc ở nhà/về nhà; reply ngắn gọn đang tính lộ trình, KHÔNG tự bịa số km trong reply)',
+      '- CHECK_MAIL {mode:"all|rentokil",limit:12} (đọc Gmail mới nhất qua Apps Script & quét kho) | SAVE_ROUTE_ORDER {date,shift:"dt|nt",sites:["Tên điểm 1","Tên điểm 2"]} (lưu thứ tự đi điểm theo ý Vinh hoặc lưu lại tuyến vừa tối ưu lên trang Tổng quan & Sheet) | PLAN_ROUTE {date,shift:"dt|nt|all",origin:"nhà",returnHome:true/false} (phân tích lộ trình ngắn nhất có tính giờ hẹn cứng & km thực tế; nếu Vinh nói xuất phát từ nhà hoặc địa chỉ cụ thể thì điền origin; đặt returnHome:true nếu Vinh bảo kết thúc ở nhà/về nhà; reply ngắn gọn đang tính lộ trình, KHÔNG tự bịa số km trong reply)',
       '- SYNC_RENAME_DRIVE {maxPdfs:5, maxImgs:4, syncCalendar:true, rescanLatest:false} (DÙNG KHI Vinh nói "đã tải ảnh và PDF lên Drive", "đổi tên file đồng bộ", "cập nhật cả ảnh lẫn PDF" — tự quét cả thư mục Ảnh công việc & thư mục PDF, đổi tên chuẩn ngày-tháng-năm - tên cơ sở (DD-MM-YYYY - Tên cơ sở) đồng bộ khớp nhau, cập nhật Sheet, tồn kho & Calendar)',
       '- SCAN_PDFS {maxFiles:5} (tự động quét thư mục Rentokil/PDF trên Google Drive, dùng AI đọc nội dung PDF mới, đổi tên file chuẩn, ghi Check-in & trừ tồn kho hóa chất lên Sheet)',
       '- SCAN_SCHEDULE_IMAGES {maxFiles:4, syncCalendar:true, rescanLatest:true} (BẮT BUỘC dùng khi Vinh nói "cập nhật lịch làm việc ảnh mới nhất", "quét ảnh lịch", "đọc ảnh lịch mới", "đã up ảnh lịch" — tự đọc lại cặp ảnh ngày+tối mới nhất, lọc chuẩn tên Vinh, ghi đè Sheet & cập nhật Google Calendar; KHÔNG dùng VIEW_SCHEDULE_IMAGES hay SYNC_SHEETS thay thế!)',
