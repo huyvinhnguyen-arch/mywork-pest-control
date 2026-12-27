@@ -1537,7 +1537,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v79</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v80</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -2432,6 +2432,32 @@ const INITIAL_RECS = [{"id":1,"cat":"Vệ sinh","t":"Thu gom rác thải & đậ
 const INITIAL_CONTACTS = {};
 
 const REC_CATEGORIES = ['Vệ sinh', 'Chuột', 'Gián', 'Côn trùng bay', 'Kiến', 'An toàn'];
+function getAllRecCategories() {
+  const list = REC_CATEGORIES.slice();
+  const seen = new Set(list.map(c => normSearch(c)));
+  (state && Array.isArray(state.recs) ? state.recs : []).forEach(r => {
+    const c = String((r && r.cat) || '').trim();
+    if (!c) return;
+    const k = normSearch(c);
+    if (!seen.has(k)) { seen.add(k); list.push(c); }
+  });
+  return list;
+}
+function resolveRecCategoryName(rawCat) {
+  const s = String(rawCat || '').trim();
+  if (!s) return 'Vệ sinh';
+  const low = normSearch(s);
+  if (low === 've sinh' || low.includes('ve sinh')) return 'Vệ sinh';
+  if (low === 'chuot' || low.includes('chuot')) return 'Chuột';
+  if (low === 'gian' || low.includes('gian')) return 'Gián';
+  if (low === 'ct bay' || low.includes('con trung bay') || low.includes('ruoi') || low.includes('muoi')) return 'Côn trùng bay';
+  if (low === 'kien' || low.includes('kien')) return 'Kiến';
+  if (low === 'an toan' || low.includes('an toan') || low.includes('cach ly')) return 'An toàn';
+  // Kiểm tra trùng với nhóm tùy chỉnh đang có
+  const existing = getAllRecCategories().find(c => normSearch(c) === low);
+  if (existing) return existing;
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 const QR_CATALOG_URL_KEY = 'rentokil_vinh_qr_catalog_url_v1';
 const DEFAULT_QR_CATALOG_URL = './qr_catalog.json';
@@ -5586,19 +5612,20 @@ function renderRecs() {
   const baseForCounts = state.recs.filter(r => ui.recFilter === 'all' || r.cat === ui.recFilter);
   const totalTicked = ui.recVenues.length + ui.recZones.length;
 
+  const allCats = getAllRecCategories();
   const countByCat = {};
-  REC_CATEGORIES.forEach(c => { countByCat[c] = 0; });
-  state.recs.forEach(r => { countByCat[r.cat] = (countByCat[r.cat] || 0) + 1; });
+  allCats.forEach(c => { countByCat[c] = 0; });
+  state.recs.forEach(r => {
+    const c = String(r.cat || 'Vệ sinh').trim();
+    countByCat[c] = (countByCat[c] || 0) + 1;
+  });
 
-  const tabItems = [
-    ['all', `Tất cả (${state.recs.length})`],
-    ['Vệ sinh', `Vệ sinh (${countByCat['Vệ sinh'] || 0})`],
-    ['Chuột', `Chuột (${countByCat['Chuột'] || 0})`],
-    ['Gián', `Gián (${countByCat['Gián'] || 0})`],
-    ['Côn trùng bay', `CT Bay (${countByCat['Côn trùng bay'] || 0})`],
-    ['Kiến', `Kiến (${countByCat['Kiến'] || 0})`],
-    ['An toàn', `An toàn (${countByCat['An toàn'] || 0})`]
-  ];
+  const tabItems = [['all', `Tất cả (${state.recs.length})`]].concat(
+    allCats.map(c => {
+      const shortLbl = c === 'Côn trùng bay' ? 'CT Bay' : c;
+      return [c, `${shortLbl} (${countByCat[c] || 0})`];
+    })
+  );
 
   const tabsHtml = `<div class="rec-tabs">
     ${tabItems.map(([k, lbl]) => `<button class="rec-tab-btn ${ui.recFilter===k?'active':''}" onclick="ui.recFilter='${esc(k)}';renderRecs()">${esc(lbl)}</button>`).join('')}
@@ -5661,17 +5688,22 @@ function renderRecs() {
     </div>`;
   }).join('');
 
+  const curCatSel = editR ? (editR.cat || 'Vệ sinh') : (ui.recFilter !== 'all' ? ui.recFilter : 'Vệ sinh');
   document.getElementById('tab-recs').innerHTML = `
     <div class="card">
-      <div class="card-title" style="margin-bottom:${ui.recFormOpen?'10px':'0'}">
-        <span>${editR ? 'Sửa khuyến nghị #' + editR.id : 'Thêm ghi chú / khuyến nghị mới'}</span>
-        <button class="btn ${ui.recFormOpen?'btn-outline':'btn-teal'} btn-sm" onclick="toggleRecForm()">${ui.recFormOpen?'Thu gọn':'+ Thêm mới'}</button>
+      <div class="card-title" style="margin-bottom:${ui.recFormOpen?'10px':'0'};flex-wrap:wrap">
+        <span>${editR ? 'Sửa khuyến nghị #' + editR.id : 'Thêm khuyến nghị mới'}</span>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn btn-primary btn-sm" onclick="openAiForAddRec()">🤖 Nhờ AI thêm</button>
+          <button type="button" class="btn ${ui.recFormOpen?'btn-outline':'btn-teal'} btn-sm" onclick="toggleRecForm()">${ui.recFormOpen?'Thu gọn':'+ Tự thêm'}</button>
+        </div>
       </div>
       ${ui.recFormOpen ? `
         <div class="grid-2">
           <div class="field"><label>Tab / Nhóm</label>
-            <select id="rec-cat">
-              ${REC_CATEGORIES.map(c => `<option value="${esc(c)}" ${(editR && editR.cat===c)?'selected':(!editR && ui.recFilter===c ? 'selected' : '')}>${esc(c)}</option>`).join('')}
+            <select id="rec-cat" onchange="toggleCustomRecCat(this.value)">
+              ${allCats.map(c => `<option value="${esc(c)}" ${curCatSel===c?'selected':''}>${esc(c)}</option>`).join('')}
+              <option value="__NEW__">+ Tạo nhóm mới...</option>
             </select>
           </div>
           <div class="field"><label>Mức ưu tiên</label>
@@ -5679,6 +5711,10 @@ function renderRecs() {
               ${['Cao','Trung bình','Thấp'].map(p => `<option value="${p}" ${(editR && (editR.pri||'Cao')===p)?'selected':''}>${p}</option>`).join('')}
             </select>
           </div>
+        </div>
+        <div class="field" id="rec-cat-custom-wrap" style="display:none">
+          <label>Tên nhóm mới (VD: Mối, Rệp giường, Bọ chét, Thằn lằn...)</label>
+          <input type="text" id="rec-cat-custom" placeholder="Nhập tên nhóm mới...">
         </div>
         <div class="field"><label>Khu vực áp dụng</label>
           <input type="text" id="rec-site" value="${editR?esc(editR.site):''}" placeholder="VD: [Siêu thị / CHTL] Kệ hàng / [Café] Quầy bar...">
@@ -5751,8 +5787,33 @@ function startEditRec(id) {
   renderRecs();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+function toggleCustomRecCat(val) {
+  const wrap = document.getElementById('rec-cat-custom-wrap');
+  const inp = document.getElementById('rec-cat-custom');
+  if (!wrap) return;
+  const show = val === '__NEW__';
+  wrap.style.display = show ? 'block' : 'none';
+  if (show && inp) setTimeout(() => inp.focus(), 50);
+}
+function openAiForAddRec() {
+  openAiAgentModal();
+  setTimeout(() => {
+    const inp = document.getElementById('aiPromptInput');
+    if (inp) {
+      inp.value = 'Thêm khuyến nghị mới về ';
+      inp.focus();
+      try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (_) {}
+    }
+    showToast('Nói hoặc gõ nội dung cần thêm — AI sẽ tự viết chuẩn & lưu vào mục Khuyến nghị!');
+  }, 80);
+}
 function saveRec() {
-  const cat = document.getElementById('rec-cat').value;
+  let cat = document.getElementById('rec-cat').value;
+  if (cat === '__NEW__') {
+    const customCat = (document.getElementById('rec-cat-custom') ? document.getElementById('rec-cat-custom').value : '').trim();
+    if (!customCat) return showToast('Vui lòng nhập tên nhóm mới');
+    cat = resolveRecCategoryName(customCat);
+  }
   const pri = document.getElementById('rec-pri').value || 'Cao';
   const site = document.getElementById('rec-site').value.trim();
   const t = document.getElementById('rec-title').value.trim();
@@ -5766,7 +5827,8 @@ function saveRec() {
   } else {
     const nextId = Math.max(0, ...state.recs.map(r => r.id)) + 1;
     state.recs.unshift({ id: nextId, cat, pri, site, t, ds });
-    showToast('Đã thêm khuyến nghị mới');
+    if (ui.recFilter !== 'all' && ui.recFilter !== cat) ui.recFilter = cat;
+    showToast('Đã thêm khuyến nghị mới & đang đồng bộ Sheet');
   }
   ui.recFormOpen = false;
   saveState();
@@ -8350,6 +8412,7 @@ function saveAiChatHistory() {
         if (m.isWelcome) out.isWelcome = true;
         if (m.mapUrl) out.mapUrl = m.mapUrl;
         if (m.pdfVisitId) out.pdfVisitId = m.pdfVisitId;
+        if (m.recId) out.recId = m.recId;
         if (Array.isArray(m.schedImgs) && m.schedImgs.length) out.schedImgs = m.schedImgs.slice(0, 6);
         if (m.links) out.links = m.links;
         return out;
@@ -8887,6 +8950,15 @@ function renderAiAgentModal() {
         <button type="button" class="btn btn-outline btn-sm" data-d="${pv ? esc(pv.d) : ''}" data-q="${pv ? esc(pv.n) : ''}" onclick="navigateToAiTarget({tab:'work',subTab:'checkin',date:this.dataset.d,query:this.dataset.q})">🔎 Xem thẻ</button>
       </div>`;
     }
+    if (m.recId) {
+      const rv = state.recs.find(x => x.id === m.recId);
+      if (rv) {
+        extra += `<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="copyRec(${rv.id})">📋 Copy khuyến nghị vừa thêm</button>
+          <button type="button" class="btn btn-outline btn-sm" data-rcat="${esc(rv.cat)}" data-rq="${esc(rv.t)}" onclick="navigateToAiTarget({tab:'recs',cat:this.dataset.rcat,query:this.dataset.rq})">📂 Mở mục KN</button>
+        </div>`;
+      }
+    }
     if (Array.isArray(m.schedImgs) && m.schedImgs.length) {
       extra += `<div style="margin-top:6px;display:flex;flex-direction:column;gap:5px">` +
         m.schedImgs.slice(0, 4).map(im =>
@@ -9309,7 +9381,7 @@ function buildSmartContextForQuery(userText) {
   const wantsHistory = isAudioOrEmpty || /(ngay|thang|mung|lich|du lieu|pdf|bien ban|check.?in|gio|sheet|bang tinh|bao cao|tong|hoa chat|tang ca|canh bao|\d{1,2}\/\d{1,2}|\d{1,2}\s*thang)/.test(qNorm);
   const wantsParking = isAudioOrEmpty || /(gui xe|ve xe|phi|tien xe|parking)/.test(qNorm);
   const wantsContacts = isAudioOrEmpty || /(goi|sdt|so dien thoai|lien he|quan ly|dia chi|map|duong|chi duong|dan duong)/.test(qNorm);
-  const wantsRecs = /(khuyen nghi|ve sinh|chuot|gian|kien|ruoi|muoi|an toan|cach ly|bao cao dich vu)/.test(qNorm);
+  const wantsRecs = /(khuyen nghi|ghi chu|ve sinh|chuot|gian|kien|ruoi|muoi|an toan|cach ly|bao cao dich vu|moi|rep|bo chet|than lan|them moi)/.test(qNorm);
 
   // Schedules: full list if history/schedule asked, else recent 7 days
   const schedList = [...state.schedules].sort((a, b) => a.d.localeCompare(b.d));
@@ -9357,8 +9429,8 @@ function buildSmartContextForQuery(userText) {
     const words = qNorm.split(/\s+/).filter(w => w.length >= 2);
     const hits = state.recs.filter(r => words.some(w => normSearch(r.cat + ' ' + r.t + ' ' + r.site).includes(w))).slice(0, 20);
     const pick = hits.length ? hits : state.recs.slice(0, 15);
-    blocks.push(`\n=== KHUYẾN NGHỊ LIÊN QUAN (${pick.length}/${state.recs.length}) ===\n` +
-      pick.map(r => `[${r.cat}] ${r.t}: ${r.ds}`).join('\n'));
+    blocks.push(`\n=== KHUYẾN NGHỊ HIỆN CÓ (Tổng ${state.recs.length} mục | Nhóm: ${getAllRecCategories().join(', ')}) ===\n` +
+      pick.map(r => `#${r.id} [${r.cat}|${r.pri||'Cao'}|${r.site||''}] ${r.t}: ${r.ds}`).join('\n'));
   }
 
   if (/(canh bao|loi|thieu pdf|doi chieu)/.test(qNorm) && state.alerts && state.alerts.length) {
@@ -9450,8 +9522,10 @@ function navigateToAiTarget(data) {
       else if (ui.moreTab === 'report') { ui.reportMonth = dateIso.slice(0, 7); ui.reportDate = dateIso; ui.repOpen['rep-daily'] = true; }
     }
     if (ui.moreTab === 'qr' && q) { ui.qrSearch = q; ui.qrShowAll = false; }
-  } else if (tab === 'recs' && q) {
-    ui.recSearch = q;
+  } else if (tab === 'recs') {
+    if (data.cat) ui.recFilter = resolveRecCategoryName(data.cat);
+    else if (q) ui.recFilter = 'all';
+    if (q) { ui.recSearch = q; ui.recVenues = []; ui.recZones = []; }
   } else if (tab === 'overview' && hasValidDate) {
     ui.overviewDate = dateIso;
     ui.overviewMonth = dateIso.slice(0, 7);
@@ -10659,6 +10733,88 @@ function executeAiAction(action, data) {
     return { feedback: `Đã lưu liên hệ ${name}${manager ? ' (' + manager + ')' : ''}${phone ? ' - ' + phone : ''} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
+  if (action === 'ADD_REC') {
+    const rawList = Array.isArray(data.items) && data.items.length
+      ? data.items
+      : [{
+          cat: data.cat || data.category || data.group,
+          title: data.title || data.t,
+          content: data.content || data.ds || data.description || data.text,
+          pri: data.pri || data.priority,
+          site: data.site || data.area || data.zone
+        }];
+    const added = [];
+    const skipped = [];
+    let maxId = Math.max(0, ...(state.recs || []).map(r => Number(r.id) || 0));
+    rawList.forEach(item => {
+      if (!item) return;
+      const t = String(item.title || item.t || '').trim();
+      const ds = String(item.content || item.ds || item.description || item.text || '').trim();
+      if (!t || !ds) return;
+      const cat = resolveRecCategoryName(item.cat || item.category || item.group || 'Vệ sinh');
+      const priRaw = normSearch(item.pri || item.priority || 'cao');
+      const pri = priRaw.includes('thap') ? 'Thấp' : (priRaw.includes('trung') ? 'Trung bình' : 'Cao');
+      const site = String(item.site || item.area || item.zone || 'Toàn bộ cơ sở').trim();
+      const tNorm = normSearch(t);
+      const dup = state.recs.find(r => normSearch(r.t) === tNorm);
+      if (dup) { skipped.push(t); return; }
+      maxId++;
+      const newRec = { id: maxId, cat, t, ds, pri, site };
+      state.recs.unshift(newRec);
+      added.push(newRec);
+    });
+    if (!added.length) {
+      return {
+        feedback: skipped.length
+          ? `Khuyến nghị "${skipped[0]}" đã có sẵn trong danh sách.`
+          : 'Thiếu tiêu đề hoặc nội dung khuyến nghị để thêm mới.',
+        mapUrl: ''
+      };
+    }
+    saveState();
+    if (ui.tab === 'recs') renderRecs();
+    else renderCurrent();
+    queueWriteSync(['recs']);
+    const first = added[0];
+    const summary = added.length === 1
+      ? `Đã thêm khuyến nghị mới [${first.cat}]: "${first.t}" & đang đồng bộ Sheet.`
+      : `Đã thêm ${added.length} khuyến nghị mới (${added.map(x => `[${x.cat}] ${x.t}`).join(' ; ')}) & đang đồng bộ Sheet.`;
+    return { feedback: summary, mapUrl: '', recId: first.id };
+  }
+
+  if (action === 'EDIT_REC') {
+    const idNum = parseInt(data.id, 10);
+    const q = normSearch(data.query || data.oldTitle || '');
+    let target = !isNaN(idNum) ? state.recs.find(r => r.id === idNum) : null;
+    if (!target && q) target = state.recs.find(r => normSearch(r.t + ' ' + r.ds).includes(q));
+    if (!target) return { feedback: 'Không tìm thấy khuyến nghị cần sửa.', mapUrl: '' };
+    if (data.cat || data.category) target.cat = resolveRecCategoryName(data.cat || data.category);
+    if (data.title || data.t) target.t = String(data.title || data.t).trim();
+    if (data.content || data.ds || data.description) target.ds = String(data.content || data.ds || data.description).trim();
+    if (data.pri || data.priority) {
+      const p = normSearch(data.pri || data.priority);
+      target.pri = p.includes('thap') ? 'Thấp' : (p.includes('trung') ? 'Trung bình' : 'Cao');
+    }
+    if (data.site || data.area) target.site = String(data.site || data.area).trim();
+    saveState();
+    if (ui.tab === 'recs') renderRecs();
+    queueWriteSync(['recs']);
+    return { feedback: `Đã cập nhật khuyến nghị #${target.id} [${target.cat}]: "${target.t}" & đồng bộ Sheet.`, mapUrl: '', recId: target.id };
+  }
+
+  if (action === 'DELETE_REC') {
+    const idNum = parseInt(data.id, 10);
+    const q = normSearch(data.query || data.title || '');
+    let target = !isNaN(idNum) ? state.recs.find(r => r.id === idNum) : null;
+    if (!target && q) target = state.recs.find(r => normSearch(r.t).includes(q));
+    if (!target) return { feedback: 'Không tìm thấy khuyến nghị cần xóa.', mapUrl: '' };
+    state.recs = state.recs.filter(r => r.id !== target.id);
+    saveState();
+    if (ui.tab === 'recs') renderRecs();
+    queueWriteSync(['recs']);
+    return { feedback: `Đã xóa khuyến nghị #${target.id}: "${target.t}" & đồng bộ Sheet.`, mapUrl: '' };
+  }
+
   return { feedback: '', mapUrl: '' };
 }
 
@@ -10805,6 +10961,8 @@ async function sendAiPrompt(userText, audio) {
       '- SCAN_SCHEDULE_IMAGES {maxFiles:4, syncCalendar:true, rescanLatest:true} (BẮT BUỘC dùng khi Vinh nói "cập nhật lịch làm việc ảnh mới nhất", "quét ảnh lịch", "đọc ảnh lịch mới", "đã up ảnh lịch" — tự đọc lại cặp ảnh ngày+tối mới nhất, lọc chuẩn tên Vinh, ghi đè Sheet & cập nhật Google Calendar; KHÔNG dùng VIEW_SCHEDULE_IMAGES hay SYNC_SHEETS thay thế!)',
       '- VIEW_SCHEDULE_IMAGES {limit:6, openLatest:false} (CHỈ dùng khi Vinh muốn mở xem ảnh gốc mà KHÔNG yêu cầu cập nhật/quét/đọc lịch)',
       '- SAVE_CONTACT {site,manager,phone,addr,note} (lưu hoặc cập nhật SĐT quản lý cơ sở & đồng bộ Sheet)',
+      '- ADD_REC {cat:"Vệ sinh|Chuột|Gián|Côn trùng bay|Kiến|An toàn|hoặc tên nhóm mới như Mối/Rệp giường", title:"Tiêu đề ngắn", content:"Nội dung khuyến nghị chuyên nghiệp theo chuẩn Rentokil để copy dán báo cáo", pri:"Cao|Trung bình|Thấp", site:"Khu vực áp dụng"} (hoặc truyền items:[{cat,title,content,pri,site},...] để thêm nhiều mục cùng lúc! TỰ ĐỘNG GỌI ngay mỗi khi Vinh nhờ thêm/tạo/viết thêm khuyến nghị vào mục Khuyến nghị — tự lưu vào app & đồng bộ lên tab Khuyen_Nghi Google Sheet!)',
+      '- EDIT_REC {id, query, cat, title, content, pri, site} | DELETE_REC {id, query} (sửa hoặc xóa khuyến nghị theo mã #id hoặc từ khóa tiêu đề & đồng bộ Sheet)',
       '- OPEN_PDF {site, date:"YYYY-MM-DD", openNow:true/false, jumpToTab:true/false} (tìm đúng báo cáo PDF của 1 cơ sở, hiện nút Mở PDF trực tiếp và lọc đúng cơ sở đó ở tab Check-in)',
       '- REMEMBER_FACT {fact:"Nội dung ngắn gọn cần nhớ lâu dài", category:"Quy tắc|Cơ sở|Thói quen|Hóa chất"} (TỰ ĐỘNG GỌI mỗi khi Vinh dặn quy tắc, sở thích, ghi chú cơ sở, hoặc sửa cách làm như "nhớ nhé...", "từ nay...", "quán X miễn phí gửi xe", "tôi không lấy MXT")',
       '- FORGET_FACT {query:"Từ khóa cần quên"} (khi Vinh bảo quên hoặc xóa một quy tắc đã lưu)',
@@ -10884,6 +11042,7 @@ async function sendAiPrompt(userText, audio) {
       const r = executeAiAction(a.action, aData);
       if (r.mapUrl) botMsg.mapUrl = r.mapUrl;
       if (r.pdfVisitId) botMsg.pdfVisitId = r.pdfVisitId;
+      if (r.recId) botMsg.recId = r.recId;
       if (r.feedback) aiAgent.messages.push({ role: 'sys', text: '✅ ' + r.feedback });
     });
     // Nếu người dùng hỏi báo cáo/PDF của 1 cơ sở mà AI chỉ trả lời text chưa đính nút mở PDF -> tự đính kèm nút Mở PDF chuẩn!
