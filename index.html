@@ -1609,6 +1609,154 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
 [data-theme="dark"] .chem-3d-tag.empty { background: #1E293B; color: #94A3B8; border-color: #334155; }
 [data-theme="dark"] .viewer-3d-empty { background: #0F1A2C; border-color: #334155; color: var(--text); }
 [data-theme="dark"] .chem-spec-card { background: #0F1A2C; border-color: #243249; color: var(--text); }
+
+/* === v84: BẢN TIN ĐẦU NGÀY, HỒ SƠ KHÁCH, ĐỐI CHIẾU NGÀY, CHỐT THÁNG, AI PRO === */
+.briefing-card {
+  background: linear-gradient(135deg, #F0FDFA 0%, #FFFFFF 100%);
+  border: 1.5px solid #99F6E4;
+}
+.brief-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.brief-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(255,255,255,0.85);
+  border: 1px solid #E2E8F0;
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.brief-row.warn { border-left: 3.5px solid #D97706; background: #FFFBEB; }
+.brief-row.danger { border-left: 3.5px solid #DC2626; background: #FEF2F2; }
+.brief-row.ok { border-left: 3.5px solid #059669; }
+.brief-row.clickable { cursor: pointer; }
+.brief-row.clickable:active { opacity: 0.82; }
+.last-chem-banner {
+  background: #ECFDF5;
+  border: 1.5px solid #6EE7B7;
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #065F46;
+}
+.cust-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--navy);
+  text-align: left;
+  cursor: pointer;
+}
+.cust-link-btn:hover, .cust-link-btn:active { color: var(--steel); text-decoration: underline; }
+.loc-info-btn {
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 7px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #334155;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+}
+.cust-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.cust-kpi-box {
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 6px;
+  text-align: center;
+}
+.cust-kpi-num { font-size: 15px; font-weight: 700; color: var(--navy); }
+.cust-kpi-lbl { font-size: 10.5px; color: var(--muted); font-weight: 700; margin-top: 1px; }
+.rec-day-box {
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 10px;
+  margin-bottom: 10px;
+}
+.rec-day-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px dashed #E2E8F0;
+  font-size: 12.5px;
+}
+.rec-day-item:last-child { border-bottom: none; padding-bottom: 0; }
+.month-close-card {
+  background: linear-gradient(135deg, #0F294A 0%, #134E4A 100%);
+  color: #fff;
+  border: none;
+}
+.ai-confirm-card {
+  margin-top: 7px;
+  background: #FFFBEB;
+  border: 1.5px solid #F59E0B;
+  border-radius: 10px;
+  padding: 8px 10px;
+  color: #78350F;
+  font-size: 12.5px;
+}
+.ai-confirm-card.done {
+  background: #ECFDF5;
+  border-color: #10B981;
+  color: #065F46;
+}
+.ai-confirm-card.cancelled {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+  color: #64748B;
+}
+.ai-undo-wrap {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ai-busy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+[data-theme="dark"] .briefing-card { background: linear-gradient(135deg, #0B2A2B 0%, #131F33 100%); border-color: #0F766E; }
+[data-theme="dark"] .brief-row { background: #0F1A2C; border-color: #243249; color: var(--text); }
+[data-theme="dark"] .brief-row.warn { background: #3A2506; border-left-color: #F59E0B; }
+[data-theme="dark"] .brief-row.danger { background: #3A1014; border-left-color: #EF4444; }
+[data-theme="dark"] .last-chem-banner { background: #064E3B; border-color: #10B981; color: #A7F3D0; }
+[data-theme="dark"] .loc-info-btn { background: #131F33; border-color: #334155; color: #CBD5E1; }
+[data-theme="dark"] .cust-kpi-box,
+[data-theme="dark"] .rec-day-box { background: #0F1A2C; border-color: #243249; }
+[data-theme="dark"] .rec-day-item { border-bottom-color: #243249; }
+[data-theme="dark"] .ai-confirm-card { background: #3A2506; border-color: #D97706; color: #FDE68A; }
+[data-theme="dark"] .ai-confirm-card.done { background: #064E3B; border-color: #10B981; color: #A7F3D0; }
+[data-theme="dark"] .ai-confirm-card.cancelled { background: #1E293B; border-color: #334155; color: #94A3B8; }
 </style>
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 </head>
@@ -1617,7 +1765,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v83</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v84</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -1962,6 +2110,7 @@ const PREV_STORAGE_KEY = 'rentokil_vinh_t12_2026_v17';
 const QR_IMG_CACHE_NAME = 'rentokil-qr-images-v1';
 const OUTBOX_KEY = 'rentokil_vinh_outbox_v1';
 const INV_PATCH_KEY = 'rentokil_vinh_inv_patch_v1';
+const SCHED_PATCH_KEY = 'rentokil_vinh_sched_patch_v1';
 const SCHED_TIMER_KEY = 'rentokil_vinh_sched_timer_v1';
 
 function loadSchedTimer() {
@@ -2029,6 +2178,10 @@ function openCheckinPrefilled(info) {
   ui.ciFormOpen = true;
   switchTab('work');
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (info.applyLastChem) {
+    const lv = getLastChemVisitForCustomer(cleanName);
+    if (lv) setTimeout(() => applyLastChemToForm(lv.id), 60);
+  }
   showToast(`Đã điền sẵn Check-in: ${cleanName}${hint ? ` • Gợi ý gửi xe ${fmtVnd(hint.fee)}` : ''}`);
 }
 
@@ -3169,6 +3322,472 @@ function getTodayOrderedStops(todayIso, locs, field) {
   return autoPlan;
 }
 
+
+// ==================================================================
+// v84 PRO FEATURES: HỒ SƠ KHÁCH • HÓA CHẤT LẦN TRƯỚC • ĐỐI CHIẾU NGÀY • CHỐT THÁNG
+// ==================================================================
+function getLastChemVisitForCustomer(siteName) {
+  const cn = cleanSchedSiteName(siteName || '') || String(siteName || '').trim();
+  const qn = normSiteTokensForMatch(cn);
+  if (!qn || qn.length < 2) return null;
+  const matched = state.visits
+    .filter(v => v && v.c && Object.values(v.c).some(val => Number(val) > 0) && matchVisitQuery(v, cn))
+    .sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')) || (Number(b.id) - Number(a.id)));
+  return matched[0] || null;
+}
+
+function buildLastChemBannerHtml(siteName) {
+  const lastV = getLastChemVisitForCustomer(siteName);
+  if (!lastV) return '';
+  const summary = chemListText(lastV.c);
+  if (!summary) return '';
+  return `<div class="last-chem-banner">
+    <div style="flex:1;min-width:0">
+      <div style="font-weight:700">🧪 Hóa chất lần trước (${fmtDate(lastV.d)}):</div>
+      <div style="font-size:11.5px;margin-top:2px">${esc(summary)}</div>
+    </div>
+    <button type="button" class="btn btn-teal btn-sm" style="white-space:nowrap" onclick="applyLastChemToForm(${lastV.id})">Dùng lại</button>
+  </div>`;
+}
+
+function applyLastChemToForm(visitId) {
+  const v = state.visits.find(x => x.id === visitId);
+  if (!v || !v.c) return showToast('Không tìm thấy dữ liệu hóa chất lần trước');
+  let filled = 0;
+  CHEM_DEFS.forEach(cd => {
+    const el = document.getElementById('ci-c-' + cd.key);
+    const val = Number(v.c[cd.key]) || 0;
+    if (el) {
+      el.value = val > 0 ? String(val) : '';
+      if (val > 0) filled++;
+    }
+  });
+  const det = document.getElementById('ci-chem-details');
+  if (det) det.open = true;
+  showToast(`Đã điền sẵn ${filled} hóa chất/vật tư từ lần ghé ${fmtDate(v.d)}!`);
+}
+
+function buildCustomerDossierData(siteQuery) {
+  const clean = cleanSchedSiteName(siteQuery || '') || String(siteQuery || '').trim();
+  if (!clean) return null;
+  const qn = normSiteTokensForMatch(clean);
+  const visits = state.visits
+    .filter(v => matchVisitQuery(v, clean))
+    .sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')) || (Number(b.id) - Number(a.id)));
+  const canonicalName = (visits[0] && visits[0].n) || clean;
+  const contact = findContactRecord(canonicalName) || findContactRecord(clean);
+  const addr = (contact && contact.addr) || (visits[0] && visits[0].a) || findSiteAddressFromPdf(clean) || '';
+  const chemTotals = {};
+  CHEM_DEFS.forEach(cd => { chemTotals[cd.key] = 0; });
+  visits.forEach(v => {
+    if (!v.c) return;
+    Object.entries(v.c).forEach(([k, val]) => {
+      const n = Number(val) || 0;
+      if (n > 0) chemTotals[k] = (chemTotals[k] || 0) + n;
+    });
+  });
+  const chemSummaryList = CHEM_DEFS
+    .filter(cd => chemTotals[cd.key] > 0)
+    .map(cd => ({ key: cd.key, code: cd.code, short: cd.short, qty: chemTotals[cd.key], unit: cd.unit }));
+
+  const lastChemVisit = visits.find(v => v.c && Object.values(v.c).some(x => Number(x) > 0)) || null;
+  const parkingList = state.parking
+    .filter(p => {
+      const pn = normSiteTokensForMatch(cleanSchedSiteName(p.site || '') || p.site || '');
+      return pn && qn && (pn === qn || pn.includes(qn) || qn.includes(pn));
+    })
+    .sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')));
+  const parkingTotalFee = parkingList.reduce((s, p) => s + (Number(p.fee) || 0), 0);
+  const parkingHint = getSmartParkingHint(canonicalName) || getSmartParkingHint(clean);
+
+  const validMins = visits.filter(v => !v._err).reduce((s, v) => s + (v._mins != null ? v._mins : calcMinutes(v.i, v.o)), 0);
+  const avgMin = visits.length ? Math.round(validMins / visits.length) : 0;
+
+  return {
+    name: canonicalName,
+    query: clean,
+    addr,
+    contact,
+    visits,
+    visitCount: visits.length,
+    avgMin,
+    lastVisit: visits[0] || null,
+    lastChemVisit,
+    chemSummaryList,
+    parkingList,
+    parkingTotalFee,
+    parkingHint
+  };
+}
+
+function openCustomerProfileModal(siteName) {
+  const d = buildCustomerDossierData(siteName);
+  if (!d) return showToast('Không xác định được tên cơ sở');
+  const mgr = d.contact && d.contact.manager ? d.contact.manager : '';
+  const phone = d.contact && d.contact.phone ? d.contact.phone : '';
+  const note = d.contact && d.contact.note ? d.contact.note : '';
+  const telHref = phone ? ('tel:' + phone.replace(/[^\d+]/g, '')) : '';
+  const mapUrl = buildGoogleMapsUrl(d.addr, d.name);
+  const lastChemStr = d.lastChemVisit ? chemListText(d.lastChemVisit.c) : '';
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
+      <div style="flex:1;min-width:0">
+        <h3 style="margin:0;color:var(--navy);font-size:15px">📋 Hồ sơ: ${esc(d.name)}</h3>
+        ${d.addr ? `<div class="muted" style="margin-top:2px">📍 ${esc(d.addr)}</div>` : ''}
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+    </div>
+
+    <div class="cust-kpi-row">
+      <div class="cust-kpi-box">
+        <div class="cust-kpi-num">${d.visitCount}</div>
+        <div class="cust-kpi-lbl">Lần ghé PDF</div>
+      </div>
+      <div class="cust-kpi-box">
+        <div class="cust-kpi-num">${d.avgMin ? (d.avgMin + 'p') : '—'}</div>
+        <div class="cust-kpi-lbl">TB / lần</div>
+      </div>
+      <div class="cust-kpi-box">
+        <div class="cust-kpi-num">${d.parkingHint ? fmtVnd(d.parkingHint.fee) : (d.parkingList.length ? fmtVnd(d.parkingTotalFee) : '0đ')}</div>
+        <div class="cust-kpi-lbl">${d.parkingHint ? 'Vé xe thường' : 'Tổng gửi xe'}</div>
+      </div>
+    </div>
+
+    <div class="chem-spec-card">
+      <div><strong>Quản lý:</strong> ${mgr ? esc(mgr) : '<span class="muted">Chưa lưu</span>'} ${phone ? `• <a href="${esc(telHref)}" style="color:var(--steel);font-weight:700;text-decoration:none">${esc(phone)}</a>` : ''}</div>
+      ${note ? `<div><strong>Ghi chú cơ sở:</strong> ${esc(note)}</div>` : ''}
+      <div class="btn-row" style="margin-top:7px">
+        ${phone ? `<a class="btn btn-teal btn-sm" style="text-decoration:none" href="${esc(telHref)}">📞 Gọi</a>` : ''}
+        ${mapUrl ? `<a class="btn btn-outline btn-sm" data-native-map="${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '1' : '0'}" style="text-decoration:none" href="${esc(getDirectMapHref(mapUrl))}" ${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '' : 'onclick="return openMapSmart(this.href)"'}>📍 Mở Maps</a>` : ''}
+        <button type="button" class="btn btn-outline btn-sm" data-cn="${esc(d.name)}" data-ca="${esc(d.addr)}" onclick="closeModal();openContactModal(this.dataset.cn,this.dataset.ca)">✏️ Sửa liên hệ</button>
+      </div>
+    </div>
+
+    ${d.lastChemVisit ? `
+      <div class="last-chem-banner" style="flex-direction:column;align-items:stretch">
+        <div>
+          <strong>🧪 Hóa chất dùng lần gần nhất (${fmtDate(d.lastChemVisit.d)}):</strong>
+          <div style="margin-top:2px">${esc(lastChemStr)}</div>
+        </div>
+        <button type="button" class="btn btn-teal btn-sm btn-block" data-cn="${esc(d.name)}" data-ca="${esc(d.addr)}" onclick="closeModal();openCheckinPrefilled({name:this.dataset.cn,addr:this.dataset.ca,applyLastChem:true})">+ Tạo Check-in (điền sẵn hóa chất lần trước)</button>
+      </div>
+    ` : `
+      <button type="button" class="btn btn-primary btn-sm btn-block" style="margin-bottom:10px" data-cn="${esc(d.name)}" data-ca="${esc(d.addr)}" onclick="closeModal();openCheckinPrefilled({name:this.dataset.cn,addr:this.dataset.ca})">+ Tạo Check-in cho cơ sở này</button>
+    `}
+
+    ${d.chemSummaryList.length ? `
+      <div class="rec-day-box">
+        <div style="font-weight:700;font-size:12px;color:var(--navy);margin-bottom:5px">📊 Tổng hóa chất &amp; vật tư đã dùng tại điểm này:</div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px">
+          ${d.chemSummaryList.map(c => `<span class="badge b-blue">${esc(c.short)}: ${fmtNum(c.qty)}${esc(c.unit)}</span>`).join('')}
+        </div>
+      </div>
+    ` : ''}
+
+    <div style="font-weight:700;font-size:12.5px;color:var(--navy);margin:6px 0">📄 Lịch sử các lần ghé (${d.visits.length} biên bản):</div>
+    <div style="max-height:210px;overflow-y:auto;margin-bottom:10px">
+      ${d.visits.length ? d.visits.map(v => {
+        const hasPdf = _localPdfIds.has(String(v.id)) || !!getVisitPdfDriveUrl(v);
+        const cTxt = chemListText(v.c);
+        return `<div class="visit-item ${v._err ? 'err' : (v.s === 'T' ? 'night' : '')}" style="padding:8px 10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <strong>${fmtDate(v.d)} • ${v.i || '?'}–${v.o || '?'} (${v._mins || calcMinutes(v.i, v.o)}p)</strong>
+            <span class="badge ${v.s === 'T' ? 'b-indigo' : 'b-blue'}">${v.s === 'T' ? 'Ca tối' : 'Ca ngày'}</span>
+          </div>
+          ${cTxt ? `<div class="visit-chems" style="margin-top:4px">${esc(cTxt)}</div>` : '<div class="muted" style="margin-top:2px">Không sử dụng thêm hóa chất (kiểm tra / thay bẫy)</div>'}
+          <div class="visit-actions" style="margin-top:5px">
+            ${hasPdf ? `<button type="button" class="btn btn-teal btn-sm" onclick="openVisitPdf(${v.id})">📄 Xem PDF</button>` : ''}
+            <button type="button" class="btn btn-outline btn-sm" onclick="closeModal();switchTab('work');startEditVisit(${v.id})">Sửa</button>
+          </div>
+        </div>`;
+      }).join('') : '<div class="muted">Chưa có biên bản PDF nào cho khách hàng này.</div>'}
+    </div>
+    <button type="button" class="btn btn-outline btn-block" onclick="closeModal()">Đóng</button>
+  `);
+}
+
+function getLowStockItems(A) {
+  return CHEM_DEFS.filter(cd => {
+    const inp = Number(state.inventory[cd.key]) || 0;
+    const used = Number(A.chemTotals[cd.key]) || 0;
+    const rem = inp - used;
+    if (rem < 0) return true;
+    if (inp <= 0) return false;
+    if (rem / inp <= 0.18) return true;
+    if (cd.unit === 'ml' && rem <= 200) return true;
+    if (cd.unit === 'pcs' && rem <= 3) return true;
+    return false;
+  }).map(cd => {
+    const inp = Number(state.inventory[cd.key]) || 0;
+    const used = Number(A.chemTotals[cd.key]) || 0;
+    return { ...cd, inp, used, rem: inp - used };
+  }).sort((a, b) => a.rem - b.rem);
+}
+
+function computeDayReconcileDetail(dateIso, A) {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(dateIso || '') ? dateIso : getTodayISO();
+  const ds = (A.daySummaries || []).find(x => x.d === d) || {
+    d, wd: getVnWeekday(d), type: 'Chưa có lịch', dt: '', nt: '', no: '',
+    visits: state.visits.filter(v => v.d === d), validMin: 0, validHrs: 0,
+    st55: status55(0, 'Lịch ngày (Full ngày)', 0)
+  };
+  const vs = ds.visits || [];
+  const stopWords = new Set(['nha', 'hang', 'khach', 'san', 'cua', 'toa', 'van', 'phong', 'cong', 'ty', 'tnhh', 'co', 'so', 'ha', 'noi', 'pho', 'phuong', 'quan', 'duong', 'tang', 'hn', 'hni', 'cafe', 'coffee', 'tra', 'sua']);
+  const matchLocToVisit = (rawLoc, v) => {
+    const cn = cleanSchedSiteName(rawLoc);
+    if (!cn || !v) return false;
+    const qn = normSiteTokensForMatch(cn);
+    const vn = normSiteTokensForMatch(v.n || '');
+    const va = normSiteTokensForMatch((v.n || '') + ' ' + (v.a || ''));
+    if (!qn || !vn) return false;
+    if (vn === qn || vn.includes(qn) || qn.includes(vn) || va.includes(qn)) return true;
+    const qTokens = qn.split(' ').filter(w => w.length >= 2 && !stopWords.has(w));
+    if (qTokens.length > 0 && qTokens.filter(t => va.includes(t)).length / qTokens.length >= 0.65) return true;
+    return false;
+  };
+
+  const matched = [];
+  const missing = [];
+  const usedVisitIds = new Set();
+
+  [['dt', 'N'], ['nt', 'T']].forEach(([field, sCode]) => {
+    splitLocations(ds[field]).forEach(raw => {
+      const trimmed = raw.trim();
+      if (/^\[hủy\]|^\[chung|^chung\s|^nghỉ|^không có|làm\s*bài\s*đánh\s*giá|thêm\s*thực\s*tế|ảnh\s*ghi:|^pdf\s*thực\s*tế:/i.test(trimmed)) return;
+      const cn = cleanSchedSiteName(raw);
+      if (!cn || cn.length < 2) return;
+      const hit = vs.find(v => !usedVisitIds.has(v.id) && v.s === sCode && matchLocToVisit(raw, v))
+        || vs.find(v => !usedVisitIds.has(v.id) && matchLocToVisit(raw, v));
+      if (hit) {
+        usedVisitIds.add(hit.id);
+        matched.push({ site: cn, raw, shift: sCode, visit: hit });
+      } else {
+        missing.push({ site: cn, raw, shift: sCode });
+      }
+    });
+  });
+
+  const extra = vs.filter(v => !usedVisitIds.has(v.id));
+  const badTime = vs.filter(v => v._err);
+  const missingPdf = vs.filter(v => {
+    const fLow = normSearch(v.f || '');
+    if (/khong pdf|xlps/.test(fLow)) return false;
+    return !(_localPdfIds.has(String(v.id)) || !!resolveDrivePdfId(v) || !!getVisitPdfDriveUrl(v));
+  });
+
+  return {
+    d, wd: ds.wd || getVnWeekday(d), type: ds.type,
+    validMin: ds.validMin || 0, validHrs: (ds.validMin || 0) / 60, st55: ds.st55,
+    totalScheduled: matched.length + missing.length,
+    totalVisits: vs.length,
+    matched, missing, extra, badTime, missingPdf
+  };
+}
+
+function renderDayReconcileHtml(dateIso, A, isModal) {
+  const rec = computeDayReconcileDetail(dateIso, A);
+  const todayIso = getTodayISO();
+  const yestIso = new Date(Date.now() - 86400000).toLocaleDateString('sv-SE');
+  const setFn = isModal ? 'openDayReconcileModal' : 'setInlineReconcileDate';
+
+  return `
+    <div class="rec-day-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <strong style="color:var(--navy);font-size:12.5px">📅 Đối chiếu ngày ${fmtDate(rec.d)} (${esc(rec.wd)})</strong>
+        <span class="badge ${shiftBadgeClass(rec.type)}">${esc(rec.type)}</span>
+      </div>
+      <div class="btn-row" style="margin-bottom:8px;align-items:center">
+        <button type="button" class="chip ${rec.d === todayIso ? 'active' : ''}" onclick="${setFn}('${todayIso}')">Hôm nay</button>
+        <button type="button" class="chip ${rec.d === yestIso ? 'active' : ''}" onclick="${setFn}('${yestIso}')">Hôm qua</button>
+        <input type="date" value="${rec.d}" onchange="${setFn}(this.value)" style="flex:1;min-width:120px;min-height:30px;border:1px solid #CBD5E1;border-radius:8px;padding:2px 6px;font-size:12px">
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;font-size:12px">
+        <span>Khớp lịch: <strong>${rec.matched.length}/${rec.totalScheduled}</strong> • Tổng PDF: <strong>${rec.totalVisits}</strong></span>
+        <span class="badge ${rec.st55.cls}">${fmtNum(rec.validHrs, 2)}h • ${esc(rec.st55.label)}</span>
+      </div>
+      ${rec.missing.length ? `
+        <div style="font-size:11.5px;font-weight:700;color:#DC2626;margin:6px 0 3px">⚠️ Có trong lịch nhưng chưa có Check-in/PDF (${rec.missing.length}):</div>
+        ${rec.missing.map(m => `<div class="rec-day-item">
+          <div style="flex:1;min-width:0"><strong>${esc(m.site)}</strong> <span class="muted">(${m.shift === 'T' ? 'Ca tối' : 'Ca ngày'})</span></div>
+          <button type="button" class="btn btn-primary btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" data-d="${rec.d}" data-s="${esc(m.site)}" data-sh="${m.shift}" onclick="${isModal ? 'closeModal();' : ''}openCheckinPrefilled({d:this.dataset.d,s:this.dataset.sh,name:this.dataset.s,applyLastChem:true})">+ Check-in</button>
+        </div>`).join('')}
+      ` : ''}
+      ${rec.matched.length ? `
+        <div style="font-size:11.5px;font-weight:700;color:#059669;margin:6px 0 3px">✅ Đã hoàn thành khớp lịch (${rec.matched.length}):</div>
+        ${rec.matched.map(m => {
+          const v = m.visit;
+          const hasPdf = _localPdfIds.has(String(v.id)) || !!getVisitPdfDriveUrl(v);
+          return `<div class="rec-day-item">
+            <div style="flex:1;min-width:0"><strong>${esc(v.n)}</strong> <span class="muted">(${v.i}–${v.o}, ${v._mins}p${v._err ? ' ⚠️ >3h' : ''})</span></div>
+            ${hasPdf ? `<button type="button" class="btn btn-teal btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" onclick="openVisitPdf(${v.id})">📄 PDF</button>` : `<button type="button" class="btn btn-outline btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" onclick="triggerAttachPdf(${v.id})">📎 Kèm</button>`}
+          </div>`;
+        }).join('')}
+      ` : ''}
+      ${rec.extra.length ? `
+        <div style="font-size:11.5px;font-weight:700;color:#1D4ED8;margin:6px 0 3px">➕ Biên bản ngoài lịch (${rec.extra.length}):</div>
+        ${rec.extra.map(v => `<div class="rec-day-item">
+          <div style="flex:1;min-width:0"><strong>${esc(v.n)}</strong> <span class="muted">(${v.i}–${v.o}, ${v._mins}p)</span></div>
+          <button type="button" class="btn btn-outline btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" data-cn="${esc(v.n)}" onclick="openCustomerProfileModal(this.dataset.cn)">📋 Hồ sơ</button>
+        </div>`).join('')}
+      ` : ''}
+      ${(!rec.missing.length && !rec.matched.length && !rec.extra.length) ? '<div class="muted">Ngày này chưa có lịch và chưa có biên bản PDF.</div>' : ''}
+    </div>
+  `;
+}
+
+function setInlineReconcileDate(d) {
+  ui.reconcileDate = d;
+  ui.repOpen['dyn-reconcile'] = true;
+  renderMore(computeAnalytics());
+}
+
+function openDayReconcileModal(dateIso) {
+  const d = dateIso || ui.reconcileDate || getTodayISO();
+  ui.reconcileDate = d;
+  const A = computeAnalytics();
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 style="margin:0;color:var(--navy)">🔍 Đối chiếu ngày (Lịch vs Thực tế PDF)</h3>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    ${renderDayReconcileHtml(d, A, true)}
+    <div class="btn-row">
+      <button type="button" class="btn btn-outline btn-sm" style="flex:1" onclick="closeModal();ui.moreTab='report';ui.repOpen['dyn-reconcile']=true;switchTab('more')">Xem đối chiếu cả tháng</button>
+      <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="closeModal()">Đóng</button>
+    </div>
+  `);
+}
+
+function buildMonthCloseData(ym, A) {
+  const targetYm = (ym && ym !== 'all') ? ym : getTodayISO().slice(0, 7);
+  const days = A.daySummaries.filter(x => (x.d || '').startsWith(targetYm));
+  const visits = state.visits.filter(v => (v.d || '').startsWith(targetYm));
+  const parking = state.parking.filter(p => (p.d || '').startsWith(targetYm));
+  const workDays = days.filter(x => x.totalCount > 0 || (x.type && x.type !== 'Nghỉ')).length;
+  const dayPdf = visits.filter(v => v.s !== 'T').length;
+  const nightPdf = visits.filter(v => v.s === 'T').length;
+  const otDays = days.filter(x => x.otStatus === 'CÓ - Tăng ca tối').length;
+  const validMin = visits.filter(v => !v._err).reduce((s, v) => s + (v._mins || 0), 0);
+  const passDays = days.filter(x => x.st55.key === 'pass').length;
+  const errVisits = visits.filter(v => v._err);
+  const parkingSum = parking.reduce((s, p) => s + (Number(p.fee) || 0), 0);
+
+  const monthChemUsed = {};
+  CHEM_DEFS.forEach(cd => { monthChemUsed[cd.key] = 0; });
+  visits.forEach(v => {
+    if (!v.c) return;
+    Object.entries(v.c).forEach(([k, val]) => {
+      const n = Number(val) || 0;
+      if (n > 0) monthChemUsed[k] = (monthChemUsed[k] || 0) + n;
+    });
+  });
+
+  const dynIssues = computeDynamicReconcile(A, targetYm);
+  const missingVisits = dynIssues.filter(x => x.kind === 'missing_visit');
+  const missingPdfs = dynIssues.filter(x => x.kind === 'missing_pdf');
+  const negStock = CHEM_DEFS.filter(cd => (Number(state.inventory[cd.key]) || 0) - (Number(A.chemTotals[cd.key]) || 0) < 0);
+
+  const lines = [
+    `BÁO CÁO CHỐT THÁNG ${fmtMonthVN(targetYm).toUpperCase()} — NGUYỄN HUY VINH (RENTOKIL HÀ NỘI)`,
+    `--------------------------------------------------`,
+    `• Ngày làm việc: ${workDays} ngày | Tổng biên bản PDF: ${visits.length} (${dayPdf} ca ngày / ${nightPdf} ca tối)`,
+    `• Tăng ca tối: ${otDays} buổi | Tổng giờ hợp lệ: ${fmtNum(validMin / 60, 2)}h (${validMin} phút) | Đạt ≥5,5h: ${passDays} ngày`,
+    `• Tổng tiền gửi xe: ${fmtVnd(parkingSum)} (${parking.length} lượt)`,
+    `--- TIÊU THỤ HÓA CHẤT & VẬT TƯ TRONG THÁNG ---`
+  ];
+  CHEM_DEFS.forEach(cd => {
+    const usedM = monthChemUsed[cd.key] || 0;
+    const inp = Number(state.inventory[cd.key]) || 0;
+    const rem = inp - (Number(A.chemTotals[cd.key]) || 0);
+    if (usedM > 0 || rem < 0) {
+      lines.push(`- ${cd.short} (${cd.code}): Dùng ${fmtNum(usedM)}${cd.unit} | Tồn hiện tại: ${fmtNum(rem)}${cd.unit}`);
+    }
+  });
+  if (missingVisits.length || errVisits.length || negStock.length) {
+    lines.push(`--- LƯU Ý CẦN KIỂM TRA TRƯỚC KHI NỘP ---`);
+    if (missingVisits.length) lines.push(`• Thiếu biên bản so với lịch: ${missingVisits.length} điểm`);
+    if (errVisits.length) lines.push(`• Biên bản lỗi giờ (>3h): ${errVisits.length} điểm`);
+    if (negStock.length) lines.push(`• Vật tư âm tồn kho: ${negStock.map(c => c.short).join(', ')}`);
+  } else {
+    lines.push(`✓ Kiểm tra đối chiếu: Đủ biên bản, không lỗi giờ, kho hợp lệ.`);
+  }
+
+  return {
+    ym: targetYm, workDays, visitsCount: visits.length, dayPdf, nightPdf, otDays,
+    validMin, validHrs: validMin / 60, passDays, parkingCount: parking.length, parkingSum,
+    monthChemUsed, missingVisits, errVisits, missingPdfs, negStock,
+    reportText: lines.join('\n')
+  };
+}
+
+function openMonthCloseModal(ym) {
+  const A = computeAnalytics();
+  const mc = buildMonthCloseData(ym || ui.reportMonth || getTodayISO().slice(0, 7), A);
+  const warnCount = mc.missingVisits.length + mc.errVisits.length + mc.negStock.length;
+  window._lastMonthCloseTxt = mc.reportText;
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 style="margin:0;color:var(--navy)">📦 Chốt ${fmtMonthVN(mc.ym)} (1 chạm)</h3>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+    </div>
+
+    <div class="cust-kpi-row">
+      <div class="cust-kpi-box">
+        <div class="cust-kpi-num">${mc.visitsCount}</div>
+        <div class="cust-kpi-lbl">PDF (${mc.dayPdf}N/${mc.nightPdf}T)</div>
+      </div>
+      <div class="cust-kpi-box">
+        <div class="cust-kpi-num">${fmtNum(mc.validHrs, 1)}h</div>
+        <div class="cust-kpi-lbl">${mc.passDays} ngày ≥5,5h</div>
+      </div>
+      <div class="cust-kpi-box">
+        <div class="cust-kpi-num">${fmtVnd(mc.parkingSum)}</div>
+        <div class="cust-kpi-lbl">${mc.parkingCount} lượt xe</div>
+      </div>
+    </div>
+
+    <div class="rec-day-box">
+      <div style="font-weight:700;font-size:12px;color:${warnCount ? '#B45309' : '#065F46'};margin-bottom:5px">
+        ${warnCount ? `⚠️ Còn ${warnCount} hạng mục nên kiểm tra trước khi chốt:` : '✅ Dữ liệu tháng đã sạch, sẵn sàng chốt sổ!'}
+      </div>
+      <div style="font-size:12px;line-height:1.5">
+        • Thiếu biên bản so với lịch: <strong>${mc.missingVisits.length}</strong><br>
+        • Biên bản lỗi giờ (&gt;3h): <strong>${mc.errVisits.length}</strong><br>
+        • Biên bản chưa gắn PDF: <strong>${mc.missingPdfs.length}</strong><br>
+        • Hóa chất/vật tư đang âm kho: <strong>${mc.negStock.length ? mc.negStock.map(c => c.short).join(', ') : '0'}</strong>
+      </div>
+    </div>
+
+    <pre class="report-box" style="max-height:175px;overflow-y:auto">${esc(mc.reportText)}</pre>
+
+    <div class="btn-row" style="margin-bottom:8px">
+      <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="copyText(window._lastMonthCloseTxt)">📋 Copy báo cáo chốt tháng</button>
+    </div>
+    <div class="btn-row" style="margin-bottom:8px">
+      <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="exportMonthCloseBundle('${mc.ym}')">📦 Xuất trọn bộ 4 file (3 CSV + JSON)</button>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-gold btn-sm" style="flex:1" onclick="closeModal();syncFromGoogleSheets(true)">☁️ Đồng bộ Sheet ngay</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+  `);
+}
+
+function exportMonthCloseBundle(ym) {
+  const prevM = ui.reportMonth;
+  ui.reportMonth = ym;
+  exportCheckInCSV();
+  setTimeout(() => exportChemCSV(), 220);
+  setTimeout(() => exportParkingCSV(), 440);
+  setTimeout(() => {
+    exportJSON();
+    ui.reportMonth = prevM;
+    showToast(`Đã xuất trọn bộ 4 file chốt ${fmtMonthVN(ym)}!`);
+  }, 660);
+}
+
 function renderOverview(A) {
   const todayIso = getTodayISO();
   const curOvM = ui.overviewMonth || todayIso.slice(0, 7);
@@ -3274,7 +3893,10 @@ function renderOverview(A) {
       return `<div class="ov-stop-row ${isNight ? 'night' : ''} ${done ? 'done' : ''}">
         <span class="ov-step-num">${stepCounter}</span>
         <div style="flex:1;min-width:0">
-          <div class="ov-stop-name">${esc(it.raw)}</div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
+            <div class="ov-stop-name">${esc(it.raw)}</div>
+            <button type="button" class="loc-info-btn" style="height:22px;font-size:10.5px;padding:0 5px" data-cn="${esc(it.name || it.raw)}" onclick="openCustomerProfileModal(this.dataset.cn)" title="Mở hồ sơ khách hàng">📋</button>
+          </div>
           ${(timeTag || kmTag || doneTag) ? `<div class="ov-stop-meta">${timeTag}${kmTag}${doneTag}</div>` : ''}
           ${it.addr ? `<div class="loc-addr-sub">${esc(it.addr)}</div>` : ''}
         </div>
@@ -3322,7 +3944,44 @@ function renderOverview(A) {
     </div>
   ` : '';
 
+  const lowStockList = getLowStockItems(A);
+  const yestIsoOv = new Date(Date.now() - 86400000).toLocaleDateString('sv-SE');
+  const recentReconcile = computeDynamicReconcile(A, todayIso.slice(0, 7));
+  const missVisCnt = recentReconcile.filter(x => x.kind === 'missing_visit').length;
+  const badTimeCnt = recentReconcile.filter(x => x.kind === 'bad_time').length;
+  const missPdfCnt = recentReconcile.filter(x => x.kind === 'missing_pdf').length;
+  const pendingCountOv = allTodayStops.filter(it => !isStopDoneToday(it.raw)).length;
+  const nextStopOv = allTodayStops.find(it => !isStopDoneToday(it.raw));
+  const totalTravelMinOv = (dayPlan.totalTravelMin || 0) + (nightPlan.totalTravelMin || 0);
+
+  const briefingCardHtml = `
+    <div class="card briefing-card">
+      <div class="card-title" style="margin-bottom:8px">
+        <span>☀️ Bản tin đầu ngày (${fmtDate(todayIso)})</span>
+        <button type="button" class="btn btn-outline btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="openDayReconcileModal('${yestIsoOv}')">Đối chiếu hôm qua</button>
+      </div>
+      <div class="brief-grid">
+        <div class="brief-row ok clickable" onclick="ui.workSubTab='schedule';switchTab('work')">
+          <div><strong>📅 Lịch hôm nay:</strong> ${esc(todayObj.type)} • ${totalStopsToday ? `còn <strong>${pendingCountOv}/${totalStopsToday}</strong> điểm${nextStopOv ? ` (tiếp: ${esc(nextStopOv.name)})` : ' ✓ đã xong hết'}` : 'Chưa có lịch'}</div>
+        </div>
+        ${totalStopsToday ? `
+        <div class="brief-row ok">
+          <div><strong>🛵 Tuyến đường:</strong> ${totalRouteKm > 0 ? `~<strong>${fmtNum(totalRouteKm, 1)} km</strong> (~${totalTravelMinOv}p chạy xe)` : `${totalStopsToday} điểm theo thứ tự ưu tiên`}</div>
+        </div>` : ''}
+        <div class="brief-row ${(missVisCnt || badTimeCnt) ? 'warn' : 'ok'} clickable" onclick="openDayReconcileModal('${todayIso}')">
+          <div><strong>🔍 Việc còn thiếu (${fmtMonthShortTag(todayIso.slice(0,7))}):</strong> ${(missVisCnt || badTimeCnt || missPdfCnt) ? `${missVisCnt ? `${missVisCnt} thiếu biên bản` : ''}${missVisCnt && badTimeCnt ? ' • ' : ''}${badTimeCnt ? `${badTimeCnt} lỗi giờ >3h` : ''}${(missVisCnt || badTimeCnt) && missPdfCnt ? ' • ' : ''}${missPdfCnt ? `${missPdfCnt} thiếu PDF` : ''}` : '✓ Đủ biên bản &amp; giờ hợp lệ'}</div>
+          <span style="color:var(--steel);font-weight:700;white-space:nowrap">Xem ↗</span>
+        </div>
+        <div class="brief-row ${lowStockList.some(x => x.rem < 0) ? 'danger' : (lowStockList.length ? 'warn' : 'ok')} clickable" onclick="switchTab('chem')">
+          <div><strong>🧪 Hóa chất sắp hết:</strong> ${lowStockList.length ? lowStockList.slice(0, 3).map(c => `${esc(c.short)} (${fmtNum(c.rem)}${c.unit})`).join(', ') + (lowStockList.length > 3 ? ` +${lowStockList.length - 3}` : '') : '✓ Kho đang ổn định'}</div>
+          <span style="color:var(--steel);font-weight:700;white-space:nowrap">Kho ↗</span>
+        </div>
+      </div>
+    </div>
+  `;
+
   document.getElementById('tab-overview').innerHTML = `
+    ${briefingCardHtml}
     <div class="card today-card">
       <div class="card-title">
         <span>Hôm nay đi điểm nào (${fmtDate(todayIso)})</span>
@@ -3998,7 +4657,7 @@ function applyOptimizedRouteOrder() {
   renderCurrent();
   const cardEl = document.getElementById('sc-' + ctx.d);
   if (cardEl) cardEl.classList.add('open');
-  queueWriteSync(['schedules']);
+  queueScheduleDateSync(ctx.d, false);
 }
 
 function buildGoogleMapsUrl(addr, fallbackName) {
@@ -4237,6 +4896,7 @@ function buildContactsItemsHtml(A) {
       <div class="visit-actions">
         ${phone ? `<a class="btn btn-teal btn-sm" style="text-decoration:none" href="${esc(telHref)}">📞 Gọi ngay</a>` : ''}
         ${phone ? `<button class="btn btn-outline btn-sm" data-phone="${esc(phone)}" onclick="copyText(this.dataset.phone)">Copy SĐT</button>` : ''}
+        <button class="btn btn-outline btn-sm" data-cname="${esc(it.name)}" onclick="openCustomerProfileModal(this.dataset.cname)">📋 Hồ sơ</button>
         <button class="btn ${hasInfo ? 'btn-outline' : 'btn-primary'} btn-sm" data-cname="${esc(it.name)}" data-caddr="${esc(addr)}" onclick="openContactModal(this.dataset.cname, this.dataset.caddr)">${hasInfo ? 'Sửa liên hệ' : '+ Điền quản lý / SĐT'}</button>
       </div>
     </div>`;
@@ -4514,7 +5174,7 @@ function changeShiftType(d, newType) {
   saveState();
   showToast(`Đã đổi ${fmtDate(d)} sang "${newType}"`);
   renderWork(computeAnalytics());
-  queueWriteSync(['schedules']);
+  queueScheduleDateSync(d, false);
 }
 function openAddDayModal() {
   openEditDayModal('');
@@ -4559,7 +5219,7 @@ function saveNewDay() {
   closeModal();
   showToast('Đã lưu lịch ngày ' + fmtDate(d));
   renderCurrent();
-  queueWriteSync(['schedules']);
+  queueScheduleDateSync(d, false);
 }
 function removeScheduleItem(d, field, itemIdx) {
   const s = state.schedules.find(x => x.d === d);
@@ -4595,7 +5255,7 @@ function confirmRemoveScheduleItem(d, field, itemIdx) {
   renderCurrent();
   const cardEl = document.getElementById('sc-' + d);
   if (cardEl) cardEl.classList.add('open');
-  queueWriteSync(['schedules']);
+  queueScheduleDateSync(d, false);
 }
 function deleteScheduleDay(d) {
   const s = state.schedules.find(x => x.d === d);
@@ -4619,7 +5279,7 @@ function confirmDeleteScheduleDay(d) {
   closeModal();
   showToast('Đã xóa lịch ngày ' + fmtDate(d));
   renderCurrent();
-  queueWriteSync(['schedules']);
+  queueScheduleDateSync(d, true);
 }
 function openShiftCalcModal() {
   openModal(`
@@ -4747,7 +5407,7 @@ function buildCheckinListHtml(A) {
         return `<div class="visit-item ${v._err?'err':(v.s==='T'?'night':'')}" id="ci-visit-${v.id}">
           <div class="visit-top">
             <div style="flex:1">
-              <div class="visit-name">${esc(v.n)}</div>
+              <button type="button" class="cust-link-btn visit-name" data-cn="${esc(v.n)}" onclick="openCustomerProfileModal(this.dataset.cn)" title="Xem hồ sơ khách hàng">${esc(v.n)} <span style="font-size:11px;opacity:0.7">📋</span></button>
               <div class="visit-meta">${esc(v.a || '')}${v.a ? ` <a href="${esc(buildGoogleMapsUrl(v.a, v.n))}" onclick="return openMapSmart(this.href)" style="color:var(--steel);font-weight:700;text-decoration:none;white-space:nowrap">📍 Map</a>` : ''}</div>
             </div>
             <span class="badge ${v.s==='T'?'b-indigo':'b-blue'}">${v.s==='T'?'Ca tối':'Ca ngày'}</span>
@@ -4852,7 +5512,8 @@ function buildCheckinHtml(A) {
         <div class="field"><label>Hoặc chọn file PDF từ điện thoại (lưu xem offline)</label>
           <input type="file" id="ci-pdf-file" accept="application/pdf,.pdf" style="padding:6px 8px">
         </div>
-        <details style="margin-bottom:10px" ${editV || pf ? 'open' : ''}>
+        <div id="ci-last-chem-box">${!editV && defaultName ? buildLastChemBannerHtml(defaultName) : ''}</div>
+        <details id="ci-chem-details" style="margin-bottom:10px" ${editV || pf ? 'open' : ''}>
           <summary>Chọn hóa chất &amp; vật tư đã dùng (16 loại)</summary>
           <div class="grid-3" style="margin-top:8px">${chemInputsHtml}</div>
         </details>
@@ -4931,6 +5592,8 @@ function autofillAddr(name) {
   } else if (!hint && hBox) {
     hBox.innerHTML = '';
   }
+  const lcBox = document.getElementById('ci-last-chem-box');
+  if (lcBox) lcBox.innerHTML = buildLastChemBannerHtml(name);
 }
 function setNow(inputId) {
   const el = document.getElementById(inputId);
@@ -5093,6 +5756,12 @@ async function saveVisit() {
   if (!wasEditing) {
     const pkChk2 = document.getElementById('ci-park-chk');
     if (pkChk2 && pkChk2.checked) sectionsToPush.push('parking');
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) {
+      const spV = loadSchedPatch();
+      _writeSeq = Math.max(_writeSeq + 1, Date.now());
+      spV.dirtyDates[d] = _writeSeq;
+      saveSchedPatch(spV);
+    }
     sectionsToPush.push('schedules');
   }
   if (pdfFile && savedId) {
@@ -6903,6 +7572,13 @@ function renderMore(A) {
     const csvTag = curRepM === 'all' ? 'Tất cả' : fmtMonthShortTag(curRepM);
 
     content = `
+      <div class="card month-close-card" style="padding:11px 13px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;font-size:13.5px">📦 Chốt sổ ${fmtMonthVN(curRepM === 'all' ? getTodayISO().slice(0,7) : curRepM)}</div>
+          <div style="font-size:11.5px;opacity:0.88;margin-top:2px">Tổng hợp giờ, hóa chất, gửi xe &amp; xuất trọn bộ 4 file trong 1 chạm</div>
+        </div>
+        <button type="button" class="btn btn-gold btn-sm" style="white-space:nowrap" onclick="openMonthCloseModal('${curRepM === 'all' ? getTodayISO().slice(0,7) : curRepM}')">Chốt tháng</button>
+      </div>
       <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
         <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc tháng / năm (1–5):</span>
         <select aria-label="Lọc báo cáo theo tháng năm" onchange="onReportMonthChange(this.value)" class="month-select">
@@ -6917,13 +7593,14 @@ function renderMore(A) {
         const isOpen = !!ui.repOpen['dyn-reconcile'];
         return `<details class="card acc-card ${hiCnt ? 'acc-high' : 'acc-done'}" ${isOpen ? 'open' : ''} ontoggle="ui.repOpen['dyn-reconcile']=this.open">
           <summary>
-            <span>0. Tự đối chiếu cuối ngày (Tự động)</span>
+            <span>0. Đối chiếu ngày &amp; Tự đối chiếu</span>
             <span class="acc-right">
               <span class="badge ${dynList.length ? (hiCnt ? 'b-red' : 'b-amber') : 'b-green'}">${dynList.length ? (dynList.length + ' mục cần xem') : '✓ Đủ hết'}</span>
               <span class="acc-chev">▾</span>
             </span>
           </summary>
           <div class="acc-body">
+            ${renderDayReconcileHtml(ui.reconcileDate || getTodayISO(), A, false)}
             ${dynList.length ? dynList.slice(0, 30).map(it => {
               const bCls = it.sv === 'Cao' ? 'b-red' : (it.sv === 'Trung bình' ? 'b-amber' : 'b-blue');
               const cCls = it.sv === 'Cao' ? 'high' : (it.sv === 'Trung bình' ? 'med' : '');
@@ -7233,6 +7910,7 @@ function applyPendingJsonImport(alsoPushToSheet) {
   renderCurrent();
   if (alsoPushToSheet) {
     queueFullInventorySync();
+    queueFullScheduleSync();
     queueWriteSync(['visits', 'schedules', 'inventory', 'parking', 'recs', 'contacts']);
     showToast('Đã khôi phục JSON & đang đẩy lên Google Sheets!');
   } else {
@@ -7245,6 +7923,7 @@ function resetOriginalData() {
   localStorage.removeItem(STORAGE_KEY);
   saveOutboxMap({});
   clearInvPatch();
+  clearSchedPatch();
   state = defaultState();
   saveState();
   renderCurrent();
@@ -7857,8 +8536,25 @@ async function syncFromGoogleSheets(isManual) {
           }
         }
         if (parsedSc.length > 0) {
-          state.schedules = parsedSc;
-          updatedParts.push(`${parsedSc.length} ngày ca`);
+          const spLocal = loadSchedPatch();
+          const dirtyMap = spLocal.dirtyDates || {};
+          const delMap = spLocal.deletedDates || {};
+          const localByDate = {};
+          (state.schedules || []).forEach(x => { if (x && x.d) localByDate[x.d] = x; });
+          const merged = [];
+          const seenDates = new Set();
+          parsedSc.forEach(rowSc => {
+            if (delMap[rowSc.d]) return;
+            seenDates.add(rowSc.d);
+            if (dirtyMap[rowSc.d] && localByDate[rowSc.d]) merged.push(localByDate[rowSc.d]);
+            else merged.push(rowSc);
+          });
+          Object.keys(dirtyMap).forEach(d => {
+            if (!seenDates.has(d) && !delMap[d] && localByDate[d]) merged.push(localByDate[d]);
+          });
+          merged.sort((a, b) => String(a.d || '').localeCompare(String(b.d || '')));
+          state.schedules = merged;
+          updatedParts.push(`${merged.length} ngày ca`);
         }
       }
     } catch (e) { failedParts.push('Lịch ca'); }
@@ -8244,7 +8940,53 @@ function queueFullInventorySync() {
   saveInvPatch(patch);
 }
 
-function buildWritePayload(sections, invPatchSnap) {
+function loadSchedPatch() {
+  try {
+    const raw = localStorage.getItem(SCHED_PATCH_KEY);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object') {
+        return {
+          fullAll: !!obj.fullAll,
+          fullRev: Number(obj.fullRev) || 0,
+          dirtyDates: (obj.dirtyDates && typeof obj.dirtyDates === 'object') ? obj.dirtyDates : {},
+          deletedDates: (obj.deletedDates && typeof obj.deletedDates === 'object') ? obj.deletedDates : {}
+        };
+      }
+    }
+  } catch (e) {}
+  return { fullAll: false, fullRev: 0, dirtyDates: {}, deletedDates: {} };
+}
+function saveSchedPatch(patch) {
+  try { localStorage.setItem(SCHED_PATCH_KEY, JSON.stringify(patch || { fullAll: false, fullRev: 0, dirtyDates: {}, deletedDates: {} })); } catch (e) {}
+}
+function clearSchedPatch() {
+  saveSchedPatch({ fullAll: false, fullRev: 0, dirtyDates: {}, deletedDates: {} });
+}
+function queueScheduleDateSync(dateIso, isDeleted) {
+  const d = normDateISO(dateIso);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+    queueWriteSync(['schedules']);
+    return;
+  }
+  const p = loadSchedPatch();
+  _writeSeq = Math.max(_writeSeq + 1, Date.now());
+  if (isDeleted) {
+    delete p.dirtyDates[d];
+    p.deletedDates[d] = _writeSeq;
+  } else {
+    delete p.deletedDates[d];
+    p.dirtyDates[d] = _writeSeq;
+  }
+  saveSchedPatch(p);
+  queueWriteSync(['schedules']);
+}
+function queueFullScheduleSync() {
+  _writeSeq = Math.max(_writeSeq + 1, Date.now());
+  saveSchedPatch({ fullAll: true, fullRev: _writeSeq, dirtyDates: {}, deletedDates: {} });
+}
+
+function buildWritePayload(sections, invPatchSnap, schedPatchSnap) {
   const A = computeAnalytics();
   const payload = withExecAuth({
     action: sections.length >= 5 ? 'sync_all' : 'sync_sections',
@@ -8297,9 +9039,24 @@ function buildWritePayload(sections, invPatchSnap) {
     }
   }
   if (sections.includes('schedules')) {
-    payload.schedules = state.schedules.map(s => ({
-      d: s.d, wd: s.wd || getVnWeekday(s.d), t: s.t, dt: s.dt || '', nt: s.nt || 'Không có', no: s.no || ''
-    }));
+    const sp = schedPatchSnap || loadSchedPatch();
+    const dirtyKeys = Object.keys(sp.dirtyDates || {});
+    const delKeys = Object.keys(sp.deletedDates || {});
+    if (sp.fullAll || (!dirtyKeys.length && !delKeys.length)) {
+      payload.schedulesMode = 'full';
+      payload.schedules = state.schedules.map(s => ({
+        d: s.d, wd: s.wd || getVnWeekday(s.d), t: s.t, dt: s.dt || '', nt: s.nt || 'Không có', no: s.no || ''
+      }));
+    } else {
+      payload.schedulesMode = 'patch';
+      payload.schedules = dirtyKeys
+        .map(d => state.schedules.find(s => s.d === d))
+        .filter(Boolean)
+        .map(s => ({
+          d: s.d, wd: s.wd || getVnWeekday(s.d), t: s.t, dt: s.dt || '', nt: s.nt || 'Không có', no: s.no || '', manualEdit: true
+        }));
+      payload.deletedScheduleDates = delKeys;
+    }
   }
   if (sections.includes('visits')) {
     payload.visits = state.visits.map(v => ({
@@ -8414,10 +9171,11 @@ async function flushWriteQueue(isManual) {
   }
 
   const invPatchSnap = pending.includes('inventory') ? deepClone(loadInvPatch()) : null;
+  const schedPatchSnap = pending.includes('schedules') ? deepClone(loadSchedPatch()) : null;
   const runOnce = async () => {
     _writeFlushing = true;
     try {
-      const payloadStr = JSON.stringify(buildWritePayload(pending, invPatchSnap));
+      const payloadStr = JSON.stringify(buildWritePayload(pending, invPatchSnap, schedPatchSnap));
       setSyncBar('pending', `Đang ghi ${pending.length} mục lên Google Sheets...`);
       const res = await fetch(url, {
         method: 'POST',
@@ -8471,6 +9229,24 @@ async function flushWriteQueue(isManual) {
         });
         saveInvPatch(curInv);
       }
+      if (schedPatchSnap) {
+        const curSp = loadSchedPatch();
+        if (schedPatchSnap.fullAll && (Number(curSp.fullRev) || 0) <= (Number(schedPatchSnap.fullRev) || 0)) {
+          curSp.fullAll = false;
+          curSp.fullRev = 0;
+        }
+        Object.keys(schedPatchSnap.dirtyDates || {}).forEach(d => {
+          if ((Number(curSp.dirtyDates && curSp.dirtyDates[d]) || 0) <= (Number(schedPatchSnap.dirtyDates[d]) || 0)) {
+            delete curSp.dirtyDates[d];
+          }
+        });
+        Object.keys(schedPatchSnap.deletedDates || {}).forEach(d => {
+          if ((Number(curSp.deletedDates && curSp.deletedDates[d]) || 0) <= (Number(schedPatchSnap.deletedDates[d]) || 0)) {
+            delete curSp.deletedDates[d];
+          }
+        });
+        saveSchedPatch(curSp);
+      }
       if (!curAfter.contacts && state._contactsDirtyAt) { delete state._contactsDirtyAt; saveState(); }
       const now = new Date();
       const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
@@ -8509,6 +9285,7 @@ async function pushAllToGoogleSheets() {
   state._localRestoreHold = false;
   saveState();
   queueFullInventorySync();
+  queueFullScheduleSync();
   saveOutbox(['parking', 'visits', 'schedules', 'inventory', 'recs', 'contacts']);
   await flushWriteQueue(true);
 }
@@ -9345,6 +10122,10 @@ function buildTodaySmartBriefing() {
 let aiAgent = {
   messages: loadAiChatHistory(),
   busy: false,
+  busyStatus: 'Đang suy nghĩ...',
+  abortCtrl: null,
+  pendingConfirms: {},
+  undoStack: {},
   listening: false,
   recordingAudio: false,
   mediaRecorder: null,
@@ -9573,9 +10354,41 @@ function renderAiAgentModal() {
         ).join('') +
         `<button type="button" class="btn btn-outline btn-sm" style="width:100%" onclick="openScheduleImagesModal(false)">📂 Xem toàn bộ danh sách ảnh lịch</button></div>`;
     }
+    if (m.customerSite) {
+      extra += `<div style="margin-top:6px"><button type="button" class="btn btn-outline btn-sm" style="width:100%" data-cn="${esc(m.customerSite)}" onclick="openCustomerProfileModal(this.dataset.cn)">📋 Mở hồ sơ: ${esc(m.customerSite)}</button></div>`;
+    }
+    if (m.confirmId && aiAgent.pendingConfirms[m.confirmId]) {
+      const pc = aiAgent.pendingConfirms[m.confirmId];
+      if (pc.status === 'pending') {
+        extra += `<div class="ai-confirm-card">
+          <div style="font-weight:700;margin-bottom:4px">⚠️ Cần xác nhận trước khi thực hiện:</div>
+          <div style="margin-bottom:7px">${esc(pc.preview)}</div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="confirmAiPendingAction('${pc.id}')">✅ Xác nhận</button>
+            <button type="button" class="btn btn-outline btn-sm" style="flex:1" onclick="cancelAiPendingAction('${pc.id}')">❌ Hủy</button>
+          </div>
+        </div>`;
+      } else if (pc.status === 'confirmed') {
+        const uObj = pc.undoId ? aiAgent.undoStack[pc.undoId] : null;
+        extra += `<div class="ai-confirm-card done">
+          <div>✅ ${esc(pc.resultText || 'Đã thực hiện')}</div>
+          ${uObj && !uObj.undone ? `<div class="ai-undo-wrap"><button type="button" class="btn btn-outline btn-sm" style="min-height:28px;padding:2px 10px;font-size:11.5px" onclick="undoAiMutation('${pc.undoId}')">↩️ Hoàn tác</button></div>` : (uObj && uObj.undone ? '<div class="muted" style="margin-top:3px">↩️ Đã hoàn tác thao tác này</div>' : '')}
+        </div>`;
+      } else {
+        extra += `<div class="ai-confirm-card cancelled">❌ Đã hủy thao tác: ${esc(pc.preview)}</div>`;
+      }
+    }
+    if (m.undoId && aiAgent.undoStack[m.undoId] && !m.confirmId) {
+      const uObj = aiAgent.undoStack[m.undoId];
+      if (!uObj.undone) {
+        extra += `<div class="ai-undo-wrap"><button type="button" class="btn btn-outline btn-sm" style="min-height:26px;padding:2px 9px;font-size:11px" onclick="undoAiMutation('${m.undoId}')">↩️ Hoàn tác</button></div>`;
+      } else {
+        extra += `<div class="muted" style="margin-top:4px;font-size:11px">↩️ Đã hoàn tác</div>`;
+      }
+    }
     const tsHtml = (m.ts && m.role !== 'sys' && !m.isWelcome) ? `<div class="ai-msg-ts">${esc(m.ts)}</div>` : '';
     return `${dateSep}<div class="ai-msg ${m.role}">${esc(m.text)}${extra}${m.links || ''}${tsHtml}</div>`;
-  }).join('') + (aiAgent.busy ? '<div class="ai-msg bot" style="opacity:0.75">⏳ Đang xử lý...</div>' : '');
+  }).join('') + (aiAgent.busy ? `<div class="ai-msg bot ai-busy-row" style="opacity:0.9"><span>⏳ ${esc(aiAgent.busyStatus || 'Đang xử lý...')}</span><button type="button" class="btn btn-danger btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="abortAiRequest()">⏹ Hủy</button></div>` : '');
 
   const isMicActive = aiAgent.listening || aiAgent.recordingAudio;
 
@@ -10939,7 +11752,7 @@ function executeAiAction(action, data) {
     saveAiRoutePlan(d, f, { items: planItems, totalKm: 0, totalTravelMin: 0 });
     saveState();
     renderCurrent();
-    queueWriteSync(['schedules']);
+    queueScheduleDateSync(d, false);
     return { feedback: `Đã lưu thứ tự lộ trình ${f === 'nt' ? 'ca tối' : 'ca ngày'} (${fmtDate(d)}) lên Tổng quan & đồng bộ Sheet!`, mapUrl: '' };
   }
 
@@ -11271,7 +12084,7 @@ function executeAiAction(action, data) {
     sc[field] = existing.join('; ');
     saveState();
     renderCurrent();
-    queueWriteSync(['schedules']);
+    queueScheduleDateSync(d, false);
     return { feedback: `Đã thêm "${site}" vào ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
@@ -11318,7 +12131,7 @@ function executeAiAction(action, data) {
     });
     saveState();
     renderCurrent();
-    queueWriteSync(['schedules']);
+    queueScheduleDateSync(d, false);
     return { feedback: `Đã xóa ${removedList.join(', ')} khỏi lịch ngày ${fmtDate(d)} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
@@ -11432,82 +12245,1257 @@ function enqueueExecAsync(fn) {
   return run;
 }
 
-function repairMalformedAiJson(str) {
-  let s = String(str || '').trim();
-  const f = s.indexOf('{');
-  if (f !== -1) s = s.slice(f);
-  // Bỏ markdown code fence nếu có
-  s = s.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
-  // Sửa lỗi thiếu dấu " đóng tên key như "maxFiles:4 -> "maxFiles":4
-  s = s.replace(/"([A-Za-z0-9_]+)\s*:/g, '"$1":');
-  // Sửa dấu phẩy thừa trước } hoặc ]
-  s = s.replace(/,\s*([}\]])/g, '$1');
-  // Đóng ngoặc nếu bị cắt cụt cuối chuỗi
-  let inStr = false, escCh = false;
-  const stack = [];
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (escCh) { escCh = false; continue; }
-    if (c === '\\') { escCh = true; continue; }
-    if (c === '"') { inStr = !inStr; continue; }
-    if (inStr) continue;
-    if (c === '{' || c === '[') stack.push(c === '{' ? '}' : ']');
-    else if ((c === '}' || c === ']') && stack.length && stack[stack.length - 1] === c) stack.pop();
+
+// ==================================================================
+// v84 SMART AI ENGINE: NATIVE FUNCTION CALLING + REAL TOOL FEEDBACK
+//   + STRICT FINISH_REASON GUARD + CONFIRMATION + UNDO + TIMEOUT
+// ==================================================================
+const AI_FETCH_TIMEOUT_MS = 28000;
+
+function abortAiRequest() {
+  if (aiAgent.abortCtrl) {
+    try { aiAgent.abortCtrl.abort('USER_CANCEL'); } catch (_) {}
+    aiAgent.abortCtrl = null;
   }
-  if (inStr) s += '"';
-  while (stack.length) s += stack.pop();
-  s = s.replace(/,\s*([}\]])/g, '$1');
-  return s;
+  aiAgent.busy = false;
+  aiAgent.busyStatus = '';
+  stopAiSpeech();
+  showToast('Đã hủy yêu cầu AI');
+  if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
 }
 
-function parseAiJsonSafe(rawText) {
-  const raw = String(rawText || '').trim();
-  if (!raw) return { reply: 'Đã xử lý xong.', actions: [] };
-
-  // 1. Thử JSON.parse trực tiếp
-  const sIdx = raw.indexOf('{');
-  const eIdx = raw.lastIndexOf('}');
-  if (sIdx !== -1 && eIdx > sIdx) {
-    try {
-      const obj = JSON.parse(raw.slice(sIdx, eIdx + 1));
-      if (obj && typeof obj === 'object') return obj;
-    } catch (_) {}
-  }
-
-  // 2. Tự vá các lỗi cú pháp JSON thường gặp của LLM (thiếu dấu ", phẩy thừa, cắt cụt)
-  try {
-    const repaired = repairMalformedAiJson(raw);
-    const obj2 = JSON.parse(repaired);
-    if (obj2 && typeof obj2 === 'object') return obj2;
-  } catch (_) {}
-
-  // 3. Fallback trích xuất an toàn reply + actions bằng Regex (KHÔNG BAO GIỜ in JSON thô ra khung chat)
-  const out = { reply: '', transcript: '', actions: [] };
-  const unesc = (x) => String(x || '').replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
-  const mRep = raw.match(/"reply"\s*:\s*"((?:[^"\\]|\\.)*)"/);
-  if (mRep) out.reply = unesc(mRep[1]);
-  const mTr = raw.match(/"transcript"\s*:\s*"((?:[^"\\]|\\.)*)"/);
-  if (mTr) out.transcript = unesc(mTr[1]);
-
-  const actRe = /"action"\s*:\s*"([A-Z_]+)"(?:\s*,\s*"data"\s*:\s*(\{[^}]*\}))?/g;
-  let am;
-  while ((am = actRe.exec(raw)) !== null) {
-    let dObj = {};
-    if (am[2]) {
-      try { dObj = JSON.parse(repairMalformedAiJson(am[2])); } catch (_) {}
+async function fetchGeminiWithTimeout(url, bodyObj, timeoutMs) {
+  const ms = timeoutMs || AI_FETCH_TIMEOUT_MS;
+  let lastErr = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const reqCtrl = new AbortController();
+    const userCtrl = aiAgent.abortCtrl;
+    const onUserAbort = () => { try { reqCtrl.abort('USER_CANCEL'); } catch (_) {} };
+    if (userCtrl) {
+      if (userCtrl.signal.aborted) throw new Error('Đã hủy yêu cầu.');
+      userCtrl.signal.addEventListener('abort', onUserAbort, { once: true });
     }
-    if (am[1] && am[1] !== 'NONE') out.actions.push({ action: am[1], data: dObj });
+    const timer = setTimeout(() => { try { reqCtrl.abort('TIMEOUT'); } catch (_) {} }, ms);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyObj),
+        signal: reqCtrl.signal
+      });
+      clearTimeout(timer);
+      if (userCtrl) userCtrl.signal.removeEventListener('abort', onUserAbort);
+      if (res.ok || (res.status !== 503 && res.status !== 429 && res.status !== 500)) {
+        return res;
+      }
+      lastErr = new Error(`Máy chủ AI tạm bận (HTTP ${res.status})`);
+      if (attempt === 0) await new Promise(r => setTimeout(r, 900));
+    } catch (err) {
+      clearTimeout(timer);
+      if (userCtrl) userCtrl.signal.removeEventListener('abort', onUserAbort);
+      if (userCtrl && userCtrl.signal.aborted) throw new Error('Đã hủy yêu cầu.');
+      if (err && err.name === 'AbortError') {
+        throw new Error(`Mạng chậm hoặc treo quá ${Math.round(ms / 1000)} giây — đã tự ngắt để bạn gửi lại ngay.`);
+      }
+      lastErr = err;
+      if (attempt === 0) await new Promise(r => setTimeout(r, 700));
+    }
   }
-  if (!out.reply) {
-    out.reply = out.actions.length ? 'Đang thực hiện yêu cầu của anh...' : raw.replace(/^\{.*\}$/s, 'Xin lỗi, phản hồi AI bị gián đoạn — anh thử nói lại giúp em nhé.');
+  throw lastErr || new Error('Không kết nối được máy chủ AI.');
+}
+
+// --- UNDO SNAPSHOT SYSTEM ---
+function createUndoSnapshot(label, sections) {
+  const id = 'undo_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  const secs = Array.from(new Set(sections || []));
+  const snap = {};
+  if (secs.includes('visits')) snap.visits = deepClone(state.visits);
+  if (secs.includes('schedules')) snap.schedules = deepClone(state.schedules);
+  if (secs.includes('parking')) snap.parking = deepClone(state.parking);
+  if (secs.includes('recs')) snap.recs = deepClone(state.recs);
+  if (secs.includes('inventory')) {
+    snap.inventory = deepClone(state.inventory);
+    snap.chemLots = deepClone(state.chemLots);
   }
-  return out;
+  if (secs.includes('contacts')) snap.contacts = deepClone(state.contacts);
+  aiAgent.undoStack[id] = { id, label, sections: secs, snap, undone: false, createdAt: Date.now() };
+  return id;
+}
+
+function undoAiMutation(undoId) {
+  const rec = aiAgent.undoStack[undoId];
+  if (!rec || rec.undone) return showToast('Thao tác này đã được hoàn tác trước đó');
+  const s = rec.snap || {};
+  if (s.visits) state.visits = deepClone(s.visits);
+  if (s.schedules) state.schedules = deepClone(s.schedules);
+  if (s.parking) state.parking = deepClone(s.parking);
+  if (s.recs) state.recs = deepClone(s.recs);
+  if (s.inventory) state.inventory = deepClone(s.inventory);
+  if (s.chemLots) state.chemLots = deepClone(s.chemLots);
+  if (s.contacts) state.contacts = deepClone(s.contacts);
+  rec.undone = true;
+  saveState();
+  renderCurrent();
+
+  if (rec.sections.includes('inventory')) queueFullInventorySync();
+  if (rec.sections.includes('schedules')) queueFullScheduleSync();
+  if (rec.sections.length) queueWriteSync(rec.sections);
+
+  aiAgent.messages.push({
+    role: 'sys',
+    text: `↩️ Đã hoàn tác: ${rec.label} & đồng bộ lại Google Sheets.`,
+    toolLog: `[HOÀN TÁC THÀNH CÔNG] ${rec.label}`,
+    ts: nowHHMM(),
+    dateIso: getTodayISO()
+  });
+  saveAiChatHistory();
+  showToast('Đã hoàn tác: ' + rec.label);
+  if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+}
+
+// --- CONFIRMATION WORKFLOW FOR DESTRUCTIVE / HIGH-IMPACT COMMANDS ---
+function createPendingConfirmation(toolName, args, preview, execFn) {
+  const id = 'cfm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  aiAgent.pendingConfirms[id] = {
+    id,
+    toolName,
+    args: deepClone(args || {}),
+    preview,
+    status: 'pending',
+    resultText: '',
+    undoId: '',
+    execFn
+  };
+  return id;
+}
+
+function confirmAiPendingAction(confirmId) {
+  const pc = aiAgent.pendingConfirms[confirmId];
+  if (!pc || pc.status !== 'pending') return;
+  try {
+    const res = pc.execFn();
+    if (res && res.ok) {
+      pc.status = 'confirmed';
+      pc.resultText = res.message || 'Đã thực hiện xong.';
+      pc.undoId = res.undoId || '';
+      aiAgent.messages.push({
+        role: 'sys',
+        text: '✅ ' + pc.resultText,
+        toolLog: `[NGƯỜI DÙNG ĐÃ XÁC NHẬN & THỰC HIỆN THÀNH CÔNG] ${pc.resultText}`,
+        ts: nowHHMM(),
+        dateIso: getTodayISO()
+      });
+      showToast('Đã thực hiện!');
+    } else {
+      pc.status = 'cancelled';
+      const errMsg = (res && res.error) || 'Không thể thực hiện thao tác.';
+      aiAgent.messages.push({
+        role: 'sys',
+        text: '⚠️ ' + errMsg,
+        toolLog: `[THỰC HIỆN THẤT BẠI SAU XÁC NHẬN] ${errMsg}`,
+        ts: nowHHMM(),
+        dateIso: getTodayISO()
+      });
+      showToast(errMsg);
+    }
+  } catch (err) {
+    pc.status = 'cancelled';
+    aiAgent.messages.push({
+      role: 'sys',
+      text: '⚠️ Lỗi thực hiện: ' + (err.message || err),
+      toolLog: `[LỖI THỰC HIỆN] ${err.message || err}`,
+      ts: nowHHMM(),
+      dateIso: getTodayISO()
+    });
+  }
+  saveAiChatHistory();
+  if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+}
+
+function cancelAiPendingAction(confirmId) {
+  const pc = aiAgent.pendingConfirms[confirmId];
+  if (!pc || pc.status !== 'pending') return;
+  pc.status = 'cancelled';
+  aiAgent.messages.push({
+    role: 'sys',
+    text: `❌ Đã hủy: ${pc.preview}`,
+    toolLog: `[NGƯỜI DÙNG ĐÃ HỦY LỆNH] ${pc.preview}`,
+    ts: nowHHMM(),
+    dateIso: getTodayISO()
+  });
+  saveAiChatHistory();
+  showToast('Đã hủy thao tác');
+  if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
+}
+
+// --- GEMINI NATIVE FUNCTION DECLARATIONS ---
+const AI_TOOL_DECLARATIONS = [
+  {
+    name: 'query_visits',
+    description: 'Tra cứu biên bản Check-in/PDF theo ngày, khoảng ngày, tháng, tên khách hàng, mã hóa chất hoặc ca. Code tự tính tổng số điểm, tổng giờ hợp lệ và tổng lượng từng hóa chất.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING', description: 'Ngày cụ thể YYYY-MM-DD (vd hôm qua, hôm nay)' },
+        dateFrom: { type: 'STRING', description: 'Từ ngày YYYY-MM-DD' },
+        dateTo: { type: 'STRING', description: 'Đến ngày YYYY-MM-DD' },
+        month: { type: 'STRING', description: 'Tháng YYYY-MM (vd 2026-12)' },
+        site: { type: 'STRING', description: 'Tên hoặc từ khóa tên khách hàng/cơ sở' },
+        chemCode: { type: 'STRING', description: 'Mã hóa chất/vật tư như BIT, KCS, PRO, OPC, ADV, MAA, STS, TPC, RAS...' },
+        shift: { type: 'STRING', description: 'N (Ca ngày) hoặc T (Ca tối)' },
+        limit: { type: 'INTEGER', description: 'Số dòng tối đa trả về (mặc định 20)' }
+      }
+    }
+  },
+  {
+    name: 'query_schedule',
+    description: 'Tra cứu lịch phân công ca ngày/ca tối theo ngày, khoảng ngày, tháng hoặc tên cơ sở. Trả về cả trạng thái đối chiếu đã có PDF hay chưa.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING', description: 'Ngày cụ thể YYYY-MM-DD' },
+        dateFrom: { type: 'STRING', description: 'Từ ngày YYYY-MM-DD' },
+        dateTo: { type: 'STRING', description: 'Đến ngày YYYY-MM-DD' },
+        month: { type: 'STRING', description: 'Tháng YYYY-MM' },
+        site: { type: 'STRING', description: 'Lọc các ngày có tên cơ sở này' }
+      }
+    }
+  },
+  {
+    name: 'query_customer_profile',
+    description: 'Tra hồ sơ đầy đủ của 1 khách hàng: liên hệ quản lý/SĐT, địa chỉ, số lần ghé, lần gần nhất dùng chính xác bao nhiêu hóa chất gì, tổng hóa chất từng dùng, lịch sử gửi xe.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        site: { type: 'STRING', description: 'Tên hoặc từ khóa khách hàng/cơ sở' }
+      },
+      required: ['site']
+    }
+  },
+  {
+    name: 'query_inventory',
+    description: 'Tra cứu tồn kho chính xác (tổng nhập, đã dùng, tồn dư, số lô đang dùng/dự phòng, cách pha chế) của 1 hoặc toàn bộ 16 hóa chất/vật tư.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        code: { type: 'STRING', description: 'Mã hoặc tên hóa chất (để trống nếu xem tất cả)' },
+        lowOnly: { type: 'BOOLEAN', description: 'true nếu chỉ xem các món sắp hết hoặc âm kho' }
+      }
+    }
+  },
+  {
+    name: 'query_parking',
+    description: 'Tra cứu lượt gửi xe và tự tính tổng tiền theo ngày, khoảng ngày, tháng hoặc tên cơ sở.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
+        dateFrom: { type: 'STRING', description: 'Từ ngày YYYY-MM-DD' },
+        dateTo: { type: 'STRING', description: 'Đến ngày YYYY-MM-DD' },
+        month: { type: 'STRING', description: 'Tháng YYYY-MM' },
+        site: { type: 'STRING', description: 'Tên cơ sở' }
+      }
+    }
+  },
+  {
+    name: 'query_recs',
+    description: 'Tìm kiếm danh sách khuyến nghị đang có trong app theo nhóm hoặc từ khóa để lấy chính xác mã #id và nội dung trước khi trả lời, sửa hoặc xóa.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        category: { type: 'STRING', description: 'Nhóm: Vệ sinh, Chuột, Gián, Côn trùng bay, Kiến, An toàn...' },
+        query: { type: 'STRING', description: 'Từ khóa tìm kiếm' },
+        limit: { type: 'INTEGER', description: 'Số kết quả tối đa (mặc định 12)' }
+      }
+    }
+  },
+  {
+    name: 'query_contacts',
+    description: 'Tra cứu danh bạ quản lý, số điện thoại, địa chỉ và ghi chú của khách hàng.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        query: { type: 'STRING', description: 'Tên cơ sở, tên quản lý hoặc số điện thoại' }
+      }
+    }
+  },
+  {
+    name: 'query_daily_reconcile',
+    description: 'Đối chiếu lịch phân công với biên bản PDF thực tế của 1 ngày cụ thể hoặc cả tháng (tìm điểm thiếu biên bản, lỗi giờ >3h, thiếu file PDF, giờ hợp lệ vs mốc 5,5h).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING', description: 'Ngày cụ thể YYYY-MM-DD để đối chiếu chi tiết từng điểm' },
+        month: { type: 'STRING', description: 'Tháng YYYY-MM nếu muốn tổng hợp đối chiếu cả tháng' }
+      }
+    }
+  },
+  {
+    name: 'update_inventory',
+    description: 'Đặt lại (mode="set") hoặc cộng thêm (mode="add") Tổng nhập kho cho 1 hóa chất/vật tư. App sẽ luôn hiện thẻ hỏi xác nhận trước khi đổi số kho.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        code: { type: 'STRING', description: 'Mã hoặc tên hóa chất/vật tư (vd BIT, KCS, TPC, RAS...)' },
+        mode: { type: 'STRING', description: 'set (đặt thành đúng số này) hoặc add (cộng thêm vào tổng nhập)' },
+        qty: { type: 'NUMBER', description: 'Số lượng chính xác (ml, g hoặc pcs)' }
+      },
+      required: ['code', 'mode', 'qty']
+    }
+  },
+  {
+    name: 'finish_bottle',
+    description: 'Báo đã dùng hết chai hóa chất đang mở để chuyển lô dự phòng lên làm lô chính. App sẽ hiện thẻ xác nhận.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        code: { type: 'STRING', description: 'Mã hoặc tên hóa chất (vd BIT, KCS...)' }
+      },
+      required: ['code']
+    }
+  },
+  {
+    name: 'add_chem_lot',
+    description: 'Thêm số lô dự phòng (mode="backup") hoặc đặt làm số lô đang dùng (mode="replace") cho hóa chất.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        code: { type: 'STRING', description: 'Mã hoặc tên hóa chất' },
+        lot: { type: 'STRING', description: 'Số lô chính xác' },
+        mode: { type: 'STRING', description: 'backup hoặc replace' }
+      },
+      required: ['code', 'lot']
+    }
+  },
+  {
+    name: 'add_schedule',
+    description: 'Thêm một điểm khách hàng mới vào lịch ca ngày (dt) hoặc ca tối (nt) của một ngày & đồng bộ Sheet + Calendar.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
+        shift: { type: 'STRING', description: 'dt (ca ngày) hoặc nt (ca tối)' },
+        site: { type: 'STRING', description: 'Tên điểm khách hàng (kèm giờ hẹn/mã dịch vụ nếu có)' },
+        shiftType: { type: 'STRING', description: 'Loại ca nếu ngày đó chưa có lịch' }
+      },
+      required: ['site']
+    }
+  },
+  {
+    name: 'remove_schedule',
+    description: 'Xóa/hủy một điểm khỏi lịch làm việc. App sẽ luôn hiện thẻ hỏi xác nhận trước khi xóa.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
+        shift: { type: 'STRING', description: 'dt, nt hoặc all' },
+        site: { type: 'STRING', description: 'Tên điểm cần xóa' },
+        confirmAll: { type: 'BOOLEAN', description: 'Chỉ đặt true nếu người dùng nói rõ xóa tất cả các điểm trùng tên' }
+      },
+      required: ['site']
+    }
+  },
+  {
+    name: 'complete_visit',
+    description: 'Chốt hoàn thành 1 điểm (dừng đồng hồ nếu đang chạy, tạo biên bản Check-in, trừ hóa chất/vật tư và ghi vé gửi xe nếu có).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        site: { type: 'STRING', description: 'Tên khách hàng/cơ sở' },
+        date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
+        shift: { type: 'STRING', description: 'dt (ngày) hoặc nt (tối)' },
+        inTime: { type: 'STRING', description: 'Giờ vào HH:MM' },
+        outTime: { type: 'STRING', description: 'Giờ ra HH:MM' },
+        chemicalsJson: { type: 'STRING', description: 'Chuỗi JSON object hóa chất đã dùng, vd {"BIT":20,"TPC":40,"RAS":2}' },
+        parkingFee: { type: 'NUMBER', description: 'Tiền gửi xe VNĐ nếu có' },
+        note: { type: 'STRING', description: 'Ghi chú' }
+      },
+      required: ['site']
+    }
+  },
+  {
+    name: 'add_parking',
+    description: 'Ghi thêm một lượt gửi xe mới và đồng bộ Google Sheets.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
+        site: { type: 'STRING', description: 'Tên địa điểm/cơ sở' },
+        inTime: { type: 'STRING', description: 'Giờ vào' },
+        outTime: { type: 'STRING', description: 'Giờ ra' },
+        fee: { type: 'NUMBER', description: 'Số tiền gửi xe VNĐ' },
+        note: { type: 'STRING', description: 'Ghi chú' }
+      },
+      required: ['site', 'fee']
+    }
+  },
+  {
+    name: 'delete_parking',
+    description: 'Xóa một lượt gửi xe (hiện thẻ hỏi xác nhận trước khi xóa).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        id: { type: 'INTEGER', description: 'ID lượt gửi xe nếu biết' },
+        date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
+        site: { type: 'STRING', description: 'Tên địa điểm' }
+      }
+    }
+  },
+  {
+    name: 'save_contact',
+    description: 'Lưu hoặc cập nhật tên quản lý, SĐT, địa chỉ, ghi chú của 1 cơ sở.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        site: { type: 'STRING', description: 'Tên cơ sở' },
+        manager: { type: 'STRING', description: 'Tên quản lý' },
+        phone: { type: 'STRING', description: 'Số điện thoại' },
+        addr: { type: 'STRING', description: 'Địa chỉ' },
+        note: { type: 'STRING', description: 'Ghi chú' }
+      },
+      required: ['site']
+    }
+  },
+  {
+    name: 'add_rec',
+    description: 'Thêm khuyến nghị mới vào mục Khuyến nghị & đồng bộ lên Sheet Khuyen_Nghi.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        cat: { type: 'STRING', description: 'Nhóm: Vệ sinh, Chuột, Gián, Côn trùng bay, Kiến, An toàn hoặc nhóm mới' },
+        title: { type: 'STRING', description: 'Tiêu đề ngắn' },
+        content: { type: 'STRING', description: 'Nội dung chi tiết chuẩn Rentokil' },
+        pri: { type: 'STRING', description: 'Cao, Trung bình hoặc Thấp' },
+        site: { type: 'STRING', description: 'Khu vực áp dụng' }
+      },
+      required: ['title', 'content']
+    }
+  },
+  {
+    name: 'edit_rec',
+    description: 'Sửa một khuyến nghị đã có theo id hoặc từ khóa.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        id: { type: 'INTEGER', description: 'Mã #id khuyến nghị' },
+        query: { type: 'STRING', description: 'Từ khóa tìm khuyến nghị' },
+        cat: { type: 'STRING' },
+        title: { type: 'STRING' },
+        content: { type: 'STRING' },
+        pri: { type: 'STRING' },
+        site: { type: 'STRING' }
+      }
+    }
+  },
+  {
+    name: 'delete_rec',
+    description: 'Xóa một khuyến nghị theo id hoặc từ khóa. App sẽ LUÔN hỏi xác nhận trước khi xóa.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        id: { type: 'INTEGER', description: 'Mã #id khuyến nghị' },
+        query: { type: 'STRING', description: 'Từ khóa tiêu đề khuyến nghị cần xóa' }
+      }
+    }
+  },
+  {
+    name: 'start_timer',
+    description: 'Bắt đầu bấm giờ tại một điểm trong lịch (để site rỗng cho điểm tiếp theo).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        site: { type: 'STRING' },
+        date: { type: 'STRING' },
+        shift: { type: 'STRING', description: 'dt hoặc nt' }
+      }
+    }
+  },
+  {
+    name: 'stop_timer',
+    description: 'Dừng đồng hồ bấm giờ đang chạy. Chỉ đặt openCheckin=true khi người dùng yêu cầu mở form check-in.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        openCheckin: { type: 'BOOLEAN' }
+      }
+    }
+  },
+  {
+    name: 'plan_route',
+    description: 'Tính lộ trình xe máy ngắn nhất có xét giờ hẹn cứng và km thực tế cho một ngày.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
+        shift: { type: 'STRING', description: 'dt, nt hoặc all' },
+        origin: { type: 'STRING', description: 'Điểm xuất phát (vd "nhà" hoặc địa chỉ cụ thể)' },
+        returnHome: { type: 'BOOLEAN', description: 'true nếu kết thúc về nhà' }
+      }
+    }
+  },
+  {
+    name: 'save_route_order',
+    description: 'Lưu thứ tự đi điểm đã sắp xếp vào Lịch & Google Sheets.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING' },
+        shift: { type: 'STRING', description: 'dt hoặc nt' },
+        sites: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Danh sách tên điểm theo thứ tự mới' }
+      }
+    }
+  },
+  {
+    name: 'open_map',
+    description: 'Tạo nút dẫn đường xe máy trên Google Maps tới 1 điểm.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        site: { type: 'STRING' },
+        address: { type: 'STRING' }
+      },
+      required: ['site']
+    }
+  },
+  {
+    name: 'open_route',
+    description: 'Tạo nút mở toàn bộ tuyến đường nhiều điểm trên App Google Maps.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING' },
+        shift: { type: 'STRING', description: 'dt, nt hoặc all' }
+      }
+    }
+  },
+  {
+    name: 'call_site',
+    description: 'Tìm SĐT và gọi điện cho quản lý của một cơ sở.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        site: { type: 'STRING' }
+      },
+      required: ['site']
+    }
+  },
+  {
+    name: 'open_pdf',
+    description: 'Tìm đúng biên bản PDF của 1 cơ sở cụ thể để đính nút Mở PDF.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        site: { type: 'STRING' },
+        date: { type: 'STRING' }
+      },
+      required: ['site']
+    }
+  },
+  {
+    name: 'open_customer_profile',
+    description: 'Đính nút mở Hồ sơ khách hàng (liên hệ, lịch sử hóa chất, PDF, gửi xe) cho 1 cơ sở.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        site: { type: 'STRING' }
+      },
+      required: ['site']
+    }
+  },
+  {
+    name: 'open_tab',
+    description: 'Chuyển màn hình app tới một tab cụ thể (overview, work/schedule, work/checkin, work/contacts, chem, recs, more/parking, more/qr, more/report).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        tab: { type: 'STRING' },
+        subTab: { type: 'STRING' },
+        date: { type: 'STRING' },
+        query: { type: 'STRING' }
+      },
+      required: ['tab']
+    }
+  },
+  {
+    name: 'site_weather_traffic',
+    description: 'Kiểm tra thời tiết và giao thông tại điểm sắp đến hoặc 1 cơ sở cụ thể.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        site: { type: 'STRING', description: 'Để trống nếu kiểm tra điểm sắp đến tiếp theo' }
+      }
+    }
+  },
+  {
+    name: 'sync_sheets',
+    description: 'Đồng bộ dữ liệu 2 chiều ngay với Google Sheets.'
+  },
+  {
+    name: 'check_mail',
+    description: 'Kiểm tra Gmail mới nhất qua Apps Script và quét phiếu xuất kho.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        mode: { type: 'STRING', description: 'all hoặc rentokil' },
+        limit: { type: 'INTEGER' }
+      }
+    }
+  },
+  {
+    name: 'scan_pdfs',
+    description: 'Quét thư mục Rentokil/PDF trên Google Drive để đọc PDF mới, đổi tên file chuẩn, ghi Check-in & trừ kho.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        maxFiles: { type: 'INTEGER' }
+      }
+    }
+  },
+  {
+    name: 'scan_schedule_images',
+    description: 'Quét thư mục Ảnh công việc hàng ngày trên Drive để cập nhật lịch làm việc của Vinh lên Sheet & Google Calendar.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        maxFiles: { type: 'INTEGER' },
+        syncCalendar: { type: 'BOOLEAN' },
+        rescanLatest: { type: 'BOOLEAN' }
+      }
+    }
+  },
+  {
+    name: 'sync_rename_drive',
+    description: 'Quét đồng thời cả ảnh lịch & PDF mới trên Drive, đổi tên đồng bộ DD-MM-YYYY - Tên cơ sở, cập nhật Sheet, tồn kho & Calendar.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        maxPdfs: { type: 'INTEGER' },
+        maxImgs: { type: 'INTEGER' },
+        syncCalendar: { type: 'BOOLEAN' }
+      }
+    }
+  },
+  {
+    name: 'remember_fact',
+    description: 'Lưu một quy tắc, sở thích, hoặc ghi chú cơ sở vào trí nhớ dài hạn của bot.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        fact: { type: 'STRING' },
+        category: { type: 'STRING', description: 'Quy tắc, Cơ sở, Thói quen hoặc Hóa chất' }
+      },
+      required: ['fact']
+    }
+  },
+  {
+    name: 'forget_fact',
+    description: 'Xóa một mục trong trí nhớ dài hạn theo từ khóa.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        query: { type: 'STRING' }
+      },
+      required: ['query']
+    }
+  }
+];
+
+function runAiToolCall(name, args, uiAttachments) {
+  args = (args && typeof args === 'object') ? args : {};
+  const A = computeAnalytics();
+
+  if (name === 'query_visits') {
+    const dExact = args.date ? normDateISO(args.date) : '';
+    const dFrom = args.dateFrom ? normDateISO(args.dateFrom) : '';
+    const dTo = args.dateTo ? normDateISO(args.dateTo) : '';
+    const ym = String(args.month || '').trim();
+    const siteQ = String(args.site || '').trim();
+    const shiftQ = String(args.shift || '').trim().toUpperCase();
+    const chemCd = args.chemCode ? findChemDefFuzzy(args.chemCode) : null;
+    const lim = Math.min(40, Math.max(1, parseInt(args.limit, 10) || 20));
+
+    let list = state.visits.slice();
+    if (dExact) list = list.filter(v => v.d === dExact);
+    if (dFrom) list = list.filter(v => v.d >= dFrom);
+    if (dTo) list = list.filter(v => v.d <= dTo);
+    if (ym) list = list.filter(v => (v.d || '').startsWith(ym));
+    if (shiftQ === 'N' || shiftQ === 'T') list = list.filter(v => v.s === shiftQ);
+    if (siteQ) list = list.filter(v => matchVisitQuery(v, siteQ));
+    if (chemCd) list = list.filter(v => v.c && Number(v.c[chemCd.key]) > 0);
+
+    list.sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')) || (Number(b.id) - Number(a.id)));
+
+    const chemTotals = {};
+    let validMin = 0, errCnt = 0, dayCnt = 0, nightCnt = 0;
+    list.forEach(v => {
+      if (v.s === 'T') nightCnt++; else dayCnt++;
+      const m = v._mins != null ? v._mins : calcMinutes(v.i, v.o);
+      if (m > 180) errCnt++; else validMin += m;
+      if (v.c) {
+        Object.entries(v.c).forEach(([k, val]) => {
+          const n = Number(val) || 0;
+          if (n > 0) chemTotals[k] = (chemTotals[k] || 0) + n;
+        });
+      }
+    });
+    const chemTotalsNamed = {};
+    CHEM_DEFS.forEach(cd => {
+      if (chemTotals[cd.key] > 0) chemTotalsNamed[`${cd.code} (${cd.short})`] = `${chemTotals[cd.key]} ${cd.unit}`;
+    });
+
+    if (siteQ && list.length) uiAttachments.pdfVisitId = list[0].id;
+    return {
+      ok: true,
+      count: list.length,
+      dayCount: dayCnt,
+      nightCount: nightCnt,
+      validMinutes: validMin,
+      validHours: Math.round((validMin / 60) * 100) / 100,
+      errorCount: errCnt,
+      chemTotals: chemTotalsNamed,
+      visits: list.slice(0, lim).map(v => ({
+        id: v.id,
+        date: v.d,
+        shift: v.s === 'T' ? 'Ca tối' : 'Ca ngày',
+        site: v.n,
+        addr: v.a || '',
+        inTime: v.i,
+        outTime: v.o,
+        mins: v._mins != null ? v._mins : calcMinutes(v.i, v.o),
+        timeError: !!v._err,
+        services: v.sv || '',
+        chemicals: chemListText(v.c) || 'Không dùng hóa chất',
+        note: v.nt || ''
+      })),
+      truncated: list.length > lim
+    };
+  }
+
+  if (name === 'query_schedule') {
+    const dExact = args.date ? normDateISO(args.date) : '';
+    const dFrom = args.dateFrom ? normDateISO(args.dateFrom) : '';
+    const dTo = args.dateTo ? normDateISO(args.dateTo) : '';
+    const ym = String(args.month || '').trim();
+    const siteQ = String(args.site || '').trim();
+
+    let list = (A.daySummaries || []).slice();
+    if (dExact) list = list.filter(x => x.d === dExact);
+    if (dFrom) list = list.filter(x => x.d >= dFrom);
+    if (dTo) list = list.filter(x => x.d <= dTo);
+    if (ym) list = list.filter(x => (x.d || '').startsWith(ym));
+    if (siteQ) {
+      const qn = normSiteTokensForMatch(siteQ);
+      list = list.filter(x => normSiteTokensForMatch((x.dt || '') + ' ' + (x.nt || '')).includes(qn));
+    }
+    list.sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')));
+    return {
+      ok: true,
+      count: list.length,
+      schedules: list.slice(0, 25).map(x => ({
+        date: x.d,
+        weekday: x.wd,
+        shiftType: x.type,
+        daySites: splitLocations(x.dt),
+        nightSites: splitLocations(x.nt),
+        note: x.no || '',
+        pdfCount: x.totalCount,
+        validHours: Math.round((x.validHrs || 0) * 100) / 100,
+        status55: x.st55 ? x.st55.label : '',
+        otStatus: x.otStatus
+      }))
+    };
+  }
+
+  if (name === 'query_customer_profile') {
+    const d = buildCustomerDossierData(args.site || '');
+    if (!d) return { ok: false, error: 'Chưa rõ tên khách hàng cần tra hồ sơ.' };
+    uiAttachments.customerSite = d.name;
+    if (d.lastVisit) uiAttachments.pdfVisitId = d.lastVisit.id;
+    return {
+      ok: true,
+      name: d.name,
+      address: d.addr || 'Chưa có địa chỉ',
+      manager: d.contact ? (d.contact.manager || '') : '',
+      phone: d.contact ? (d.contact.phone || '') : '',
+      contactNote: d.contact ? (d.contact.note || '') : '',
+      visitCount: d.visitCount,
+      avgMinutes: d.avgMin,
+      lastVisit: d.lastVisit ? {
+        date: d.lastVisit.d,
+        shift: d.lastVisit.s === 'T' ? 'Ca tối' : 'Ca ngày',
+        inTime: d.lastVisit.i,
+        outTime: d.lastVisit.o,
+        chemicals: chemListText(d.lastVisit.c) || 'Không dùng hóa chất'
+      } : null,
+      lastChemVisit: d.lastChemVisit ? {
+        date: d.lastChemVisit.d,
+        chemicals: chemListText(d.lastChemVisit.c)
+      } : null,
+      totalChemicalsUsed: d.chemSummaryList.map(c => `${c.code}(${c.short}): ${c.qty}${c.unit}`),
+      parking: {
+        count: d.parkingList.length,
+        usualFee: d.parkingHint ? d.parkingHint.fee : 0,
+        totalFee: d.parkingTotalFee
+      },
+      recentVisits: d.visits.slice(0, 8).map(v => ({
+        date: v.d, shift: v.s, inTime: v.i, outTime: v.o, mins: v._mins, chemicals: chemListText(v.c)
+      }))
+    };
+  }
+
+  if (name === 'query_inventory') {
+    let list = CHEM_DEFS.map(cd => {
+      const inp = Number(state.inventory[cd.key]) || 0;
+      const used = Number(A.chemTotals[cd.key]) || 0;
+      const lots = getChemLotList(cd.key);
+      return {
+        code: cd.code,
+        short: cd.short,
+        name: cd.name,
+        unit: cd.unit,
+        totalIn: inp,
+        used,
+        remaining: inp - used,
+        activeLot: lots[0] || '',
+        backupLots: lots.slice(1),
+        mixing: getChemMixingText(cd.key)
+      };
+    });
+    if (args.code) {
+      const cd = findChemDefFuzzy(args.code);
+      if (!cd) return { ok: false, error: `Không tìm thấy mã hóa chất/vật tư "${args.code}".` };
+      list = list.filter(x => x.code === cd.code);
+    } else if (args.lowOnly) {
+      const lowKeys = new Set(getLowStockItems(A).map(x => x.code));
+      list = list.filter(x => lowKeys.has(x.code));
+    }
+    return { ok: true, count: list.length, items: list };
+  }
+
+  if (name === 'query_parking') {
+    const dExact = args.date ? normDateISO(args.date) : '';
+    const dFrom = args.dateFrom ? normDateISO(args.dateFrom) : '';
+    const dTo = args.dateTo ? normDateISO(args.dateTo) : '';
+    const ym = String(args.month || '').trim();
+    const siteQ = String(args.site || '').trim();
+
+    let list = state.parking.slice();
+    if (dExact) list = list.filter(p => p.d === dExact);
+    if (dFrom) list = list.filter(p => p.d >= dFrom);
+    if (dTo) list = list.filter(p => p.d <= dTo);
+    if (ym) list = list.filter(p => (p.d || '').startsWith(ym));
+    if (siteQ) {
+      const qn = normSiteTokensForMatch(siteQ);
+      list = list.filter(p => normSiteTokensForMatch(p.site || '').includes(qn));
+    }
+    list.sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')) || (b.id - a.id));
+    const totalFee = list.reduce((s, p) => s + (Number(p.fee) || 0), 0);
+    return {
+      ok: true,
+      count: list.length,
+      totalFee,
+      totalFeeFormatted: fmtVnd(totalFee),
+      items: list.slice(0, 25).map(p => ({ id: p.id, date: p.d, site: p.site, inTime: p.i, outTime: p.o, fee: p.fee, note: p.no || '' }))
+    };
+  }
+
+  if (name === 'query_recs') {
+    const catQ = normSearch(args.category || '');
+    const kwQ = normSearch(args.query || '');
+    const lim = Math.min(25, Math.max(1, parseInt(args.limit, 10) || 12));
+    let list = state.recs.slice();
+    if (catQ) list = list.filter(r => normSearch(r.cat || '').includes(catQ));
+    if (kwQ) list = list.filter(r => normSearch((r.t || '') + ' ' + (r.ds || '') + ' ' + (r.site || '')).includes(kwQ));
+    return {
+      ok: true,
+      count: list.length,
+      items: list.slice(0, lim).map(r => ({ id: r.id, cat: r.cat, title: r.t, content: r.ds, pri: r.pri, site: r.site }))
+    };
+  }
+
+  if (name === 'query_contacts') {
+    const qn = normSiteTokensForMatch(args.query || '');
+    const results = [];
+    const seen = new Set();
+    Object.values(state.contacts || {}).forEach(c => {
+      if (!c || !c.name) return;
+      const hay = normSiteTokensForMatch((c.name || '') + ' ' + (c.manager || '') + ' ' + (c.phone || '') + ' ' + (c.addr || ''));
+      if (!qn || hay.includes(qn)) {
+        seen.add(normSearch(c.name));
+        results.push({ name: c.name, manager: c.manager || '', phone: c.phone || '', addr: c.addr || '', note: c.note || '' });
+      }
+    });
+    if (results.length < 15) {
+      Object.entries(getKnownCustomers()).forEach(([n, a]) => {
+        if (seen.has(normSearch(n))) return;
+        const hay = normSiteTokensForMatch(n + ' ' + a);
+        if (!qn || hay.includes(qn)) results.push({ name: n, manager: '', phone: '', addr: a, note: '' });
+      });
+    }
+    return { ok: true, count: results.length, contacts: results.slice(0, 20) };
+  }
+
+  if (name === 'query_daily_reconcile') {
+    if (args.date) {
+      const rec = computeDayReconcileDetail(normDateISO(args.date), A);
+      return {
+        ok: true,
+        mode: 'day',
+        date: rec.d,
+        shiftType: rec.type,
+        matchedCount: rec.matched.length,
+        totalScheduled: rec.totalScheduled,
+        totalVisits: rec.totalVisits,
+        validHours: Math.round(rec.validHrs * 100) / 100,
+        status55: rec.st55 ? rec.st55.label : '',
+        missingVisits: rec.missing.map(x => `${x.site} (${x.shift === 'T' ? 'Ca tối' : 'Ca ngày'})`),
+        extraVisits: rec.extra.map(v => `${v.n} (${v.i}-${v.o})`),
+        badTimeVisits: rec.badTime.map(v => `${v.n} (${v.i}-${v.o}, ${v._mins}p)`),
+        missingPdfs: rec.missingPdf.map(v => `${v.n} (${v.i}-${v.o})`)
+      };
+    }
+    const ym = String(args.month || getTodayISO().slice(0, 7)).trim();
+    const list = computeDynamicReconcile(A, ym);
+    return {
+      ok: true,
+      mode: 'month',
+      month: ym,
+      totalIssues: list.length,
+      missingVisitCount: list.filter(x => x.kind === 'missing_visit').length,
+      badTimeCount: list.filter(x => x.kind === 'bad_time').length,
+      missingPdfCount: list.filter(x => x.kind === 'missing_pdf').length,
+      items: list.slice(0, 20).map(x => ({ date: x.d, severity: x.sv, title: x.title, desc: x.desc }))
+    };
+  }
+
+  // ========== CONFIRMATION-GATED MUTATIONS (DELETE / STOCK / BOTTLE) ==========
+  if (name === 'update_inventory') {
+    const cd = findChemDefFuzzy(args.code || '');
+    if (!cd) return { ok: false, error: `Không tìm thấy mã hóa chất/vật tư "${args.code}".` };
+    const qtyNum = Number(args.qty);
+    if (!isFinite(qtyNum) || qtyNum < 0) return { ok: false, error: `Số lượng "${args.qty}" không hợp lệ.` };
+    const mode = String(args.mode || 'set').toLowerCase();
+    const curIn = Number(state.inventory[cd.key]) || 0;
+    const newIn = mode === 'add' ? Math.max(0, curIn + qtyNum) : Math.max(0, qtyNum);
+    const preview = mode === 'add'
+      ? `Cộng thêm +${fmtNum(qtyNum)} ${cd.unit} vào Tổng nhập ${cd.short} (${cd.code}): ${fmtNum(curIn)} → ${fmtNum(newIn)} ${cd.unit}`
+      : `Đặt Tổng nhập ${cd.short} (${cd.code}): ${fmtNum(curIn)} → ${fmtNum(newIn)} ${cd.unit}`;
+    const cId = createPendingConfirmation(name, args, preview, () => {
+      const undoId = createUndoSnapshot(preview, ['inventory']);
+      state.inventory[cd.key] = newIn;
+      saveState();
+      renderCurrent();
+      queueInventoryQtySync(cd.key, newIn);
+      return { ok: true, undoId, message: `Đã cập nhật Tổng nhập ${cd.short} (${cd.code}): ${fmtNum(curIn)} → ${fmtNum(newIn)} ${cd.unit} & đồng bộ Sheet.` };
+    });
+    uiAttachments.confirmId = cId;
+    return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ người dùng bấm nút Xác nhận trên thẻ.' };
+  }
+
+  if (name === 'finish_bottle') {
+    const cd = findChemDefFuzzy(args.code || '');
+    if (!cd) return { ok: false, error: `Không tìm thấy hóa chất "${args.code}".` };
+    const lots = getChemLotList(cd.key);
+    if (!lots.length) return { ok: false, error: `${cd.short} hiện chưa có số lô đang dùng.` };
+    const oldLot = lots[0], nextLot = lots[1] || '';
+    const preview = nextLot
+      ? `Báo hết chai ${cd.short} (lô ${oldLot}) → chuyển sang lô dự phòng ${nextLot}`
+      : `Báo hết chai ${cd.short} và xóa lô đang dùng ${oldLot} (chưa có lô dự phòng)`;
+    const cId = createPendingConfirmation(name, args, preview, () => {
+      const undoId = createUndoSnapshot(preview, ['inventory']);
+      setChemLotList(cd.key, lots.slice(1));
+      saveState();
+      renderCurrent();
+      queueInventoryLotSync(cd.key);
+      return { ok: true, undoId, message: nextLot ? `Đã chuyển ${cd.short} sang lô mới ${nextLot}.` : `Đã xóa lô cũ ${oldLot} của ${cd.short}.` };
+    });
+    uiAttachments.confirmId = cId;
+    return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ người dùng xác nhận chuyển lô.' };
+  }
+
+  if (name === 'delete_rec') {
+    const idNum = parseInt(args.id, 10);
+    const q = normSearch(args.query || '');
+    let target = !isNaN(idNum) ? state.recs.find(r => r.id === idNum) : null;
+    if (!target && q) target = state.recs.find(r => normSearch(r.t + ' ' + r.ds).includes(q));
+    if (!target) return { ok: false, error: `Không tìm thấy khuyến nghị nào khớp "${args.id || args.query || ''}" để xóa.` };
+    const preview = `Xóa khuyến nghị #${target.id} [${target.cat}]: "${target.t}"`;
+    const cId = createPendingConfirmation(name, args, preview, () => {
+      const liveTarget = state.recs.find(r => r.id === target.id);
+      if (!liveTarget) return { ok: false, error: `Khuyến nghị #${target.id} không còn tồn tại.` };
+      const undoId = createUndoSnapshot(preview, ['recs']);
+      state.recs = state.recs.filter(r => r.id !== target.id);
+      saveState();
+      if (ui.tab === 'recs') renderRecs();
+      queueWriteSync(['recs']);
+      return { ok: true, undoId, message: `Đã xóa khuyến nghị #${target.id}: "${target.t}" & đồng bộ Sheet.` };
+    });
+    uiAttachments.confirmId = cId;
+    return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview, targetId: target.id, targetTitle: target.t };
+  }
+
+  if (name === 'remove_schedule') {
+    const d = args.date && /^\d{4}-\d{2}-\d{2}$/.test(normDateISO(args.date)) ? normDateISO(args.date) : getTodayISO();
+    const siteQ = expandSiteAbbrev(cleanSchedSiteName(args.site || ''));
+    if (!siteQ) return { ok: false, error: 'Thiếu tên điểm cần xóa khỏi lịch.' };
+    const sc = state.schedules.find(x => x.d === d);
+    if (!sc) return { ok: false, error: `Không có lịch ngày ${fmtDate(d)}.` };
+    const fields = args.shift === 'nt' ? ['nt'] : (args.shift === 'dt' ? ['dt'] : ['dt', 'nt']);
+    const matched = [];
+    fields.forEach(f => {
+      splitLocations(sc[f]).forEach((loc, idx) => {
+        const ln = expandSiteAbbrev(cleanSchedSiteName(loc));
+        if (ln && (ln.includes(siteQ) || siteQ.includes(ln))) {
+          matched.push({ f, idx, loc, label: `${loc} (${f === 'nt' ? 'Ca tối' : 'Ca ngày'})` });
+        }
+      });
+    });
+    if (!matched.length) return { ok: false, error: `Không tìm thấy điểm "${args.site}" trong lịch ngày ${fmtDate(d)}.` };
+    if (matched.length > 1 && !args.confirmAll) {
+      return {
+        ok: false,
+        error: `Ngày ${fmtDate(d)} có ${matched.length} điểm khớp "${args.site}": ${matched.map((m, i) => `${i + 1}. ${m.label}`).join('; ')}. Hãy hỏi rõ anh muốn xóa điểm nào cụ thể.`
+      };
+    }
+    const preview = `Xóa khỏi lịch ngày ${fmtDate(d)}: ${matched.map(m => m.label).join('; ')}`;
+    const cId = createPendingConfirmation(name, args, preview, () => {
+      const scLive = state.schedules.find(x => x.d === d);
+      if (!scLive) return { ok: false, error: `Không còn lịch ngày ${fmtDate(d)}.` };
+      const undoId = createUndoSnapshot(preview, ['schedules']);
+      const removed = [];
+      fields.forEach(f => {
+        const kept = [];
+        splitLocations(scLive[f]).forEach(loc => {
+          const ln = expandSiteAbbrev(cleanSchedSiteName(loc));
+          if (ln && (ln.includes(siteQ) || siteQ.includes(ln))) removed.push(loc);
+          else kept.push(loc);
+        });
+        scLive[f] = kept.length ? kept.join('; ') : 'Không có';
+      });
+      if (!removed.length) return { ok: false, error: 'Không còn điểm khớp để xóa.' };
+      saveState();
+      renderCurrent();
+      queueScheduleDateSync(d, false);
+      return { ok: true, undoId, message: `Đã xóa ${removed.join(', ')} khỏi lịch ngày ${fmtDate(d)} & đồng bộ Sheet + Calendar.` };
+    });
+    uiAttachments.confirmId = cId;
+    return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview };
+  }
+
+  if (name === 'delete_parking') {
+    const idNum = parseInt(args.id, 10);
+    const d = args.date ? normDateISO(args.date) : '';
+    const qn = normSiteTokensForMatch(args.site || '');
+    let target = !isNaN(idNum) ? state.parking.find(p => p.id === idNum) : null;
+    if (!target) {
+      const hits = state.parking.filter(p => (!d || p.d === d) && (!qn || normSiteTokensForMatch(p.site || '').includes(qn)))
+        .sort((a, b) => b.d.localeCompare(a.d) || b.id - a.id);
+      target = hits[0] || null;
+    }
+    if (!target) return { ok: false, error: 'Không tìm thấy lượt gửi xe cần xóa.' };
+    const preview = `Xóa lượt gửi xe #${target.id}: ${target.site} ngày ${fmtDate(target.d)} (${fmtVnd(target.fee)})`;
+    const cId = createPendingConfirmation(name, args, preview, () => {
+      const undoId = createUndoSnapshot(preview, ['parking']);
+      deleteLocalPkPhoto(target);
+      state.parking = state.parking.filter(p => p.id !== target.id);
+      saveState();
+      renderCurrent();
+      queueWriteSync(['parking']);
+      return { ok: true, undoId, message: `Đã xóa lượt gửi xe ${target.site} (${fmtVnd(target.fee)}) & đồng bộ Sheet.` };
+    });
+    uiAttachments.confirmId = cId;
+    return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview };
+  }
+
+  // ========== SAFE DIRECT MUTATIONS (WITH AUTOMATIC UNDO SNAPSHOT) ==========
+  if (name === 'add_schedule') {
+    const d = args.date && /^\d{4}-\d{2}-\d{2}$/.test(normDateISO(args.date)) ? normDateISO(args.date) : getTodayISO();
+    const site = String(args.site || '').trim();
+    if (!site) return { ok: false, error: 'Thiếu tên điểm cần thêm vào lịch.' };
+    const field = args.shift === 'nt' ? 'nt' : 'dt';
+    const undoId = createUndoSnapshot(`Thêm "${site}" vào lịch ${fmtDate(d)}`, ['schedules']);
+    let sc = state.schedules.find(x => x.d === d);
+    if (!sc) {
+      sc = { d, wd: getVnWeekday(d), t: args.shiftType || 'Lịch ngày (Full ngày)', dt: 'Không có', nt: 'Không có', no: '' };
+      state.schedules.push(sc);
+    }
+    const existing = splitLocations(sc[field]);
+    existing.push(site);
+    sc[field] = existing.join('; ');
+    saveState();
+    renderCurrent();
+    queueScheduleDateSync(d, false);
+    uiAttachments.undoId = undoId;
+    return { ok: true, message: `Đã thêm "${site}" vào ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} & đồng bộ Sheet + Calendar.` };
+  }
+
+  if (name === 'save_route_order') {
+    const d = args.date && /^\d{4}-\d{2}-\d{2}$/.test(normDateISO(args.date)) ? normDateISO(args.date) : getTodayISO();
+    const field = args.shift === 'nt' ? 'nt' : 'dt';
+    const undoId = createUndoSnapshot(`Đổi thứ tự lịch ${fmtDate(d)}`, ['schedules']);
+    const r = executeAiAction('SAVE_ROUTE_ORDER', { date: d, shift: field, sites: args.sites });
+    if (r.feedback && !/Không|Chưa|Thiếu/i.test(r.feedback)) {
+      queueScheduleDateSync(d, false);
+      uiAttachments.undoId = undoId;
+      return { ok: true, message: r.feedback };
+    }
+    return { ok: false, error: r.feedback || 'Không lưu được thứ tự lộ trình.' };
+  }
+
+  if (name === 'complete_visit') {
+    let chemsObj = {};
+    if (args.chemicalsJson) {
+      try { chemsObj = JSON.parse(args.chemicalsJson); } catch (_) {}
+    }
+    const undoId = createUndoSnapshot(`Chốt biên bản ${args.site || ''}`, ['visits', 'parking', 'schedules']);
+    const r = executeAiAction('COMPLETE_VISIT', {
+      site: args.site, date: args.date, shift: args.shift,
+      inTime: args.inTime, outTime: args.outTime, chemicals: chemsObj,
+      parkingFee: args.parkingFee, note: args.note
+    });
+    if (r.feedback && /Đã chốt|Đã lưu/i.test(r.feedback)) {
+      uiAttachments.undoId = undoId;
+      return { ok: true, message: r.feedback };
+    }
+    return { ok: false, error: r.feedback || 'Không thể chốt điểm.' };
+  }
+
+  if (name === 'add_parking') {
+    const undoId = createUndoSnapshot(`Ghi gửi xe ${args.site || ''} (${fmtVnd(args.fee)})`, ['parking']);
+    const r = executeAiAction('ADD_PARKING', args);
+    if (r.feedback && /Đã ghi/i.test(r.feedback)) {
+      uiAttachments.undoId = undoId;
+      return { ok: true, message: r.feedback };
+    }
+    return { ok: false, error: r.feedback || 'Không ghi được vé gửi xe.' };
+  }
+
+  if (name === 'add_chem_lot') {
+    const undoId = createUndoSnapshot(`Cập nhật lô ${args.code || ''}: ${args.lot || ''}`, ['inventory']);
+    const r = executeAiAction('ADD_CHEM_LOT', args);
+    if (r.feedback && /Đã /i.test(r.feedback)) {
+      uiAttachments.undoId = undoId;
+      return { ok: true, message: r.feedback };
+    }
+    return { ok: false, error: r.feedback || 'Không cập nhật được số lô.' };
+  }
+
+  if (name === 'save_contact') {
+    const undoId = createUndoSnapshot(`Lưu liên hệ ${args.site || ''}`, ['contacts']);
+    const r = executeAiAction('SAVE_CONTACT', args);
+    if (r.feedback && /Đã lưu/i.test(r.feedback)) {
+      uiAttachments.undoId = undoId;
+      return { ok: true, message: r.feedback };
+    }
+    return { ok: false, error: r.feedback || 'Không lưu được liên hệ.' };
+  }
+
+  if (name === 'add_rec') {
+    const undoId = createUndoSnapshot(`Thêm khuyến nghị "${args.title || ''}"`, ['recs']);
+    const r = executeAiAction('ADD_REC', args);
+    if (r.recId) uiAttachments.recId = r.recId;
+    if (r.feedback && /Đã thêm/i.test(r.feedback)) {
+      uiAttachments.undoId = undoId;
+      return { ok: true, recId: r.recId, message: r.feedback };
+    }
+    return { ok: false, error: r.feedback || 'Không thêm được khuyến nghị.' };
+  }
+
+  if (name === 'edit_rec') {
+    const undoId = createUndoSnapshot(`Sửa khuyến nghị #${args.id || args.query || ''}`, ['recs']);
+    const r = executeAiAction('EDIT_REC', args);
+    if (r.recId) uiAttachments.recId = r.recId;
+    if (r.feedback && /Đã sửa/i.test(r.feedback)) {
+      uiAttachments.undoId = undoId;
+      return { ok: true, recId: r.recId, message: r.feedback };
+    }
+    return { ok: false, error: r.feedback || 'Không tìm thấy khuyến nghị để sửa.' };
+  }
+
+  if (name === 'open_customer_profile') {
+    const d = buildCustomerDossierData(args.site || '');
+    if (!d) return { ok: false, error: 'Không tìm thấy cơ sở.' };
+    uiAttachments.customerSite = d.name;
+    return { ok: true, message: `Đã đính nút mở Hồ sơ khách hàng ${d.name}.` };
+  }
+
+  const actionMap = {
+    start_timer: 'START_TIMER',
+    stop_timer: 'STOP_TIMER',
+    plan_route: 'PLAN_ROUTE',
+    open_map: 'OPEN_MAP',
+    open_route: 'OPEN_ROUTE',
+    call_site: 'CALL',
+    open_pdf: 'OPEN_PDF',
+    open_tab: 'OPEN_TAB',
+    site_weather_traffic: 'SITE_INFO',
+    sync_sheets: 'SYNC_SHEETS',
+    check_mail: 'CHECK_MAIL',
+    scan_pdfs: 'SCAN_PDFS',
+    scan_schedule_images: 'SCAN_SCHEDULE_IMAGES',
+    sync_rename_drive: 'SYNC_RENAME_DRIVE',
+    remember_fact: 'REMEMBER_FACT',
+    forget_fact: 'FORGET_FACT'
+  };
+  const legacyAct = actionMap[name];
+  if (legacyAct) {
+    if (legacyAct === 'OPEN_TAB' || (legacyAct === 'STOP_TIMER' && args.openCheckin)) uiAttachments.leftModal = true;
+    const r = executeAiAction(legacyAct, args);
+    if (r.mapUrl) uiAttachments.mapUrl = r.mapUrl;
+    if (r.pdfVisitId) uiAttachments.pdfVisitId = r.pdfVisitId;
+    if (r.recId) uiAttachments.recId = r.recId;
+    const fb = String(r.feedback || '').trim();
+    const isFail = /^(Không tìm thấy|Không có|Thiếu|Chưa có|Lỗi)/i.test(fb);
+    return isFail ? { ok: false, error: fb } : { ok: true, message: fb || 'Đã thực hiện.' };
+  }
+
+  return { ok: false, error: `Lệnh không hỗ trợ: ${name}` };
+}
+
+function buildCompactAiSystemPrompt() {
+  const today = getTodayISO();
+  const yesterday = new Date(Date.now() - 86400000).toLocaleDateString('sv-SE');
+  const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('sv-SE');
+  const act = schedTimer.active;
+  const timerLine = act
+    ? `Đồng hồ đang chạy: ${cleanSchedSiteName(act.name) || act.name} (ngày ${act.d}, ${act.field === 'nt' ? 'ca tối' : 'ca ngày'}, từ ${act.startHHMM}, đã chạy ${fmtHMS(Math.floor((Date.now() - act.startMs) / 1000))}).`
+    : 'Đồng hồ bấm giờ: đang tắt.';
+  const mem = loadAiMemory();
+  const memLines = mem.facts.length
+    ? mem.facts.slice(0, 25).map(f => `- [${f.cat || 'Quy tắc'}] ${f.text}`).join('\n')
+    : '(chưa có ghi chú dài hạn)';
+  const extraSheets = getExtraSheetsCache();
+  const extraTxt = extraSheets.length
+    ? '\n=== SHEET PHỤ ĐÃ NẠP ===\n' + extraSheets.map(s => `[${s.name}]\n${s.text.slice(0, 1800)}`).join('\n')
+    : '';
+
+  return [
+    'Bạn là Trợ lý AI thông minh của kỹ thuật viên kiểm soát dịch hại Rentokil Nguyễn Huy Vinh tại Hà Nội.',
+    `Hôm nay: ${today} (${getVnWeekday(today)}), giờ máy: ${nowHHMM()}. Hôm qua: ${yesterday} (${getVnWeekday(yesterday)}). Ngày mai: ${tomorrow} (${getVnWeekday(tomorrow)}).`,
+    timerLine,
+    '',
+    'NGUYÊN TẮC CỐT LÕI (BẮT BUỘC TUÂN THỦ):',
+    '1. TỰ TRA DỮ LIỆU BẰNG TOOL: Không bao giờ đoán mò hay nói "không có dữ liệu" khi chưa gọi tool! Mọi câu hỏi về ngày hôm qua, tuần trước, tháng trước, khách X lần trước dùng bao nhiêu BIT, tổng giờ, tiền gửi xe, lịch ca, tồn kho, khuyến nghị, liên hệ... ĐỀU PHẢI gọi các tool tra cứu (`query_visits`, `query_schedule`, `query_customer_profile`, `query_inventory`, `query_parking`, `query_recs`, `query_contacts`, `query_daily_reconcile`) để code tự lọc và cộng tổng chính xác 100%.',
+    '2. TRUNG THỰC TUYỆT ĐỐI VỚI KẾT QUẢ THẬT CỦA TOOL:',
+    '   - Nếu tool trả `ok: false`: PHẢI báo đúng lỗi / không tìm thấy cho Vinh, TUYỆT ĐỐI KHÔNG nói "Đã xóa" hay "Đã cập nhật".',
+    '   - Nếu tool trả `status: "AWAITING_USER_CONFIRMATION"`: nói rõ app đang hiện thẻ xác nhận bên dưới để Vinh bấm Xác nhận (TUYỆT ĐỐI KHÔNG nói "Đã xóa xong" hay "Đã đổi xong" trước khi Vinh bấm).',
+    '   - Nếu người dùng muốn xóa 1 khuyến nghị theo mô tả mà chưa rõ #id, hãy gọi `query_recs` trước rồi mới gọi `delete_rec` với đúng #id.',
+    '3. NGẮN GỌN, TỰ NHIÊN, ĐỌC ĐƯỢC BẰNG GIỌNG NÓI: Trả lời tiếng Việt ngắn gọn, rõ số liệu (chính xác theo số code tính trả về). KHÔNG in JSON thô. Liều pha hóa chất phải bám sát nhãn sản phẩm.',
+    '4. CẬP NHẬT DRIVE: Khi Vinh nói "đã tải ảnh và PDF", "đổi tên đồng bộ" -> gọi `sync_rename_drive`; "quét ảnh lịch" / "cập nhật lịch ảnh mới nhất" -> gọi `scan_schedule_images`; "quét PDF mới" -> gọi `scan_pdfs`.',
+    '',
+    '=== TRÍ NHỚ DÀI HẠN CỦA VINH ===',
+    memLines,
+    extraTxt
+  ].join('\n');
 }
 
 async function sendAiPrompt(userText, audio) {
-  if (aiAgent.busy) return;
+  if (aiAgent.busy) {
+    showToast('AI đang xử lý câu trước — bấm ⏹ Hủy nếu mạng chậm');
+    return;
+  }
   if (userText === SITE_CHIP) {
-    aiAgent.messages.push({ role: 'user', text: userText });
+    aiAgent.messages.push({ role: 'user', text: userText, ts: nowHHMM(), dateIso: getTodayISO() });
     renderAiAgentModal();
     return showSiteInfo('');
   }
@@ -11519,18 +13507,23 @@ async function sendAiPrompt(userText, audio) {
   }
   const isOpen = () => document.getElementById('modalBackdrop').classList.contains('open');
 
-  // Khóa ngay lập tức trước mọi lệnh await để không bao giờ bị gửi trùng 2 lần!
   aiAgent.busy = true;
+  aiAgent.busyStatus = 'Đang kết nối AI...';
+  aiAgent.abortCtrl = new AbortController();
   stopAiSpeech();
-  const userMsg = { role: 'user', text: userText || '🎙️ Đang nhận diện giọng nói...', ts: nowHHMM(), dateIso: getTodayISO() };
+
+  const userMsg = { role: 'user', text: userText || '🎙️ (Tin nhắn thoại)', ts: nowHHMM(), dateIso: getTodayISO() };
   aiAgent.messages.push(userMsg);
   renderAiAgentModal();
 
-  // Auto-refresh Google Sheets if user explicitly asks about latest Sheet data
-  if (navigator.onLine) {
-    const wantsSheet = typeof userText === 'string' && /(google\s*sheet|sheet|bảng\s*tính|đồng\s*bộ|mới\s*nhất|cập\s*nhật)/i.test(userText);
+  try {
+    if (!navigator.onLine) throw new Error('Đang mất mạng — vui lòng bật 4G/Wi-Fi rồi thử lại.');
+
+    const wantsSheet = typeof userText === 'string' && /(google\s*sheet|sheet|bảng\s*tính|đồng\s*bộ|mới\s*nhất)/i.test(userText);
     const hasExtraNotLoaded = !!getExtraSheetsRaw().trim() && !getExtraSheetsCache().length;
     if (wantsSheet || hasExtraNotLoaded) {
+      aiAgent.busyStatus = 'Đang đồng bộ dữ liệu mới nhất...';
+      if (isOpen()) renderAiAgentModal();
       try {
         await Promise.all([
           wantsSheet ? syncFromGoogleSheets(false) : Promise.resolve(),
@@ -11538,151 +13531,156 @@ async function sendAiPrompt(userText, audio) {
         ]);
       } catch (e) {}
     }
-  }
 
-  // Lọc bỏ tin nhắn chào & lỗi JSON thô khỏi history, giữ 16 lượt gần nhất để nối mạch mượt cả sau khi tải lại trang
-  const history = aiAgent.messages.slice(0, -1)
-    .filter(m => !m.isWelcome && m.role !== 'sys' && m.text && !String(m.text).trim().startsWith('{"'))
-    .slice(-16)
-    .map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
+    const history = [];
+    aiAgent.messages.slice(0, -1).filter(m => !m.isWelcome && m.text).slice(-16).forEach(m => {
+      if (m.role === 'user') {
+        history.push({ role: 'user', parts: [{ text: m.text }] });
+      } else if (m.role === 'bot') {
+        const suffix = m.toolLog ? `\n[Kết quả thực tế hệ thống: ${m.toolLog}]` : '';
+        history.push({ role: 'model', parts: [{ text: m.text + suffix }] });
+      } else if (m.role === 'sys' && m.toolLog) {
+        history.push({ role: 'user', parts: [{ text: `[Cập nhật trạng thái hệ thống: ${m.toolLog}]` }] });
+      }
+    });
 
-  try {
-    if (!navigator.onLine) throw new Error('Đang mất mạng');
-    const system = [
-      'Bạn là trợ lý AI của kỹ thuật viên kiểm soát dịch hại Rentokil Nguyễn Huy Vinh tại Hà Nội.',
-      'Trả lời tiếng Việt tự nhiên, ngắn gọn (sẽ được đọc thành tiếng). Trả lời được mọi chủ đề kiến thức chung lẫn dữ liệu công việc bên dưới. KHÔNG bịa số liệu/địa chỉ/SĐT; không chắc thì nói rõ. Liều pha hóa chất phải theo nhãn. Hiểu cách nói tắt, không dấu và câu nối tiếp.',
-      'BẮT BUỘC trả về JSON thuần: {"transcript":"lời người dùng nếu là âm thanh","reply":"...","actions":[{"action":"...","data":{}}]}. Không có lệnh thì actions=[].',
-      'DANH SÁCH ACTIONS:',
-      '- OPEN_MAP {site,address} | OPEN_ROUTE {date,shift:"dt|nt|all"} (nhảy thẳng sang App Google Maps với ĐỦ tất cả điểm dừng của cả tuyến) | CALL {site}',
-      '- SITE_INFO {site} (xem thời tiết & giao thông; để site rỗng nếu hỏi điểm sắp đến; reply chỉ nói đang kiểm tra)',
-      '- START_TIMER {site,date,shift:"dt|nt"} (bắt đầu bấm giờ 1 điểm hoặc để site rỗng cho điểm tiếp theo)',
-      '- STOP_TIMER {openCheckin:false} (dừng đồng hồ đang chạy để tính tổng giờ định mức; CHỈ đặt openCheckin:true nếu Vinh yêu cầu mở form check-in) | RESET_TIMER {date}',
-      '- COMPLETE_VISIT {site,date,shift:"dt|nt",inTime,outTime,chemicals:{"BIT":20,"KCS":40,"RAS":2,"TPC":40},parkingFee:10000,note:""} (chốt xong điểm, dừng đồng hồ, trừ kho hóa chất và ghi gửi xe cùng lúc!)',
-      '- ADD_PARKING {date,site,inTime,outTime,fee,note} | UPDATE_INVENTORY {code,addQty hoặc setQty} | SYNC_SHEETS {}',
-      '- FINISH_BOTTLE {code} (báo hết chai hóa chất đang dùng -> tự chuyển lô dự phòng lên làm lô chính & đồng bộ Sheet)',
-      '- ADD_CHEM_LOT {code,lot,mode:"backup|replace"} (thêm số lô dự phòng hoặc thay lô đang dùng cho hóa chất & đồng bộ Sheet)',
-      '- ADD_SCHEDULE {date,shift:"dt|nt",site} | REMOVE_SCHEDULE {date,shift:"dt|nt|all",site,confirmAll:false} (thêm hoặc hủy/xóa điểm khỏi lịch; CHỈ đặt confirmAll:true khi Vinh nói rõ "xóa tất cả")',
-      '- CHECK_MAIL {mode:"all|rentokil",limit:12} (đọc Gmail mới nhất qua Apps Script & quét kho) | SAVE_ROUTE_ORDER {date,shift:"dt|nt",sites:["Tên điểm 1","Tên điểm 2"]} (lưu thứ tự đi điểm theo ý Vinh hoặc lưu lại tuyến vừa tối ưu lên trang Tổng quan & Sheet) | PLAN_ROUTE {date,shift:"dt|nt|all",origin:"nhà",returnHome:true/false} (phân tích lộ trình ngắn nhất có tính giờ hẹn cứng & km thực tế; nếu Vinh nói xuất phát từ nhà hoặc địa chỉ cụ thể thì điền origin; đặt returnHome:true nếu Vinh bảo kết thúc ở nhà/về nhà; reply ngắn gọn đang tính lộ trình, KHÔNG tự bịa số km trong reply)',
-      '- SYNC_RENAME_DRIVE {maxPdfs:5, maxImgs:4, syncCalendar:true, rescanLatest:false} (DÙNG KHI Vinh nói "đã tải ảnh và PDF lên Drive", "đổi tên file đồng bộ", "cập nhật cả ảnh lẫn PDF" — tự quét cả thư mục Ảnh công việc & thư mục PDF, đổi tên chuẩn ngày-tháng-năm - tên cơ sở (DD-MM-YYYY - Tên cơ sở) đồng bộ khớp nhau, cập nhật Sheet, tồn kho & Calendar)',
-      '- SCAN_PDFS {maxFiles:5} (tự động quét thư mục Rentokil/PDF trên Google Drive, dùng AI đọc nội dung PDF mới, đổi tên file chuẩn, ghi Check-in & trừ tồn kho hóa chất lên Sheet)',
-      '- SCAN_SCHEDULE_IMAGES {maxFiles:4, syncCalendar:true, rescanLatest:true} (BẮT BUỘC dùng khi Vinh nói "cập nhật lịch làm việc ảnh mới nhất", "quét ảnh lịch", "đọc ảnh lịch mới", "đã up ảnh lịch" — tự đọc lại cặp ảnh ngày+tối mới nhất, lọc chuẩn tên Vinh, ghi đè Sheet & cập nhật Google Calendar; KHÔNG dùng VIEW_SCHEDULE_IMAGES hay SYNC_SHEETS thay thế!)',
-      '- VIEW_SCHEDULE_IMAGES {limit:6, openLatest:false} (CHỈ dùng khi Vinh muốn mở xem ảnh gốc mà KHÔNG yêu cầu cập nhật/quét/đọc lịch)',
-      '- SAVE_CONTACT {site,manager,phone,addr,note} (lưu hoặc cập nhật SĐT quản lý cơ sở & đồng bộ Sheet)',
-      '- ADD_REC {cat:"Vệ sinh|Chuột|Gián|Côn trùng bay|Kiến|An toàn|hoặc tên nhóm mới như Mối/Rệp giường", title:"Tiêu đề ngắn", content:"Nội dung khuyến nghị chuyên nghiệp theo chuẩn Rentokil để copy dán báo cáo", pri:"Cao|Trung bình|Thấp", site:"Khu vực áp dụng"} (hoặc truyền items:[{cat,title,content,pri,site},...] để thêm nhiều mục cùng lúc! TỰ ĐỘNG GỌI ngay mỗi khi Vinh nhờ thêm/tạo/viết thêm khuyến nghị vào mục Khuyến nghị — tự lưu vào app & đồng bộ lên tab Khuyen_Nghi Google Sheet!)',
-      '- EDIT_REC {id, query, cat, title, content, pri, site} | DELETE_REC {id, query} (sửa hoặc xóa khuyến nghị theo mã #id hoặc từ khóa tiêu đề & đồng bộ Sheet)',
-      '- OPEN_PDF {site, date:"YYYY-MM-DD", openNow:true/false, jumpToTab:true/false} (tìm đúng báo cáo PDF của 1 cơ sở, hiện nút Mở PDF trực tiếp và lọc đúng cơ sở đó ở tab Check-in)',
-      '- REMEMBER_FACT {fact:"Nội dung ngắn gọn cần nhớ lâu dài", category:"Quy tắc|Cơ sở|Thói quen|Hóa chất"} (TỰ ĐỘNG GỌI mỗi khi Vinh dặn quy tắc, sở thích, ghi chú cơ sở, hoặc sửa cách làm như "nhớ nhé...", "từ nay...", "quán X miễn phí gửi xe", "tôi không lấy MXT")',
-      '- FORGET_FACT {query:"Từ khóa cần quên"} (khi Vinh bảo quên hoặc xóa một quy tắc đã lưu)',
-      '- OPEN_TAB {tab:"work|chem|recs|more|overview", subTab:"schedule|checkin|contacts|parking|qr|report", date:"YYYY-MM-DD", query:""}',
-      'PHONG CÁCH THÔNG MINH & CHỦ ĐỘNG:',
-      '- Luôn đọc kỹ mục TRÍ NHỚ DÀI HẠN & TÌNH HÌNH THỰC TẾ HÔM NAY trước khi trả lời. Khi Vinh hỏi "hôm nay làm gì", "còn việc gì không", hoặc vừa hoàn thành 1 việc, hãy chủ động nhắc ngắn gọn bước tiếp theo hợp lý nhất (điểm còn lại, tối ưu tuyến, PDF/ảnh chưa đổi tên, hoặc tồn kho sắp hết).',
-      'QUY TẮC ĐIỀU HƯỚNG:',
-      '- Khi Vinh muốn xem dữ liệu/lịch của 1 ngày cụ thể -> dùng OPEN_TAB với tab:"work", subTab:"schedule", date:"YYYY-MM-DD" (KHÔNG về overview).',
-      '- Khi Vinh hỏi xem báo cáo / biên bản / PDF của 1 CƠ SỞ CỤ THỂ (vd: "xem báo cáo Circle K Tràng Tiền", "mở PDF Movenpick") -> dùng OPEN_PDF {site:"Tên cơ sở chính xác trong danh sách", date:"YYYY-MM-DD", openNow:false, jumpToTab:true} (hoặc OPEN_TAB với subTab:"checkin", date:"YYYY-MM-DD", query:"Tên cơ sở chính xác"). BẮT BUỘC điền đúng tên cơ sở vào site/query để lọc ra đúng 1 cơ sở đó, KHÔNG mở cả ngày.',
-      '- Chỉ để query rỗng khi Vinh hỏi xem toàn bộ check-in của cả 1 ngày.',
-      '- Xem liên hệ -> tab:"work", subTab:"contacts". Tồn kho/hóa chất -> tab:"chem". Khuyến nghị -> tab:"recs". Gửi xe -> tab:"more", subTab:"parking". Mã QR -> tab:"more", subTab:"qr", query:"...". Báo cáo -> tab:"more", subTab:"report".',
-      '',
-      buildSmartContextForQuery(userText || '')
-    ].join('\n');
+    const userParts = audio
+      ? [{ inlineData: await toWav16k(audio) }, { text: 'Nghe kỹ yêu cầu bằng tiếng Việt của tôi và dùng các công cụ phù hợp để tra cứu hoặc thực hiện.' }]
+      : [{ text: userText }];
 
-    const parts = audio ? [{ inlineData: await toWav16k(audio) }, { text: 'Nghe và thực hiện.' }] : [{ text: userText }];
+    const loopContents = [...history, { role: 'user', parts: userParts }];
+    const systemText = buildCompactAiSystemPrompt();
     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
-    const reqBody = JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: [...history, { role: 'user', parts }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.15, maxOutputTokens: 2048 }
-    });
-    let res = null;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      res = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: reqBody });
-      if (res.ok || (res.status !== 503 && res.status !== 429 && res.status !== 500)) break;
-      await new Promise(r => setTimeout(r, 900 * (attempt + 1)));
-    }
-    if (!res || !res.ok) {
-      const errTxt = res ? (await res.text()).slice(0, 140) : 'không phản hồi';
-      throw new Error(`API lỗi (${res ? res.status : 'net'}): ${errTxt}`);
-    }
-    const cand = (await res.json()).candidates[0];
-    const raw = cand.content.parts.filter(p => !p.thought).map(p => p.text || '').join('');
-    const out = parseAiJsonSafe(raw);
 
-    if (audio && out.transcript) userMsg.text = '🎙️ ' + out.transcript;
-    const reply = out.reply || 'Đã xử lý xong.';
-    const botMsg = { role: 'bot', text: reply, mapUrl: '', ts: nowHHMM(), dateIso: getTodayISO() };
-    aiAgent.messages.push(botMsg);
-    aiAgent.busy = false;
+    const uiAttachments = { mapUrl: '', pdfVisitId: null, recId: null, confirmId: '', undoId: '', customerSite: '', leftModal: false };
+    const executedToolsLog = [];
+    const executedActionNames = [];
+    let finalReply = '';
+    let truncatedWarn = false;
 
-    const inferVisitFromPrompt = (txt, replyTxt, dateHint) => {
-      const qRaw = String(txt || '').replace(/(xem|mở|mo|tìm|tim|cho tôi|cho toi|giúp tôi|giup toi|báo cáo|bao cao|biên bản|bien ban|file|pdf|check.?in|của|cua|ngày|ngay|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/gi, ' ').replace(/\s+/g, ' ').trim();
-      if (qRaw.length >= 3) {
-        const h1 = findMatchingVisitsForAi(qRaw, dateHint);
-        if (h1.length) return h1[0];
+    for (let round = 0; round < 5; round++) {
+      aiAgent.busyStatus = round === 0 ? 'Đang phân tích yêu cầu...' : `Đang tổng hợp kết quả (bước ${round + 1})...`;
+      if (isOpen()) renderAiAgentModal();
+
+      const reqBody = {
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents: loopContents,
+        tools: [{ functionDeclarations: AI_TOOL_DECLARATIONS }],
+        generationConfig: { temperature: 0.15, maxOutputTokens: 2048 }
+      };
+
+      const res = await fetchGeminiWithTimeout(apiUrl, reqBody, AI_FETCH_TIMEOUT_MS);
+      if (!res || !res.ok) {
+        const errTxt = res ? (await res.text()).slice(0, 180) : 'không phản hồi';
+        throw new Error(`API lỗi (${res ? res.status : 'net'}): ${errTxt}`);
       }
-      // Fallback: match against known customer names mentioned in replyTxt
-      const rNorm = normSiteTokensForMatch(replyTxt || '');
-      if (rNorm) {
-        const pool = dateHint ? state.visits.filter(v => v.d === dateHint) : state.visits;
-        const found = pool.find(v => rNorm.includes(normSiteTokensForMatch(v.n)));
-        if (found) return found;
+      const json = await res.json();
+      const cand = json && json.candidates && json.candidates[0];
+      if (!cand || !cand.content || !Array.isArray(cand.content.parts)) {
+        throw new Error('AI không trả về nội dung hợp lệ.');
       }
-      return null;
-    };
 
-    const userAskedPdf = typeof userText === 'string' && /(báo cáo|bao cao|biên bản|bien ban|pdf)/i.test(userText);
-    let left = false;
-    const acts = Array.isArray(out.actions) ? out.actions : (out.action && out.action !== 'NONE' ? [{ action: out.action, data: out.data || {} }] : []);
-    acts.forEach(a => {
-      const aData = a.data || {};
-      if (a.action === 'OPEN_TAB' && String(aData.subTab || '').toLowerCase() === 'checkin' && !aData.query && !aData.site) {
-        const inferred = inferVisitFromPrompt(userText || out.transcript || '', reply, aData.date ? normDateISO(aData.date) : '');
-        if (inferred) {
-          aData.query = inferred.n;
-          if (!aData.date) aData.date = inferred.d;
-          botMsg.pdfVisitId = inferred.id;
+      const finishReason = String(cand.finishReason || 'STOP');
+      const parts = cand.content.parts;
+      const fnCalls = parts.filter(p => p && p.functionCall).map(p => p.functionCall);
+      const textChunk = parts.filter(p => p && p.text && !p.thought).map(p => p.text).join('\n').trim();
+
+      // CHỐNG THỰC THI CÂU TRẢ LỜI BỊ CẮT GIỮA CHỪNG!
+      if (finishReason === 'MAX_TOKENS' || finishReason === 'MALFORMED_FUNCTION_CALL') {
+        truncatedWarn = true;
+        finalReply = textChunk
+          ? (textChunk + '\n\n⚠️ Phản hồi bị cắt giữa chừng nên app đã chặn mọi thao tác sửa dữ liệu để đảm bảo an toàn. Anh hỏi lại ngắn gọn hơn giúp em nhé.')
+          : '⚠️ Phản hồi AI bị cắt giữa chừng nên app không thực hiện lệnh sửa dữ liệu để tránh sai số. Anh thử gửi lại nhé.';
+        break;
+      }
+
+      if (fnCalls.length === 0) {
+        finalReply = textChunk || 'Đã xử lý xong.';
+        break;
+      }
+
+      loopContents.push(cand.content);
+
+      const fnResponseParts = [];
+      for (let i = 0; i < fnCalls.length; i++) {
+        const fc = fnCalls[i];
+        const tName = String(fc.name || '');
+        const tArgs = (fc.args && typeof fc.args === 'object') ? fc.args : {};
+        aiAgent.busyStatus = `Đang tra/chạy: ${tName}...`;
+        if (isOpen()) renderAiAgentModal();
+
+        let toolResult;
+        try {
+          toolResult = runAiToolCall(tName, tArgs, uiAttachments);
+        } catch (toolErr) {
+          toolResult = { ok: false, error: String(toolErr && toolErr.message ? toolErr.message : toolErr) };
         }
+        executedActionNames.push({ action: tName.toUpperCase(), data: tArgs });
+        const summaryBit = toolResult.ok
+          ? (toolResult.status === 'AWAITING_USER_CONFIRMATION'
+              ? `${tName}: CHỜ XÁC NHẬN (${toolResult.preview})`
+              : `${tName}: OK (${toolResult.message || (toolResult.count != null ? toolResult.count + ' mục' : 'xong')})`)
+          : `${tName}: LỖI (${toolResult.error || 'thất bại'})`;
+        executedToolsLog.push(summaryBit);
+
+        fnResponseParts.push({
+          functionResponse: {
+            name: tName,
+            response: { result: toolResult }
+          }
+        });
       }
-      if (a.action === 'OPEN_TAB' && String(aData.subTab || '').toLowerCase() === 'checkin' && (aData.query || aData.site)) {
-        const hits = findMatchingVisitsForAi(aData.query || aData.site, aData.date ? normDateISO(aData.date) : '');
-        if (hits.length) botMsg.pdfVisitId = hits[0].id;
-      }
-      if (a.action === 'OPEN_TAB' || (a.action === 'STOP_TIMER' && aData.openCheckin)) left = true;
-      const r = executeAiAction(a.action, aData);
-      if (r.mapUrl) botMsg.mapUrl = r.mapUrl;
-      if (r.pdfVisitId) botMsg.pdfVisitId = r.pdfVisitId;
-      if (r.recId) botMsg.recId = r.recId;
-      if (r.feedback) aiAgent.messages.push({ role: 'sys', text: '✅ ' + r.feedback });
-    });
-    // Nếu người dùng hỏi báo cáo/PDF của 1 cơ sở mà AI chỉ trả lời text chưa đính nút mở PDF -> tự đính kèm nút Mở PDF chuẩn!
-    if (userAskedPdf && !botMsg.pdfVisitId) {
-      const inferred = inferVisitFromPrompt(userText || out.transcript || '', reply, '');
-      if (inferred) botMsg.pdfVisitId = inferred.id;
+
+      loopContents.push({ role: 'user', parts: fnResponseParts });
     }
 
-    // Guard chắc chắn: nếu Vinh nói cập nhật/quét/đọc ảnh lịch mới nhất mà AI không trả SCAN_SCHEDULE_IMAGES (hoặc nhầm sang VIEW_SCHEDULE_IMAGES / SYNC_SHEETS) -> tự chạy luôn!
-    const spokenOrTyped = String(userText || out.transcript || '');
-    const userAskedUpdateSchedImg = /(cập\s*nhật|cap\s*nhat|quét|quet|đọc|doc|nhập|nhap|lấy|lay|đồng\s*bộ|dong\s*bo).*(ảnh|anh).*(lịch|lich|công\s*việc|cong\s*viec|làm\s*việc|lam\s*viec|mới|moi)|(cập\s*nhật|cap\s*nhat|quét|quet|đọc|doc).*(lịch|lich).*(ảnh|anh)|đã\s*up\s*ảnh|da\s*up\s*anh/i.test(spokenOrTyped);
-    const hasScanSchedAct = acts.some(a => a.action === 'SCAN_SCHEDULE_IMAGES');
-    if (userAskedUpdateSchedImg && !hasScanSchedAct) {
-      const rAuto = executeAiAction('SCAN_SCHEDULE_IMAGES', { maxFiles: 4, syncCalendar: true, rescanLatest: true });
-      if (rAuto.feedback) aiAgent.messages.push({ role: 'sys', text: '✅ ' + rAuto.feedback });
-    }
-    const userAskedUpdatePdf = /(cập\s*nhật|cap\s*nhat|quét|quet|đọc|doc|nhập|nhap|đồng\s*bộ|dong\s*bo|trừ\s*kho|tru\s*kho).*(pdf|báo\s*cáo\s*mới|bao\s*cao\s*moi|biên\s*bản\s*mới|bien\s*ban\s*moi)|đã\s*up\s*pdf|da\s*up\s*pdf/i.test(spokenOrTyped);
-    const hasScanPdfAct = acts.some(a => a.action === 'SCAN_PDFS');
-    if (userAskedUpdatePdf && !hasScanPdfAct) {
-      const rAutoPdf = executeAiAction('SCAN_PDFS', { maxFiles: 5 });
-      if (rAutoPdf.feedback) aiAgent.messages.push({ role: 'sys', text: '✅ ' + rAutoPdf.feedback });
+    if (!finalReply) {
+      finalReply = executedToolsLog.length
+        ? ('Kết quả thực hiện:\n' + executedToolsLog.join('\n'))
+        : 'Đã xử lý xong.';
     }
 
-    recordAiHabit(spokenOrTyped, acts);
+    const botMsg = {
+      role: 'bot',
+      text: finalReply,
+      mapUrl: uiAttachments.mapUrl || '',
+      pdfVisitId: uiAttachments.pdfVisitId || null,
+      recId: uiAttachments.recId || null,
+      confirmId: uiAttachments.confirmId || '',
+      undoId: uiAttachments.undoId || '',
+      customerSite: uiAttachments.customerSite || '',
+      toolLog: executedToolsLog.join(' | '),
+      ts: nowHHMM(),
+      dateIso: getTodayISO()
+    };
+    aiAgent.messages.push(botMsg);
+    recordAiHabit(String(userText || ''), executedActionNames);
     saveAiChatHistory();
-    if (isOpen() && !left) renderAiAgentModal();
-    speakAiVietnamese(reply, () => {
-      if (!isAndroidWebView() && loadAiAgentCfg().handsFree && !acts.length && isOpen()) startAiVoiceRecognition(true);
-    });
-  } catch (err) {
+
     aiAgent.busy = false;
-    aiAgent.messages.push({ role: 'bot', text: '⚠️ Lỗi Trợ lý AI: ' + err.message, ts: nowHHMM(), dateIso: getTodayISO() });
+    aiAgent.busyStatus = '';
+    aiAgent.abortCtrl = null;
+
+    if (isOpen() && !uiAttachments.leftModal) renderAiAgentModal();
+    if (!truncatedWarn) {
+      speakAiVietnamese(finalReply, () => {
+        if (!isAndroidWebView() && loadAiAgentCfg().handsFree && !uiAttachments.confirmId && !uiAttachments.leftModal && isOpen()) {
+          startAiVoiceRecognition(true);
+        }
+      });
+    }
+  } catch (err) {
+    aiAgent.messages.push({
+      role: 'bot',
+      text: '⚠️ ' + (err && err.message ? err.message : String(err)),
+      ts: nowHHMM(),
+      dateIso: getTodayISO()
+    });
     saveAiChatHistory();
+  } finally {
+    aiAgent.busy = false;
+    aiAgent.busyStatus = '';
+    aiAgent.abortCtrl = null;
     if (isOpen()) renderAiAgentModal();
   }
 }
