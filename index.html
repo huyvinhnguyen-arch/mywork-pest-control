@@ -1617,7 +1617,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v82</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v83</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -5270,10 +5270,38 @@ let _repoGlbMap = {};       // { chemKey: './3D/...' } discovered on GitHub Page
 let _lastGlbBlobUrl = null;
 let _glbModalState = { key: '', autoRotate: true };
 
+const CHEM_CUSTOM_MIXING_KEY = 'rentokil_vinh_custom_mixing_v1';
+function loadCustomChemMixing() {
+  try { return JSON.parse(localStorage.getItem(CHEM_CUSTOM_MIXING_KEY) || '{}') || {}; } catch (e) { return {}; }
+}
+function saveCustomChemMixing(chemKey, text) {
+  const map = loadCustomChemMixing();
+  const clean = String(text || '').trim();
+  if (clean) map[String(chemKey)] = clean;
+  else delete map[String(chemKey)];
+  try { localStorage.setItem(CHEM_CUSTOM_MIXING_KEY, JSON.stringify(map)); } catch (e) {}
+}
+function getChemMixingText(chemKey) {
+  const custom = loadCustomChemMixing();
+  if (custom[String(chemKey)]) return custom[String(chemKey)];
+  const spec = CHEM_PRODUCT_SPECS[chemKey];
+  return (spec && spec.mixing) ? spec.mixing : '';
+}
+function editChemMixingInline(chemKey) {
+  const cd = CHEM_DEFS.find(c => c.key === chemKey);
+  const cur = getChemMixingText(chemKey);
+  const next = prompt(`Sửa cách pha chế / sử dụng cho ${cd ? cd.short : chemKey}:\n(Để trống để khôi phục mặc định)`, cur);
+  if (next === null) return;
+  saveCustomChemMixing(chemKey, next);
+  showToast(next.trim() ? 'Đã lưu cách pha chế mới' : 'Đã khôi phục cách pha chế mặc định');
+  openChem3dModal(chemKey);
+}
+
 const CHEM_PRODUCT_SPECS = {
   bit: {
     active: '4,5% Bifenthrin + 5,5% Imidacloprid',
     target: 'Kiến, gián, muỗi, bọ chét, ruồi, rệp giường',
+    mixing: 'Pha 5–10 ml/lít nước (mật độ cao pha 10–20 ml/lít theo nhãn); lắc đều, phun 1 lít dung dịch cho ~20 m² chân tường, khe kẽ, gầm tủ.',
     reg: 'VNDP-HC-049-01-20 • Chai 1 Lít (Ensystex USA)',
     safety: 'Cách ly khu vực phun tối thiểu 4 tiếng; che đậy thực phẩm & rửa sạch dụng cụ trước khi dùng lại.',
     defaultGlbs: ['./3D/Bithor_1L_3D.glb', './3D/bit.glb', './3D/BIT.glb']
@@ -5281,6 +5309,7 @@ const CHEM_PRODUCT_SPECS = {
   kcs: {
     active: 'Cypermethrin (dạng nhũ dầu EC)',
     target: 'Gián, kiến, muỗi, ruồi, côn trùng bò & bay',
+    mixing: 'Pha 10–20 ml/lít nước sạch (kiểm tra đúng tỷ lệ trên nhãn chai); khuấy đều, phun tồn lưu ~50 ml dung dịch/m² (1 lít cho ~20 m²) dọc chân tường, cống rãnh, gầm thiết bị.',
     reg: 'Chế phẩm diệt côn trùng gia dụng & y tế',
     safety: 'Cách ly khu vực phun tối thiểu 4 tiếng; mở thông gió kỹ trước khi hoạt động lại.',
     defaultGlbs: ['./3D/kcs.glb', './3D/KCS.glb', './3D/Cyper_Super.glb']
@@ -5288,6 +5317,7 @@ const CHEM_PRODUCT_SPECS = {
   pro: {
     active: 'Permethrin 50EC',
     target: 'Muỗi, ruồi, kiến, gián, côn trùng bay',
+    mixing: 'Phun tồn lưu: pha 20 ml/lít nước (phun 1 lít cho ~20 m²). Phun sương ULV không gian: pha theo tỷ lệ hướng dẫn trên nhãn chai và lưu lượng máy ULV.',
     reg: 'Chế phẩm diệt côn trùng gia dụng & y tế',
     safety: 'Cách ly tối thiểu 4 tiếng sau phun; tắt điều hòa trong lúc phun sương.',
     defaultGlbs: ['./3D/pro.glb', './3D/PRO.glb', './3D/Perado.glb']
@@ -5295,6 +5325,7 @@ const CHEM_PRODUCT_SPECS = {
   mxt: {
     active: 'Bifenthrin (tồn lưu ít mùi)',
     target: 'Kiến, gián, muỗi, bọ chét, côn trùng gây hại',
+    mixing: 'Pha 5–10 ml/lít nước (mật độ cao 10–12,5 ml/lít theo nhãn); khuấy đều, phun tồn lưu 1 lít dung dịch cho ~20 m² chân tường, khe kẽ, ngoại vi.',
     reg: 'Chế phẩm diệt côn trùng chuyên dụng (Ensystex)',
     safety: 'Cách ly khu vực phun tối thiểu 4 tiếng; không lau tẩy chân tường 24–48 giờ.',
     defaultGlbs: ['./3D/mxt.glb', './3D/MXT.glb', './3D/Maxxthor.glb']
@@ -5302,6 +5333,7 @@ const CHEM_PRODUCT_SPECS = {
   opc: {
     active: 'Emamectin Benzoate (Gel bả gián không mùi)',
     target: 'Gián Đức, gián Mỹ tại bếp, quầy bar, khe tủ',
+    mixing: 'Dùng trực tiếp (không cần pha): chấm điểm gel cỡ hạt đỗ (~0,2–0,5g/điểm), đặt 2–5 điểm/10 m² vào bản lề tủ, khe bàn bếp, gầm máy pha chế.',
     reg: 'Tuýp 30g — Syngenta',
     safety: 'Không mùi, an toàn khu vực bếp; không lau trôi hoặc xịt thuốc khác đè lên điểm bả.',
     defaultGlbs: ['./3D/opc.glb', './3D/OPC.glb', './3D/Optigard.glb']
@@ -5309,6 +5341,7 @@ const CHEM_PRODUCT_SPECS = {
   adv: {
     active: 'Indoxacarb 0,6% (Gel bả gián không mùi)',
     target: 'Gián Đức, gián Mỹ, hiệu ứng lây truyền tổ',
+    mixing: 'Dùng trực tiếp (không cần pha): chấm giọt gel cỡ hạt đậu xanh (~0,25–0,5g/điểm), đặt 1–5 điểm/10 m² tùy mật độ gián gần nơi gián trú ẩn.',
     reg: 'Tuýp 30g — Syngenta',
     safety: 'Không cần cách ly; không lau rửa các điểm chấm gel trong khe tủ, gầm máy.',
     defaultGlbs: ['./3D/adv.glb', './3D/ADV.glb', './3D/Advion.glb']
@@ -5316,6 +5349,7 @@ const CHEM_PRODUCT_SPECS = {
   maa: {
     active: 'Imidacloprid 0,03% (Gel bả kiến trong suốt)',
     target: 'Các loài kiến ăn đường & đạm trong nhà',
+    mixing: 'Dùng trực tiếp (không cần pha): chấm giọt gel ~0,2g (đường kính ~1 cm) dọc đường kiến đi, khe chân tường, cửa sổ (cách nhau 1–2m).',
     reg: 'Tuýp 30g — Envu / Bayer',
     safety: 'Không mùi, không cần cách ly; không xịt đè thuốc đuổi lên đường kiến đang ăn bả.',
     defaultGlbs: ['./3D/maa.glb', './3D/MAA.glb', './3D/Maxforce_Quantum.glb']
@@ -5323,6 +5357,7 @@ const CHEM_PRODUCT_SPECS = {
   rdo: {
     active: 'Bả diệt ruồi dạng hạt dẫn dụ',
     target: 'Ruồi nhà, ruồi xanh khu vực tập kết rác & ngoại vi',
+    mixing: 'Rắc trực tiếp ra khay/đĩa cạn (~20g/10 m²) tại nơi ruồi tập trung, hoặc hòa sệt với ít nước sạch quét lên bề mặt tường/tấm bìa nơi ruồi hay đậu.',
     reg: 'Chế phẩm diệt ruồi gia dụng & y tế',
     safety: 'Đặt trong khay/vị trí chỉ định, tránh xa thực phẩm hở và tầm tay trẻ em.',
     defaultGlbs: ['./3D/rdo.glb', './3D/RDO.glb', './3D/Rado.glb']
@@ -5330,6 +5365,7 @@ const CHEM_PRODUCT_SPECS = {
   sts: {
     active: 'Flocoumafen 0,005% (Viên sáp 20g)',
     target: 'Chuột cống, chuột nhắt, chuột mái',
+    mixing: 'Dùng trực tiếp (không pha): đặt 1–2 viên (20–40g)/trạm bả khóa an toàn, bố trí cách nhau 5–10m dọc đường chuột chạy; kiểm tra & bổ sung sau 7 ngày.',
     reg: 'Bả chuột viên nén — BASF',
     safety: 'Đặt trong trạm bả có khóa an toàn; tuyệt đối không chạm tay trần hoặc mở hộp bả.',
     defaultGlbs: ['./3D/sts.glb', './3D/STS.glb', './3D/Storm.glb']
@@ -5337,6 +5373,7 @@ const CHEM_PRODUCT_SPECS = {
   tpc: {
     active: 'Keo dính chuột siêu bám không độc',
     target: 'Bắt dính chuột trên khay/tấm chuyên dụng',
+    mixing: 'Dùng trực tiếp: bóp trải đều ~20g/khay chuột nhỏ hoặc 30–40g/khay chuột lớn theo vòng xoắn kín lòng khay, đặt sát chân tường, gầm kệ.',
     reg: 'Tuýp 135g — Vật tư Rentokil',
     safety: 'Không độc hại; nếu dính da/đồ dùng, thoa dầu ăn rồi rửa sạch bằng xà phòng.',
     defaultGlbs: ['./3D/tpc.glb', './3D/TPC.glb', './3D/Trapcoll.glb']
@@ -5344,6 +5381,7 @@ const CHEM_PRODUCT_SPECS = {
   ras: {
     active: 'Khay nhựa ABS đặt keo bắt chuột (cỡ nhỏ)',
     target: 'Đặt dọc chân tường, gầm tủ, góc kho hẹp',
+    mixing: 'Trải ~20g keo Trapcoll vào lòng khay, đặt sát chân tường/gầm thiết bị/khe hẹp (khoảng cách 3–5m/khay dọc lối chuột di chuyển).',
     reg: 'Vật tư kiểm soát chuột Rentokil',
     safety: 'Giữ nguyên vị trí khay; báo KTV khi có chuột dính bẫy để thu gom.',
     defaultGlbs: ['./3D/ras.glb', './3D/RAS.glb']
@@ -5351,6 +5389,7 @@ const CHEM_PRODUCT_SPECS = {
   ral: {
     active: 'Khay nhựa ABS đặt keo bắt chuột (cỡ lớn)',
     target: 'Đặt tại kho hàng, khu kỹ thuật, lối chuột lớn qua lại',
+    mixing: 'Trải ~30–40g keo Trapcoll vào lòng khay, đặt tại kho hàng, phòng kỹ thuật, cửa sau hoặc hành lang rộng nơi có chuột cống lớn.',
     reg: 'Vật tư kiểm soát chuột Rentokil',
     safety: 'Giữ nguyên vị trí khay; tránh tầm tay trẻ nhỏ và vật nuôi.',
     defaultGlbs: ['./3D/ral.glb', './3D/RAL.glb']
@@ -5358,6 +5397,7 @@ const CHEM_PRODUCT_SPECS = {
   hoi: {
     active: 'Bẫy keo dẫn dụ gián không hóa chất',
     target: 'Gián Đức, gián nhỏ — giám sát mật độ tại tủ, quầy, văn phòng',
+    mixing: 'Bóc lớp giấy phủ mặt keo, đặt viên mồi dẫn dụ vào chính giữa, gấp thành hình ngôi nhà và đặt tại gầm tủ, góc bếp, quầy bar.',
     reg: 'Bẫy gián HoiHoi',
     safety: 'An toàn 100%, không mùi; không tự ý bỏ bẫy để KTV theo dõi mật độ.',
     defaultGlbs: ['./3D/hoi.glb', './3D/HOI.glb', './3D/HoiHoi.glb']
@@ -5365,6 +5405,7 @@ const CHEM_PRODUCT_SPECS = {
   lmc: {
     active: 'Tấm keo chuyên dụng cho đèn LED Lumnia Compact',
     target: 'Thu hút & giữ ruồi, muỗi, côn trùng bay 24/24',
+    mixing: 'Mở nắp đèn Lumnia Compact, rút tấm keo cũ, bóc giấy phủ tấm keo mới rồi trượt đúng rãnh cố định và đóng nắp bật đèn 24/24.',
     reg: 'Bảng keo đèn Rentokil Lumnia Compact',
     safety: 'Không hóa chất; báo KTV thay khi tấm keo đầy trên 70%.',
     defaultGlbs: ['./3D/lmc.glb', './3D/LMC.glb']
@@ -5372,6 +5413,7 @@ const CHEM_PRODUCT_SPECS = {
   dcg: {
     active: 'Tấm keo chuyên dụng cho đèn bắt côn trùng Cento',
     target: 'Thu hút & giữ côn trùng bay khu chế biến, quầy ăn',
+    mixing: 'Mở nắp đèn Cento, lấy tấm keo cũ ra, bóc lớp bảo vệ trên tấm keo mới, gài đúng khớp cố định và bật đèn hoạt động liên tục.',
     reg: 'Bảng keo đèn Cento',
     safety: 'Không hóa chất; duy trì đèn bật 24/24 và không che khuất ánh sáng.',
     defaultGlbs: ['./3D/dcg.glb', './3D/DCG.glb']
@@ -5379,6 +5421,7 @@ const CHEM_PRODUCT_SPECS = {
   ls: {
     active: 'Tấm keo chuyên dụng cho đèn Lumnia Slim',
     target: 'Thu hút & giữ côn trùng bay thiết kế mỏng thẩm mỹ',
+    mixing: 'Mở khay đèn Lumnia Slim, tháo tấm keo cũ, bóc màng bảo vệ tấm keo mới lắp vào đúng vị trí, đóng khay và kiểm tra đèn UV.',
     reg: 'Bảng keo đèn Rentokil Lumnia Slim',
     safety: 'Không hóa chất; báo KTV thay khi đầy keo hoặc đèn nhấp nháy.',
     defaultGlbs: ['./3D/ls.glb', './3D/LS.glb']
@@ -5697,11 +5740,14 @@ async function openChem3dModal(chemKey) {
     }
   }
 
+  const mixingTxt = getChemMixingText(chemKey);
+  const mixingLbl = cd.cat === 'chem' ? 'Cách pha chế' : 'Cách sử dụng';
   const specHtml = `
     <div class="chem-spec-card">
       <div><strong>Tên sản phẩm:</strong> ${esc(cd.name)} (${esc(cd.code)})</div>
       ${spec.active ? `<div><strong>Hoạt chất / Thành phần:</strong> ${esc(spec.active)}</div>` : ''}
       ${spec.target ? `<div><strong>Công dụng:</strong> ${esc(spec.target)}</div>` : ''}
+      ${mixingTxt ? `<div><strong>${mixingLbl}:</strong> ${esc(mixingTxt)} <button type="button" class="lot-mini-btn" style="margin-left:4px;vertical-align:middle" onclick="editChemMixingInline('${esc(chemKey)}')" title="Chỉnh sửa cách pha chế">✏️ Sửa</button></div>` : ''}
       ${spec.reg ? `<div><strong>Quy cách / ĐK:</strong> ${esc(spec.reg)}</div>` : ''}
       ${activeLot ? `<div><strong>Số lô đang dùng:</strong> <span class="lot-pill active-lot">${esc(activeLot)}</span>${backups.length ? ` <span class="muted">(Dự phòng: ${esc(backups.join(', '))})</span>` : ''}</div>` : ''}
       ${spec.safety ? `<div style="color:#B45309;font-weight:700;margin-top:4px">⚠️ Lưu ý an toàn: ${esc(spec.safety)}</div>` : ''}
@@ -5856,22 +5902,14 @@ function renderChem(A) {
     cards += buildInvTableCard('2. Vật tư khác (Keo chuột, Khay bẫy, Bảng keo đèn)', `${supplyItems.length} loại`, 'b-teal', supplyItems, A);
   }
 
-  const total3dCount = CHEM_DEFS.filter(c => hasAnyGlbForChem(c.key)).length;
   document.getElementById('tab-chem').innerHTML = `
     <div class="subtabs three">
       <button class="subtab ${ui.chemFilter==='all'?'active':''}" onclick="ui.chemFilter='all';renderChem(computeAnalytics())">Tất cả (16)</button>
       <button class="subtab ${ui.chemFilter==='chem'?'active':''}" onclick="ui.chemFilter='chem';renderChem(computeAnalytics())">Hóa chất (9)</button>
       <button class="subtab ${ui.chemFilter==='supply'?'active':''}" onclick="ui.chemFilter='supply';renderChem(computeAnalytics())">Vật tư khác (7)</button>
     </div>
-    <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <div style="font-size:12px;color:var(--navy);line-height:1.35">
-        <strong>🧊 Xem 3D sản phẩm (${total3dCount}/16)</strong><br>
-        <span class="muted">Chạm vào tên sản phẩm để xoay 360° cho khách xem</span>
-      </div>
-      <button type="button" class="btn btn-teal btn-sm" style="white-space:nowrap" onclick="openAddGlbModal()">+ Thêm file .glb</button>
-    </div>
     <div class="muted" style="margin:-4px 2px 10px">
-      Chạm <strong>+ 📷</strong> dưới từng hóa chất để quét thêm lô dự phòng; bấm <strong>✓ Hết chai</strong> để tự chuyển sang lô mới.
+      Chạm vào tên sản phẩm để xem 3D &amp; cách pha; chạm <strong>+ 📷</strong> để quét số lô, bấm <strong>✓ Hết chai</strong> khi đổi chai mới.
     </div>
     ${cards}
     <button class="btn btn-primary btn-block" onclick="copyChemSummary()">Copy báo cáo Tồn kho Hóa chất &amp; Vật tư</button>
