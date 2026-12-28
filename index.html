@@ -1765,7 +1765,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v88</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v89</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -2931,6 +2931,36 @@ function splitLocations(str) {
   const s = String(str).trim();
   if (!s || /^không có$/i.test(s) || /^chưa có/i.test(s)) return [];
   return s.split(';').map(x => x.trim()).filter(Boolean);
+}
+
+function stripNestedParens(str) {
+  let s = String(str || '');
+  let prev = '';
+  let guard = 0;
+  while (s !== prev && guard++ < 8) {
+    prev = s;
+    s = s.replace(/\([^()]*\)/g, '');
+  }
+  return s.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function normSchedSiteCore(raw) {
+  const s = stripNestedParens(String(raw || '').replace(/^\[[^\]]*\]:?\s*/, ''));
+  return expandSiteAbbrev(s);
+}
+
+function dedupeSchedSites(list) {
+  const seen = new Set();
+  const out = [];
+  (Array.isArray(list) ? list : []).forEach(raw => {
+    const item = String(raw || '').trim();
+    if (!item || /^không có$/i.test(item) || /^chưa có/i.test(item)) return;
+    const core = normSchedSiteCore(item);
+    if (core && seen.has(core)) return;
+    if (core) seen.add(core);
+    out.push(item);
+  });
+  return out;
 }
 
 // ------------------------------------------------------------------
@@ -4234,7 +4264,7 @@ function cleanSchedSiteName(raw) {
   if (!s) return '';
   if (/^nghỉ/i.test(s) || /^không có$/i.test(s) || /^\[hủy\]/i.test(s)) return '';
   s = s.replace(/^\[[^\]]*\]:?\s*/g, '');
-  s = s.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+  s = stripNestedParens(s);
   s = s.replace(/^[\+\-\•]\s*/, '').trim();
   return s;
 }
@@ -12486,9 +12516,17 @@ function executeAiAction(action, data) {
       sc = { d, wd: getVnWeekday(d), t: data.shiftType || 'Lịch ngày (Full ngày)', dt: 'Không có', nt: 'Không có', no: '' };
       state.schedules.push(sc);
     }
-    const existing = splitLocations(sc[field]);
+    if (data.shiftType && SHIFT_TYPES.includes(data.shiftType)) sc.t = data.shiftType;
+    const existing = dedupeSchedSites(splitLocations(sc[field]));
+    const siteCore = normSchedSiteCore(site);
+    if (siteCore && existing.some(x => normSchedSiteCore(x) === siteCore)) {
+      sc[field] = existing.length ? existing.join('; ') : 'Không có';
+      saveState();
+      renderCurrent();
+      return { feedback: `Điểm "${site}" đã có sẵn trong ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} — không thêm trùng.`, mapUrl: '' };
+    }
     existing.push(site);
-    sc[field] = existing.join('; ');
+    sc[field] = dedupeSchedSites(existing).join('; ');
     saveState();
     renderCurrent();
     queueScheduleDateSync(d, false);
@@ -12976,16 +13014,60 @@ const AI_TOOL_DECLARATIONS = [
   },
   {
     name: 'add_schedule',
-    description: 'Thêm một điểm khách hàng mới vào lịch ca ngày (dt) hoặc ca tối (nt) của một ngày & đồng bộ Sheet + Calendar.',
+    description: 'Thêm 1 điểm khách hàng mới vào lịch ca ngày (dt) hoặc ca tối (nt) — tự chống trùng tên điểm. CHỈ dùng khi thêm 1 điểm lẻ; khi chuyển ca, thay thế cả ngày hoặc dọn trùng hãy dùng move_schedule_shift hoặc replace_schedule_day.',
     parameters: {
       type: 'OBJECT',
       properties: {
         date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
         shift: { type: 'STRING', description: 'dt (ca ngày) hoặc nt (ca tối)' },
         site: { type: 'STRING', description: 'Tên điểm khách hàng (kèm giờ hẹn/mã dịch vụ nếu có)' },
-        shiftType: { type: 'STRING', description: 'Loại ca nếu ngày đó chưa có lịch' }
+        shiftType: { type: 'STRING', description: 'Loại ca nếu muốn cập nhật (Lịch ngày (Full ngày), Sáng đêm, Chiều đêm, Cuối tuần (T7/CN), Nghỉ)' }
       },
       required: ['site']
+    }
+  },
+  {
+    name: 'replace_schedule_day',
+    description: 'Ghi đè sạch toàn bộ lịch của 1 ngày (tự lọc bỏ điểm trùng lặp, cập nhật loại ca, Ca ngày và Ca tối trong 1 lần duy nhất). App hiện thẻ xác nhận trước khi ghi đè & đồng bộ Sheet + Calendar.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
+        shiftType: { type: 'STRING', description: 'Lịch ngày (Full ngày) | Sáng đêm | Chiều đêm | Cuối tuần (T7/CN) | Nghỉ' },
+        daySites: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Danh sách điểm Ca ngày (dt) sạch, không trùng' },
+        nightSites: { type: 'ARRAY', items: { type: 'STRING' }, description: 'Danh sách điểm Ca tối (nt) sạch (để [] nếu không có ca tối)' },
+        note: { type: 'STRING', description: 'Ghi chú tùy chọn' }
+      },
+      required: ['date']
+    }
+  },
+  {
+    name: 'move_schedule_shift',
+    description: 'Chuyển 1 điểm, nhiều điểm hoặc TOÀN BỘ lịch của 1 ngày từ Ca tối (nt) sang Ca ngày (dt) hoặc ngược lại (tự chống trùng lặp & tùy chọn đổi Loại ca). BẮT BUỘC dùng khi Vinh nói "chuyển lịch từ đêm sang ngày" thay vì gọi add_schedule + remove_schedule nhiều lần!',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
+        fromShift: { type: 'STRING', description: 'Ca nguồn: nt (Ca tối) hoặc dt (Ca ngày)' },
+        toShift: { type: 'STRING', description: 'Ca đích: dt (Ca ngày) hoặc nt (Ca tối)' },
+        moveAll: { type: 'BOOLEAN', description: 'true nếu chuyển toàn bộ điểm từ fromShift sang toShift' },
+        site: { type: 'STRING', description: 'Tên điểm cụ thể nếu moveAll=false' },
+        shiftType: { type: 'STRING', description: 'Loại ca mới tùy chọn (vd Lịch ngày (Full ngày) hoặc Chiều đêm)' }
+      },
+      required: ['date', 'fromShift', 'toShift']
+    }
+  },
+  {
+    name: 'clear_schedule_day',
+    description: 'Xóa sạch điểm trong Ca ngày (dt), Ca tối (nt), hoặc xóa toàn bộ lịch của 1 ngày (all). App hiện thẻ xác nhận trước khi xóa & đồng bộ Sheet + Calendar.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
+        shift: { type: 'STRING', description: 'dt (chỉ xóa Ca ngày), nt (chỉ xóa Ca tối), hoặc all (xóa sạch cả ngày)' },
+        deleteRow: { type: 'BOOLEAN', description: 'true nếu muốn xóa hẳn dòng ngày đó khi shift=all' }
+      },
+      required: ['date']
     }
   },
   {
@@ -13686,10 +13768,11 @@ async function runAiToolCall(name, args, uiAttachments) {
       });
     });
     if (!matched.length) return { ok: false, error: `Không tìm thấy điểm "${args.site}" trong lịch ngày ${fmtDate(d)}.` };
-    if (matched.length > 1 && !args.confirmAll) {
+    const uniqueCoreSet = new Set(matched.map(m => normSchedSiteCore(m.loc)));
+    if (matched.length > 1 && uniqueCoreSet.size > 1 && !args.confirmAll) {
       return {
         ok: false,
-        error: `Ngày ${fmtDate(d)} có ${matched.length} điểm khớp "${args.site}": ${matched.map((m, i) => `${i + 1}. ${m.label}`).join('; ')}. Hãy hỏi rõ anh muốn xóa điểm nào cụ thể.`
+        error: `Ngày ${fmtDate(d)} có ${matched.length} cơ sở khác nhau khớp "${args.site}": ${matched.map((m, i) => `${i + 1}. ${m.label}`).join('; ')}. Hãy hỏi rõ anh muốn xóa điểm nào cụ thể.`
       };
     }
     const preview = `Xóa khỏi lịch ngày ${fmtDate(d)}: ${matched.map(m => m.label).join('; ')}`;
@@ -13748,20 +13831,146 @@ async function runAiToolCall(name, args, uiAttachments) {
     const site = String(args.site || '').trim();
     if (!site) return { ok: false, error: 'Thiếu tên điểm cần thêm vào lịch.' };
     const field = args.shift === 'nt' ? 'nt' : 'dt';
-    const undoId = createUndoSnapshot(`Thêm "${site}" vào lịch ${fmtDate(d)}`, ['schedules']);
     let sc = state.schedules.find(x => x.d === d);
-    if (!sc) {
-      sc = { d, wd: getVnWeekday(d), t: args.shiftType || 'Lịch ngày (Full ngày)', dt: 'Không có', nt: 'Không có', no: '' };
-      state.schedules.push(sc);
+    const validType = (args.shiftType && SHIFT_TYPES.includes(args.shiftType)) ? args.shiftType : '';
+    const prevList = sc ? dedupeSchedSites(splitLocations(sc[field])) : [];
+    const siteCore = normSchedSiteCore(site);
+    const alreadyExists = !!(siteCore && prevList.some(x => normSchedSiteCore(x) === siteCore));
+    if (alreadyExists && (!validType || (sc && sc.t === validType))) {
+      return { ok: true, duplicateSkipped: true, message: `Điểm "${site}" đã có sẵn trong ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} — app tự bỏ qua không thêm trùng.` };
     }
-    const existing = splitLocations(sc[field]);
-    existing.push(site);
-    sc[field] = existing.join('; ');
+    const undoId = createUndoSnapshot(`Cập nhật lịch "${site}" ngày ${fmtDate(d)}`, ['schedules']);
+    if (!sc) {
+      sc = { d, wd: getVnWeekday(d), t: validType || 'Lịch ngày (Full ngày)', dt: 'Không có', nt: 'Không có', no: '' };
+      state.schedules.push(sc);
+    } else if (validType) {
+      sc.t = validType;
+    }
+    if (!alreadyExists) prevList.push(site);
+    sc[field] = dedupeSchedSites(prevList).join('; ') || 'Không có';
     saveState();
     renderCurrent();
     queueScheduleDateSync(d, false);
     uiAttachments.undoId = undoId;
-    return { ok: true, message: `Đã thêm "${site}" vào ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} & đồng bộ Sheet + Calendar.` };
+    return {
+      ok: true,
+      message: alreadyExists
+        ? `Điểm "${site}" đã có sẵn (không nhân đôi), đã đổi loại ca ngày ${fmtDate(d)} sang "${sc.t}" & đồng bộ Sheet + Calendar.`
+        : `Đã thêm "${site}" vào ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} & đồng bộ Sheet + Calendar.`
+    };
+  }
+
+  if (name === 'replace_schedule_day') {
+    const d = args.date && /^\d{4}-\d{2}-\d{2}$/.test(normDateISO(args.date)) ? normDateISO(args.date) : getTodayISO();
+    const dtArr = dedupeSchedSites(Array.isArray(args.daySites) ? args.daySites : []);
+    const ntArr = dedupeSchedSites(Array.isArray(args.nightSites) ? args.nightSites : []);
+    const curSc = state.schedules.find(x => x.d === d);
+    const newT = (args.shiftType && SHIFT_TYPES.includes(args.shiftType))
+      ? args.shiftType
+      : (curSc ? curSc.t : 'Lịch ngày (Full ngày)');
+    const newDt = dtArr.length ? dtArr.join('; ') : 'Không có';
+    const newNt = ntArr.length ? ntArr.join('; ') : 'Không có';
+    const preview = `Ghi đè sạch lịch ngày ${fmtDate(d)} [${newT}] • Ca ngày (${dtArr.length}): ${newDt} • Ca tối (${ntArr.length}): ${newNt}`;
+    const cId = createPendingConfirmation(name, args, preview, () => {
+      const undoId = createUndoSnapshot(preview, ['schedules']);
+      let scLive = state.schedules.find(x => x.d === d);
+      if (!scLive) {
+        scLive = { d, wd: getVnWeekday(d), t: newT, dt: newDt, nt: newNt, no: String(args.note || '').trim() };
+        state.schedules.push(scLive);
+      } else {
+        scLive.t = newT;
+        scLive.dt = newDt;
+        scLive.nt = newNt;
+        if (args.note !== undefined) scLive.no = String(args.note || '').trim();
+      }
+      saveState();
+      renderCurrent();
+      queueScheduleDateSync(d, false);
+      return { ok: true, undoId, message: `Đã cập nhật sạch lịch ngày ${fmtDate(d)} (${dtArr.length} điểm ngày / ${ntArr.length} điểm tối) & đang đồng bộ Sheet + Calendar.` };
+    });
+    uiAttachments.confirmId = cId;
+    return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ Vinh bấm Xác nhận trên thẻ để ghi đè sạch lịch ngày này.' };
+  }
+
+  if (name === 'move_schedule_shift') {
+    const d = args.date && /^\d{4}-\d{2}-\d{2}$/.test(normDateISO(args.date)) ? normDateISO(args.date) : getTodayISO();
+    const fromF = args.fromShift === 'dt' ? 'dt' : 'nt';
+    const toF = args.toShift === 'nt' ? 'nt' : 'dt';
+    if (fromF === toF) return { ok: false, error: 'Ca nguồn và ca đích giống nhau.' };
+    const sc = state.schedules.find(x => x.d === d);
+    if (!sc) return { ok: false, error: `Không có lịch ngày ${fmtDate(d)}.` };
+    const srcList = dedupeSchedSites(splitLocations(sc[fromF]));
+    if (!srcList.length) return { ok: false, error: `${fromF === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} hiện đang trống.` };
+    const siteQ = expandSiteAbbrev(cleanSchedSiteName(args.site || ''));
+    const moveAll = !!args.moveAll || !siteQ;
+    const moving = moveAll
+      ? srcList.slice()
+      : srcList.filter(loc => {
+          const ln = expandSiteAbbrev(cleanSchedSiteName(loc));
+          return ln && (ln.includes(siteQ) || siteQ.includes(ln));
+        });
+    if (!moving.length) return { ok: false, error: `Không tìm thấy điểm "${args.site}" trong ${fromF === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)}.` };
+    const targetType = (args.shiftType && SHIFT_TYPES.includes(args.shiftType)) ? args.shiftType : sc.t;
+    const preview = `Chuyển ${moving.length} điểm ngày ${fmtDate(d)} từ ${fromF === 'nt' ? 'Ca tối' : 'Ca ngày'} → ${toF === 'nt' ? 'Ca tối' : 'Ca ngày'}${targetType !== sc.t ? ` (đổi ca thành "${targetType}")` : ''}: ${moving.join('; ')}`;
+    const cId = createPendingConfirmation(name, args, preview, () => {
+      const scLive = state.schedules.find(x => x.d === d);
+      if (!scLive) return { ok: false, error: `Không còn lịch ngày ${fmtDate(d)}.` };
+      const undoId = createUndoSnapshot(preview, ['schedules']);
+      const curSrc = dedupeSchedSites(splitLocations(scLive[fromF]));
+      const curDst = dedupeSchedSites(splitLocations(scLive[toF]));
+      const keptSrc = [];
+      const movedNow = [];
+      curSrc.forEach(loc => {
+        const shouldMove = moveAll || (() => {
+          const ln = expandSiteAbbrev(cleanSchedSiteName(loc));
+          return ln && (ln.includes(siteQ) || siteQ.includes(ln));
+        })();
+        if (shouldMove) movedNow.push(loc);
+        else keptSrc.push(loc);
+      });
+      const finalDst = dedupeSchedSites(curDst.concat(movedNow));
+      scLive[fromF] = keptSrc.length ? keptSrc.join('; ') : 'Không có';
+      scLive[toF] = finalDst.length ? finalDst.join('; ') : 'Không có';
+      if (args.shiftType && SHIFT_TYPES.includes(args.shiftType)) scLive.t = args.shiftType;
+      saveState();
+      renderCurrent();
+      queueScheduleDateSync(d, false);
+      return { ok: true, undoId, message: `Đã chuyển ${movedNow.length} điểm sang ${toF === 'nt' ? 'Ca tối' : 'Ca ngày'} (đã tự lọc trùng) ngày ${fmtDate(d)} & đồng bộ Sheet + Calendar.` };
+    });
+    uiAttachments.confirmId = cId;
+    return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ Vinh bấm Xác nhận trên thẻ để chuyển ca sạch sẽ (không nhân đôi).' };
+  }
+
+  if (name === 'clear_schedule_day') {
+    const d = args.date && /^\d{4}-\d{2}-\d{2}$/.test(normDateISO(args.date)) ? normDateISO(args.date) : getTodayISO();
+    const sc = state.schedules.find(x => x.d === d);
+    if (!sc) return { ok: false, error: `Không có lịch ngày ${fmtDate(d)}.` };
+    const shift = String(args.shift || 'all').toLowerCase();
+    const delRow = shift === 'all' && !!args.deleteRow;
+    const lbl = delRow
+      ? `Xóa hẳn toàn bộ dòng lịch ngày ${fmtDate(d)}`
+      : (shift === 'dt' ? `Xóa sạch toàn bộ điểm Ca ngày (${fmtDate(d)})` : (shift === 'nt' ? `Xóa sạch toàn bộ điểm Ca tối (${fmtDate(d)})` : `Xóa sạch toàn bộ điểm cả Ca ngày & Ca tối (${fmtDate(d)})`));
+    const cId = createPendingConfirmation(name, args, lbl, () => {
+      const undoId = createUndoSnapshot(lbl, ['schedules']);
+      if (delRow) {
+        state.schedules = state.schedules.filter(x => x.d !== d);
+        if (ui.overviewDate === d) ui.overviewDate = '';
+        saveState();
+        renderCurrent();
+        queueScheduleDateSync(d, true);
+        return { ok: true, undoId, message: `Đã xóa hẳn lịch ngày ${fmtDate(d)} & đang đồng bộ Sheet + Calendar.` };
+      }
+      const scLive = state.schedules.find(x => x.d === d);
+      if (!scLive) return { ok: false, error: `Không còn lịch ngày ${fmtDate(d)}.` };
+      if (shift === 'dt' || shift === 'all') scLive.dt = 'Không có';
+      if (shift === 'nt' || shift === 'all') scLive.nt = 'Không có';
+      saveState();
+      renderCurrent();
+      queueScheduleDateSync(d, false);
+      return { ok: true, undoId, message: `Đã ${lbl.toLowerCase()} & đang đồng bộ Sheet + Calendar.` };
+    });
+    uiAttachments.confirmId = cId;
+    return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview: lbl, message: 'Chờ Vinh bấm Xác nhận trên thẻ để xóa.' };
   }
 
   if (name === 'save_route_order') {
@@ -14042,7 +14251,8 @@ function buildCompactAiSystemPrompt() {
     '3. NGẮN GỌN, TỰ NHIÊN, ĐỌC ĐƯỢC BẰNG GIỌNG NÓI: Trả lời tiếng Việt ngắn gọn, rõ số liệu (chính xác theo số code tính trả về). KHÔNG in JSON thô. Liều pha hóa chất phải bám sát nhãn sản phẩm.',
     '4. CẬP NHẬT DRIVE & LỊCH GOOGLE: Khi Vinh nói "đã tải ảnh và PDF", "đổi tên đồng bộ" -> gọi `sync_rename_drive`; "quét ảnh lịch" / "cập nhật lịch ảnh mới nhất" -> gọi `scan_schedule_images`; "quét PDF mới" -> gọi `scan_pdfs`; "đồng bộ lịch trên app lên toàn bộ" / "đẩy lịch lên Google Calendar / lịch Google" -> BẮT BUỘC gọi `sync_calendar` (để ép dọn sạch và ghi đè lại đúng sự kiện trên Google Calendar).',
     '5. CẬP NHẬT TỒN KHO: Khi Vinh nói "thay tồn kho bằng X", "chỉnh tồn dư còn X" -> gọi `update_inventory` với `mode: "set_remaining"` (để con số Tồn dư ngoài Tổng quan đúng bằng X); nói rõ "tổng nhập X" -> `mode: "set"`; nói "nhập thêm / cộng thêm X" -> `mode: "add"`.',
-    '6. TÁCH RIÊNG TUYẾN CA NGÀY & CA TỐI: Vinh KHÔNG chạy 1 mạch từ sáng đến tối. Khi phân tích lộ trình/đường đi (`plan_route` hoặc `open_route`), LUÔN trình bày tách biệt rõ 2 mục: ☀️ Tuyến Ca ngày (1, 2, 3...) và 🌙 Tuyến Ca tối (1, 2...), kèm km riêng của từng ca — TUYỆT ĐỐI KHÔNG gộp điểm ca tối vào nối tiếp ca ngày.',
+    '6. SỬA / CHUYỂN / DỌN TRÙNG LỊCH: TUYỆT ĐỐI KHÔNG gọi lặp `add_schedule` + `remove_schedule` khi Vinh muốn chuyển ca từ đêm sang ngày, sửa cả ngày hoặc dọn điểm trùng! BẮT BUỘC dùng 1 trong 3 lệnh chuyên biệt: `move_schedule_shift` (chuyển điểm/cả ca giữa dt ↔ nt), `replace_schedule_day` (ghi đè sạch cả ngày, tự chống trùng), hoặc `clear_schedule_day` (xóa sạch 1 ca/cả ngày). Lưu ý: Bảng lịch ghi "Sáng đêm" hoặc "Chiều đêm" vẫn xếp các điểm làm việc đó vào **Ca ngày (`dt`)** (chỉ tách vào `nt` khi có bảng "Lịch tối" riêng biệt hẹn 20h–23h).',
+    '7. TÁCH RIÊNG TUYẾN CA NGÀY & CA TỐI: Vinh KHÔNG chạy 1 mạch từ sáng đến tối. Khi phân tích lộ trình/đường đi (`plan_route` hoặc `open_route`), LUÔN trình bày tách biệt rõ 2 mục: ☀️ Tuyến Ca ngày (1, 2, 3...) và 🌙 Tuyến Ca tối (1, 2...), kèm km riêng của từng ca — TUYỆT ĐỐI KHÔNG gộp điểm ca tối vào nối tiếp ca ngày.',
     '',
     '=== TRÍ NHỚ DÀI HẠN CỦA VINH ===',
     memLines,
