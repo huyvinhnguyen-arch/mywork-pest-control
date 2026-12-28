@@ -1765,7 +1765,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v87</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v88</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -3033,6 +3033,75 @@ function computeAnalytics() {
     chemTotals, chemCounts,
     parkingTotal, parkingCount: state.parking.length
   };
+}
+
+function findChemDefFuzzy(q) {
+  const raw = String(q || '').trim();
+  if (!raw) return null;
+  const up = raw.toUpperCase();
+  const norm = normSearch(raw).replace(/[^a-z0-9/\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!norm) return null;
+
+  // Aliases phổ biến từ mail/app/giọng nói
+  const aliasMap = {
+    'AVG': 'adv', 'ADVION': 'adv', 'LCP': 'lmc',
+    'LS1': 'ls', 'LS2': 'ls', 'LS': 'ls', 'LS1/LS2': 'ls',
+    '305056': 'ls', '305057': 'ls', '305058': 'ls'
+  };
+  if (aliasMap[up]) return CHEM_DEFS.find(c => c.key === aliasMap[up]) || null;
+
+  // 1. Khớp chính xác code, key, short, name
+  const exact = CHEM_DEFS.find(c =>
+    c.code.toUpperCase() === up ||
+    c.key.toUpperCase() === up ||
+    normSearch(c.short) === norm ||
+    normSearch(c.name) === norm
+  );
+  if (exact) return exact;
+
+  // 2. Khớp theo ranh giới từ (ưu tiên "Rado" -> "Rado Ruồi Xanh", không bị nhầm với "Perado")
+  const escRe = norm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const wbRe = new RegExp('(?:^|[^a-z0-9])' + escRe + '(?:$|[^a-z0-9])');
+  const wbHits = CHEM_DEFS.filter(c => wbRe.test(normSearch(c.short)) || wbRe.test(normSearch(c.name)));
+  if (wbHits.length === 1) return wbHits[0];
+
+  // 3. Khớp từ khóa linh hoạt (chống lỗi nhận giọng nói mất chữ đầu, vd "hay chuot nho" -> "khay chuot nho")
+  const qToks = norm.split(' ').filter(t => t.length >= 2);
+  if (qToks.length >= 2) {
+    let best = null;
+    let bestScore = 0;
+    let tied = false;
+    CHEM_DEFS.forEach(c => {
+      const cText = normSearch(c.short + ' ' + c.name + ' ' + c.code);
+      const cToks = Array.from(new Set(cText.split(/[^a-z0-9]+/).filter(t => t.length >= 2)));
+      let hits = 0;
+      qToks.forEach(qt => {
+        if (cToks.includes(qt)) hits += 1;
+        else if (qt.length >= 3 && cToks.some(ct => ct.length >= 4 && ct.endsWith(qt))) hits += 0.8; // vd "hay" -> "khay"
+        else if (qt.length >= 3 && cToks.some(ct => ct.includes(qt) || (qt.length >= 4 && qt.includes(ct)))) hits += 0.65;
+      });
+      const ratio = hits / qToks.length;
+      const specificity = hits / Math.max(1, Math.min(qToks.length, normSearch(c.short).split(' ').length));
+      const score = ratio * 0.75 + Math.min(1, specificity) * 0.25;
+      if (score > bestScore + 0.01) {
+        bestScore = score;
+        best = c;
+        tied = false;
+      } else if (Math.abs(score - bestScore) <= 0.01 && score > 0) {
+        tied = true;
+      }
+    });
+    if (best && !tied && bestScore >= 0.72) return best;
+  }
+
+  // 4. Fallback chuỗi con nếu chỉ có 1 kết quả duy nhất
+  const subHits = CHEM_DEFS.filter(c => {
+    const ns = normSearch(c.short);
+    const nn = normSearch(c.name);
+    return ns.includes(norm) || nn.includes(norm) || (norm.length >= 4 && norm.includes(ns));
+  });
+  if (subHits.length === 1) return subHits[0];
+  return wbHits[0] || subHits[0] || null;
 }
 
 function chemListText(cObj) {
@@ -12349,21 +12418,6 @@ function executeAiAction(action, data) {
     return { feedback: `Đã ghi gửi xe: ${site} (${fmtVnd(fee)}) ngày ${fmtDate(d)} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
-  const findChemDefFuzzy = (q) => {
-    const raw = String(q || '').trim();
-    if (!raw) return null;
-    const up = raw.toUpperCase();
-    const norm = normSearch(raw);
-    return CHEM_DEFS.find(c =>
-      c.code.toUpperCase() === up ||
-      c.key.toUpperCase() === up ||
-      normSearch(c.short) === norm ||
-      normSearch(c.name) === norm ||
-      normSearch(c.short).includes(norm) ||
-      normSearch(c.name).includes(norm)
-    ) || null;
-  };
-
   if (action === 'UPDATE_INVENTORY') {
     const qChem = data.code || data.name || data.chem || '';
     const cd = findChemDefFuzzy(qChem);
@@ -12885,12 +12939,12 @@ const AI_TOOL_DECLARATIONS = [
   },
   {
     name: 'update_inventory',
-    description: 'Đặt lại (mode="set") hoặc cộng thêm (mode="add") Tổng nhập kho cho 1 hóa chất/vật tư. App sẽ luôn hiện thẻ hỏi xác nhận trước khi đổi số kho.',
+    description: 'Cập nhật tồn kho 1 hóa chất/vật tư. Dùng mode="set_remaining" khi Vinh nói đổi/chỉnh/thay "tồn kho" / "tồn dư" / "còn lại" bằng X (app tự cộng ngược lượng đã dùng để ra Tổng nhập đúng); dùng mode="set" khi nói rõ đặt "Tổng nhập" bằng X; dùng mode="add" khi nói "nhập thêm / cộng thêm". App sẽ luôn hiện thẻ xác nhận trước khi đổi.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        code: { type: 'STRING', description: 'Mã hoặc tên hóa chất/vật tư (vd BIT, KCS, TPC, RAS...)' },
-        mode: { type: 'STRING', description: 'set (đặt thành đúng số này) hoặc add (cộng thêm vào tổng nhập)' },
+        code: { type: 'STRING', description: 'Mã hoặc tên hóa chất/vật tư (vd BIT, KCS, TPC, RAS, Khay chuột nhỏ...)' },
+        mode: { type: 'STRING', description: 'set_remaining (đặt số Tồn dư còn lại), set (đặt Tổng nhập), hoặc add (cộng thêm vào Tổng nhập)' },
         qty: { type: 'NUMBER', description: 'Số lượng chính xác (ml, g hoặc pcs)' }
       },
       required: ['code', 'mode', 'qty']
@@ -13542,17 +13596,32 @@ async function runAiToolCall(name, args, uiAttachments) {
     if (!isFinite(qtyNum) || qtyNum < 0) return { ok: false, error: `Số lượng "${args.qty}" không hợp lệ.` };
     const mode = String(args.mode || 'set').toLowerCase();
     const curIn = Number(state.inventory[cd.key]) || 0;
-    const newIn = mode === 'add' ? Math.max(0, curIn + qtyNum) : Math.max(0, qtyNum);
-    const preview = mode === 'add'
-      ? `Cộng thêm +${fmtNum(qtyNum)} ${cd.unit} vào Tổng nhập ${cd.short} (${cd.code}): ${fmtNum(curIn)} → ${fmtNum(newIn)} ${cd.unit}`
-      : `Đặt Tổng nhập ${cd.short} (${cd.code}): ${fmtNum(curIn)} → ${fmtNum(newIn)} ${cd.unit}`;
+    const used = Number(A.chemTotals[cd.key]) || 0;
+    const curRem = curIn - used;
+    let newIn, newRem, preview, doneMsg;
+    if (mode === 'add') {
+      newIn = Math.max(0, curIn + qtyNum);
+      newRem = newIn - used;
+      preview = `Cộng thêm +${fmtNum(qtyNum)} ${cd.unit} cho ${cd.short} (${cd.code}) • Tổng nhập: ${fmtNum(curIn)} → ${fmtNum(newIn)} ${cd.unit} • Tồn dư: ${fmtNum(curRem)} → ${fmtNum(newRem)} ${cd.unit}`;
+      doneMsg = `Đã cộng +${fmtNum(qtyNum)} ${cd.unit} ${cd.short} (${cd.code}) • Tồn dư: ${fmtNum(newRem)} ${cd.unit} (Tổng nhập: ${fmtNum(newIn)} ${cd.unit}) & đồng bộ Sheet.`;
+    } else if (mode === 'set_remaining' || mode === 'remaining' || mode === 'stock') {
+      newIn = Math.max(0, used + qtyNum);
+      newRem = newIn - used;
+      preview = `Đặt Tồn dư ${cd.short} (${cd.code}): ${fmtNum(curRem)} → ${fmtNum(newRem)} ${cd.unit} (tự tính Tổng nhập: ${fmtNum(curIn)} → ${fmtNum(newIn)} ${cd.unit}, đã dùng ${fmtNum(used)} ${cd.unit})`;
+      doneMsg = `Đã đặt Tồn dư ${cd.short} (${cd.code}): ${fmtNum(curRem)} → ${fmtNum(newRem)} ${cd.unit} (Tổng nhập: ${fmtNum(newIn)} ${cd.unit}) & đồng bộ Sheet.`;
+    } else {
+      newIn = Math.max(0, qtyNum);
+      newRem = newIn - used;
+      preview = `Đặt Tổng nhập ${cd.short} (${cd.code}): ${fmtNum(curIn)} → ${fmtNum(newIn)} ${cd.unit} • Tồn dư: ${fmtNum(curRem)} → ${fmtNum(newRem)} ${cd.unit}`;
+      doneMsg = `Đã cập nhật Tổng nhập ${cd.short} (${cd.code}): ${fmtNum(curIn)} → ${fmtNum(newIn)} ${cd.unit} (Tồn dư: ${fmtNum(newRem)} ${cd.unit}) & đồng bộ Sheet.`;
+    }
     const cId = createPendingConfirmation(name, args, preview, () => {
       const undoId = createUndoSnapshot(preview, ['inventory']);
       state.inventory[cd.key] = newIn;
       saveState();
       renderCurrent();
       queueInventoryQtySync(cd.key, newIn);
-      return { ok: true, undoId, message: `Đã cập nhật Tổng nhập ${cd.short} (${cd.code}): ${fmtNum(curIn)} → ${fmtNum(newIn)} ${cd.unit} & đồng bộ Sheet.` };
+      return { ok: true, undoId, message: doneMsg };
     });
     uiAttachments.confirmId = cId;
     return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ người dùng bấm nút Xác nhận trên thẻ.' };
@@ -13972,7 +14041,8 @@ function buildCompactAiSystemPrompt() {
     '   - Nếu người dùng muốn xóa 1 khuyến nghị theo mô tả mà chưa rõ #id, hãy gọi `query_recs` trước rồi mới gọi `delete_rec` với đúng #id.',
     '3. NGẮN GỌN, TỰ NHIÊN, ĐỌC ĐƯỢC BẰNG GIỌNG NÓI: Trả lời tiếng Việt ngắn gọn, rõ số liệu (chính xác theo số code tính trả về). KHÔNG in JSON thô. Liều pha hóa chất phải bám sát nhãn sản phẩm.',
     '4. CẬP NHẬT DRIVE & LỊCH GOOGLE: Khi Vinh nói "đã tải ảnh và PDF", "đổi tên đồng bộ" -> gọi `sync_rename_drive`; "quét ảnh lịch" / "cập nhật lịch ảnh mới nhất" -> gọi `scan_schedule_images`; "quét PDF mới" -> gọi `scan_pdfs`; "đồng bộ lịch trên app lên toàn bộ" / "đẩy lịch lên Google Calendar / lịch Google" -> BẮT BUỘC gọi `sync_calendar` (để ép dọn sạch và ghi đè lại đúng sự kiện trên Google Calendar).',
-    '5. TÁCH RIÊNG TUYẾN CA NGÀY & CA TỐI: Vinh KHÔNG chạy 1 mạch từ sáng đến tối. Khi phân tích lộ trình/đường đi (`plan_route` hoặc `open_route`), LUÔN trình bày tách biệt rõ 2 mục: ☀️ Tuyến Ca ngày (1, 2, 3...) và 🌙 Tuyến Ca tối (1, 2...), kèm km riêng của từng ca — TUYỆT ĐỐI KHÔNG gộp điểm ca tối vào nối tiếp ca ngày.',
+    '5. CẬP NHẬT TỒN KHO: Khi Vinh nói "thay tồn kho bằng X", "chỉnh tồn dư còn X" -> gọi `update_inventory` với `mode: "set_remaining"` (để con số Tồn dư ngoài Tổng quan đúng bằng X); nói rõ "tổng nhập X" -> `mode: "set"`; nói "nhập thêm / cộng thêm X" -> `mode: "add"`.',
+    '6. TÁCH RIÊNG TUYẾN CA NGÀY & CA TỐI: Vinh KHÔNG chạy 1 mạch từ sáng đến tối. Khi phân tích lộ trình/đường đi (`plan_route` hoặc `open_route`), LUÔN trình bày tách biệt rõ 2 mục: ☀️ Tuyến Ca ngày (1, 2, 3...) và 🌙 Tuyến Ca tối (1, 2...), kèm km riêng của từng ca — TUYỆT ĐỐI KHÔNG gộp điểm ca tối vào nối tiếp ca ngày.',
     '',
     '=== TRÍ NHỚ DÀI HẠN CỦA VINH ===',
     memLines,
