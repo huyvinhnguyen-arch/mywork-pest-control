@@ -1765,7 +1765,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v92</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v93</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -6978,6 +6978,9 @@ function renderChem(A) {
       Chạm vào tên sản phẩm để xem 3D &amp; cách pha; chạm <strong>+ 📷</strong> để quét số lô, bấm <strong>✓ Hết chai</strong> khi đổi chai mới.
     </div>
     ${cards}
+    <div class="btn-row" style="margin-bottom:8px">
+      <button type="button" class="btn btn-teal btn-block" onclick="triggerSyncNhvFromUi('chem')">📊 Đồng bộ Hóa chất → File công ty NGUYỄN HUY VINH</button>
+    </div>
     <button class="btn btn-primary btn-block" onclick="copyChemSummary()">Copy báo cáo Tồn kho Hóa chất &amp; Vật tư</button>
   `;
 }
@@ -7798,6 +7801,9 @@ function renderMore(A) {
           </div>
         </div>`;
       }).join('') : `<div class="card muted">Chưa có lượt gửi xe nào trong <strong>${fmtMonthVN(curPkM)}</strong>.</div>`}
+      <div style="margin-top:10px">
+        <button type="button" class="btn btn-teal btn-block" onclick="triggerSyncNhvFromUi('parking')">📊 Đồng bộ Gửi xe → File công ty NGUYỄN HUY VINH</button>
+      </div>
     `;
   } else if (ui.moreTab === 'qr') {
     const rawQ = (ui.qrSearch || '').trim();
@@ -8432,6 +8438,7 @@ const DEFAULT_WRITE_API_URL = '';
 const DEFAULT_SHEETS_CFG = {
   writeUrl: '',
   apiToken: '',
+  nhvSheetUrl: '',
   visitsUrl: '',
   chemUrl: '',
   inventoryUrl: '',
@@ -8527,6 +8534,7 @@ async function fetchCSV(url) {
 let _isSyncingSheets = false;
 let _lastSheetsSyncMs = 0;
 let _lastServerAuthEnabled = null;
+let _lastServerNhvConfigured = null;
 
 function isUserEditingForm() {
   if (ui.ciFormOpen || ui.recFormOpen || ui.editParkId) return true;
@@ -8560,6 +8568,7 @@ async function fetchAllSheetsPrivateViaExec(cfg) {
   }
   if (j.ok === true && j.sheets && typeof j.sheets === 'object') {
     _lastServerAuthEnabled = !!j.authEnabled;
+    if (j.nhvConfigured !== undefined) _lastServerNhvConfigured = !!j.nhvConfigured;
     return j;
   }
   return null;
@@ -9111,10 +9120,15 @@ function openSheetsConfigModal() {
     : (_lastServerAuthEnabled === false
       ? `<span class="badge b-red">⚠️ Code.gs CHƯA bật mã bảo mật!</span>`
       : `<span class="badge b-gray">Bấm "Kiểm tra link /exec" để xác minh</span>`);
+  const nhvNote = _lastServerNhvConfigured === true
+    ? `<span class="badge b-green">📊 Đã kết nối file NGUYỄN HUY VINH</span>`
+    : (_lastServerNhvConfigured === false
+      ? `<span class="badge b-amber">⚠️ Chưa kết nối file NGUYỄN HUY VINH</span>`
+      : `<span class="badge b-gray">File NGUYỄN HUY VINH: chưa kiểm tra</span>`);
 
   openModal(`
     <h3 style="margin:0 0 8px;color:var(--navy)">🔐 Đồng bộ 2 chiều bảo mật</h3>
-    <div style="margin-bottom:8px">${authNote}</div>
+    <div style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:5px">${authNote}${nhvNote}</div>
     <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:10px;padding:9px 10px;margin-bottom:10px;font-size:12px;color:#1E3A8A">
       <strong>Chế độ riêng tư v74:</strong> Toàn bộ dữ liệu được đọc &amp; ghi qua cổng <code>/exec</code> kèm Mã bảo mật. Bạn có thể chuyển Google Sheet về <strong>Hạn chế (Chỉ mình tôi)</strong>; file HTML trên GitHub không lưu SĐT, địa chỉ khách hay link Sheet.
     </div>
@@ -9125,6 +9139,10 @@ function openSheetsConfigModal() {
     <div class="field">
       <label>🔐 Mã bảo mật API (Token — chỉ lưu trên máy này)</label>
       <input type="password" id="scfg-token" value="${esc(cfg.apiToken || '')}" placeholder="Dán mã RK-... lấy từ hàm taoMaBaoMatNgauNhien()">
+    </div>
+    <div class="field">
+      <label>📊 Link file công ty NGUYỄN HUY VINH (chỉ đồng bộ Hóa chất &amp; Gửi xe)</label>
+      <input type="url" id="scfg-nhv" value="${esc(cfg.nhvSheetUrl || '')}" placeholder="Dán link Google Sheets NGUYỄN HUY VINH (tự lưu lên Code.gs)">
     </div>
     <div class="field">
       <label>🏠 Địa chỉ nhà / điểm xuất phát lộ trình (chỉ lưu trên máy này)</label>
@@ -9162,6 +9180,9 @@ function openSheetsConfigModal() {
       <button class="btn btn-outline btn-sm" style="flex:1" onclick="copySetupBundle()">📋 Copy cấu hình sang máy khác</button>
       <button class="btn btn-outline btn-sm" style="flex:1" onclick="importSetupBundle()">📥 Dán cấu hình</button>
     </div>
+    <div class="btn-row" style="margin-bottom:8px">
+      <button type="button" class="btn btn-teal btn-sm btn-block" onclick="triggerSyncNhvFromUi('all')">📊 Đồng bộ Hóa chất &amp; Gửi xe → File NGUYỄN HUY VINH</button>
+    </div>
     <button class="btn btn-gold btn-sm btn-block" onclick="closeModal();pushAllToGoogleSheets()">⬆ Đẩy toàn bộ dữ liệu trên máy lên Sheet</button>
   `);
 }
@@ -9173,6 +9194,7 @@ function copySetupBundle() {
   const bundle = {
     writeUrl: cfg.writeUrl || '',
     apiToken: cfg.apiToken || '',
+    nhvSheetUrl: cfg.nhvSheetUrl || '',
     homeAddr: home.addr || '',
     aiKey: ai.apiKey || '',
     aiModel: ai.model || 'gemini-2.5-flash'
@@ -9190,7 +9212,8 @@ async function importSetupBundle() {
     saveSheetsCfg({
       ...prev,
       writeUrl: normWriteUrl(obj.writeUrl || prev.writeUrl),
-      apiToken: String(obj.apiToken != null ? obj.apiToken : (prev.apiToken || '')).trim()
+      apiToken: String(obj.apiToken != null ? obj.apiToken : (prev.apiToken || '')).trim(),
+      nhvSheetUrl: String(obj.nhvSheetUrl != null ? obj.nhvSheetUrl : (prev.nhvSheetUrl || '')).trim()
     });
     if (obj.homeAddr) {
       const c = (await geocodeHanoiAddress(obj.homeAddr)) || DEFAULT_HOME_CFG.coord;
@@ -9205,9 +9228,12 @@ async function importSetupBundle() {
 
 async function saveSheetsConfigFromModal() {
   const prev = loadSheetsCfg();
+  const nhvInputEl = document.getElementById('scfg-nhv');
+  const nhvVal = nhvInputEl ? nhvInputEl.value.trim() : (prev.nhvSheetUrl || '');
   const cfg = {
     writeUrl: normWriteUrl(document.getElementById('scfg-write') ? document.getElementById('scfg-write').value : prev.writeUrl),
     apiToken: (document.getElementById('scfg-token') ? document.getElementById('scfg-token').value.trim() : (prev.apiToken || '')),
+    nhvSheetUrl: nhvVal,
     inventoryUrl: document.getElementById('scfg-inv') ? document.getElementById('scfg-inv').value.trim() : (prev.inventoryUrl || ''),
     scheduleUrl: document.getElementById('scfg-sched') ? document.getElementById('scfg-sched').value.trim() : (prev.scheduleUrl || ''),
     visitsUrl: document.getElementById('scfg-visits') ? document.getElementById('scfg-visits').value.trim() : (prev.visitsUrl || ''),
@@ -9229,6 +9255,23 @@ async function saveSheetsConfigFromModal() {
     }
   }
   closeModal();
+  if (nhvVal && cfg.writeUrl && navigator.onLine) {
+    try {
+      const rSave = await fetch(cfg.writeUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(withExecAuth({ action: 'save_nhv_url', nhvSheetUrl: nhvVal })),
+        redirect: 'follow'
+      });
+      const jSave = JSON.parse(await rSave.text());
+      if (jSave && jSave.ok) {
+        _lastServerNhvConfigured = true;
+        showToast('✅ Đã lưu link file NGUYỄN HUY VINH lên Code.gs!');
+      } else if (jSave && jSave.error) {
+        showToast('⚠️ Lưu link NHV: ' + jSave.error);
+      }
+    } catch (_) {}
+  }
   syncFromGoogleSheets(true);
 }
 
@@ -9511,11 +9554,13 @@ async function testWriteApiUrl() {
     try { j = JSON.parse(txt); } catch (_) {}
     if (j && j.ok) {
       _lastServerAuthEnabled = !!j.authEnabled;
+      if (j.nhvConfigured !== undefined) _lastServerNhvConfigured = !!j.nhvConfigured;
       if (j.authEnabled && j.authOk === false) {
         showToast('⚠️ Link OK nhưng SAI mã bảo mật API! Hãy nhập lại Token.');
       } else {
-        const secTag = j.authEnabled ? '🔐 Đã bật mã bảo mật' : '⚠️ CHƯA bật mã bảo mật trên Code.gs';
-        showToast(`✅ Kết nối /exec OK (${j.version || 'v74'}) • ${secTag}`);
+        const secTag = j.authEnabled ? '🔐 Bảo mật OK' : '⚠️ Chưa bật Token';
+        const nhvTag = j.nhvConfigured ? '📊 NHV OK' : '⚠️ Chưa gắn link NHV';
+        showToast(`✅ /exec OK (${j.version || 'v82'}) • ${secTag} • ${nhvTag}`);
       }
     } else if (txt.includes('accounts.google.com') || txt.includes('ServiceLogin')) {
       showToast('❌ Link chưa bật quyền "Anyone" (Bất kỳ ai)');
@@ -9674,6 +9719,55 @@ async function pushAllToGoogleSheets() {
   saveOutbox(['parking', 'visits', 'schedules', 'inventory', 'recs', 'contacts']);
   await flushWriteQueue(true);
   try { await pushSchedulesToGoogleCalendarViaExec('', false); } catch (_) {}
+}
+
+async function syncNhvViaExec(mode, fromDateIso) {
+  const cfg = loadSheetsCfg();
+  const url = normWriteUrl(cfg.writeUrl);
+  if (!url) return { ok: false, error: 'Chưa gắn link Apps Script (/exec).' };
+  if (!navigator.onLine) return { ok: false, error: 'Đang mất mạng — chưa thể đồng bộ sang file NGUYỄN HUY VINH.' };
+  const act = mode === 'chem' ? 'sync_nhv_chem' : (mode === 'parking' ? 'sync_nhv_parking' : 'sync_nhv_all');
+  const payload = withExecAuth({
+    action: act,
+    fromDate: fromDateIso || '',
+    nhvSheetUrl: cfg.nhvSheetUrl || ''
+  });
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    redirect: 'follow'
+  });
+  const txt = await res.text();
+  let json = null;
+  try { json = JSON.parse(txt); } catch (_) {}
+  if (!json) throw new Error('Code.gs trả lỗi không phải JSON — cần cập nhật Code.gs v82 & Triển khai phiên bản mới.');
+  if (json.ok && !json.notConfigured) _lastServerNhvConfigured = true;
+  if (json.notConfigured) _lastServerNhvConfigured = false;
+  return json;
+}
+
+async function triggerSyncNhvFromUi(mode) {
+  const m = mode || 'all';
+  const lbl = m === 'chem' ? 'Hóa chất' : (m === 'parking' ? 'Gửi xe' : 'Hóa chất & Gửi xe');
+  showToast(`Đang đồng bộ ${lbl} sang file NGUYỄN HUY VINH...`);
+  try {
+    const r = await syncNhvViaExec(m, '');
+    if (!r || !r.ok) {
+      if (r && r.notConfigured) {
+        showToast('⚠️ Chưa gắn link file NGUYỄN HUY VINH — hãy dán vào ô trong Cài đặt!');
+        openSheetsConfigModal();
+        return;
+      }
+      showToast('⚠️ Lỗi đồng bộ NHV: ' + ((r && r.error) || 'Không rõ'));
+      return;
+    }
+    const warns = [].concat((r.warnings) || []).concat((r.chem && r.chem.warnings) || []).concat((r.parking && r.parking.warnings) || []);
+    const msg = r.message || `Đã đồng bộ ${lbl} sang file NGUYỄN HUY VINH!`;
+    showToast('✅ ' + msg + (warns.length ? (' • ' + warns[0]) : ''));
+  } catch (err) {
+    showToast('⚠️ ' + (err && err.message ? err.message : 'Lỗi kết nối /exec'));
+  }
 }
 
 async function pushSchedulesToGoogleCalendarViaExec(targetDateIso, showAlerts) {
@@ -11480,7 +11574,7 @@ async function scanNewPdfsViaExec(maxFiles) {
   let json = null;
   try { json = JSON.parse(txt); } catch (_) {}
   if (!json || !json.ok) {
-    throw new Error((json && json.error) || 'Code.gs chưa bật cổng scan_pdfs (cần dán bản Code.gs v81 và Triển khai phiên bản mới)');
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng scan_pdfs (cần dán bản Code.gs v82 và Triển khai phiên bản mới)');
   }
   if (Array.isArray(json.files) && json.files.length) {
     const map = {};
@@ -11561,7 +11655,12 @@ async function triggerScanPdfsFromUi() {
     await syncFromGoogleSheets(false);
     if (r.processed > 0) {
       const names = (r.items || []).map(x => x.site).join(', ');
-      showToast(`✅ Đã nhập ${r.processed} PDF & tự trừ kho${r.remaining ? ` (còn ${r.remaining} file)` : ''}: ${names}`);
+      const nhvInfo = r.nhv
+        ? (r.nhv.ok && !r.nhv.skipped
+            ? ` • NHV +${r.nhv.added || 0}/${r.nhv.updated || 0}`
+            : (r.nhv.notConfigured ? ' • ⚠️ Chưa gắn link NHV' : (r.nhv.ok === false ? ` • ⚠️ Lỗi NHV: ${r.nhv.error}` : '')))
+        : '';
+      showToast(`✅ Đã nhập ${r.processed} PDF & tự trừ kho${nhvInfo}${r.remaining ? ` (còn ${r.remaining} file)` : ''}: ${names}`);
     } else if (r.errors && r.errors.length) {
       showToast('⚠️ Lỗi đọc PDF: ' + r.errors[0]);
     } else {
@@ -11587,7 +11686,7 @@ async function fetchScheduleImagesListViaExec(limit) {
   let json = null;
   try { json = JSON.parse(txt); } catch (_) {}
   if (!json || !json.ok) {
-    throw new Error((json && json.error) || 'Code.gs chưa bật cổng ảnh lịch (hãy dán bản Code_v63_AutoAll.js và Triển khai phiên bản mới)');
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng ảnh lịch (hãy dán bản Code.gs v82 và Triển khai phiên bản mới)');
   }
   return json.files || [];
 }
@@ -11633,7 +11732,7 @@ async function scanNewScheduleImagesViaExec(maxFiles, forceFileId, syncCalendar,
   let json = null;
   try { json = JSON.parse(txt); } catch (_) {}
   if (!json || !json.ok) {
-    throw new Error((json && json.error) || 'Code.gs chưa bật cổng scan_schedule_images (cần dán bản Code.gs v81 và Triển khai phiên bản mới)');
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng scan_schedule_images (cần dán bản Code.gs v82 và Triển khai phiên bản mới)');
   }
   return json;
 }
@@ -11663,7 +11762,7 @@ async function syncAndRenameDriveViaExec(maxPdfs, maxImgs, syncCalendar, rescanL
   let json = null;
   try { json = JSON.parse(txt); } catch (_) {}
   if (!json || !json.ok) {
-    throw new Error((json && json.error) || 'Code.gs chưa bật cổng sync_and_rename_all (hãy cập nhật Code_v74_AutoAll.js và Triển khai lại)');
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng sync_and_rename_all (hãy cập nhật Code.gs v82 và Triển khai lại)');
   }
   if (Array.isArray(json.files) && json.files.length) {
     indexDrivePdfFiles(json.files);
@@ -13417,6 +13516,17 @@ const AI_TOOL_DECLARATIONS = [
     }
   },
   {
+    name: 'sync_nhv',
+    description: 'Đồng bộ Hóa chất (đúng 8 cột sẵn có, không thêm Advion/vật tư khác) và/hoặc Gửi xe từ file tổng hợp sang file công ty NGUYỄN HUY VINH. Dùng khi Vinh yêu cầu đồng bộ sang file Nguyễn Huy Vinh / file công ty.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        mode: { type: 'STRING', description: 'all (cả Hóa chất & Gửi xe), chem (chỉ Hóa chất), hoặc parking (chỉ Gửi xe)' },
+        fromDate: { type: 'STRING', description: 'Tùy chọn YYYY-MM-DD (mặc định từ ngày 01 tháng hiện tại)' }
+      }
+    }
+  },
+  {
     name: 'check_mail',
     description: 'Kiểm tra Gmail mới nhất qua Apps Script và quét phiếu xuất kho.',
     parameters: {
@@ -14369,6 +14479,18 @@ async function runAiToolCall(name, args, uiAttachments) {
     return { ok: false, error: r.error || 'Không thể đồng bộ lên Google Calendar.' };
   }
 
+  if (name === 'sync_nhv') {
+    const mode = ['chem', 'parking', 'all'].includes(args.mode) ? args.mode : 'all';
+    const fd = (args.fromDate && /^\d{4}-\d{2}-\d{2}$/.test(normDateISO(args.fromDate))) ? normDateISO(args.fromDate) : '';
+    try {
+      const r = await enqueueExecAsync(() => syncNhvViaExec(mode, fd));
+      if (r && r.ok) return { ok: true, ...r };
+      return { ok: false, notConfigured: !!(r && r.notConfigured), error: (r && r.error) || 'Không đồng bộ được sang file NGUYỄN HUY VINH.' };
+    } catch (e) {
+      return { ok: false, error: String(e && e.message ? e.message : e) };
+    }
+  }
+
   if (name === 'open_customer_profile') {
     const d = buildCustomerDossierData(args.site || '');
     if (!d) return { ok: false, error: 'Không tìm thấy cơ sở.' };
@@ -14447,6 +14569,7 @@ async function runAiToolCall(name, args, uiAttachments) {
         renamedCount: Number(res.renamed) || 0,
         deductedKeys,
         remaining: Number(res.remaining) || 0,
+        nhv: res.nhv || null,
         items: items.map(it => ({
           date: it.date,
           site: it.site,
@@ -14487,6 +14610,7 @@ async function runAiToolCall(name, args, uiAttachments) {
         driveRenameSupported: true,
         pdfCount: pdfItems.length,
         pdfRenamedCount: Number(res.pdf && res.pdf.renamed) || 0,
+        nhv: (res.pdf && res.pdf.nhv) || null,
         imgCount: imgItems.length,
         imgRenamedFiles: renamedImgs,
         pdfItems: pdfItems.map(it => ({ oldName: it.oldName, fileName: it.fileName, site: it.site, date: it.date })),
