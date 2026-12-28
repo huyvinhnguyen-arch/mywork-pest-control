@@ -1765,7 +1765,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v84</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v86</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -2086,14 +2086,12 @@ async function openParkingPhoto(parkId) {
 }
 
 function getSmartParkingHint(siteName) {
-  const q = expandSiteAbbrev(cleanSchedSiteName(siteName || ''));
-  if (!q || q.length < 3) return null;
+  const cn = cleanSchedSiteName(siteName || '') || String(siteName || '').trim();
+  if (!cn || cn.length < 3) return null;
   const counts = {};
   (state.parking || []).forEach(p => {
     if (!p || !p.site || !(Number(p.fee) > 0)) return;
-    const pn = expandSiteAbbrev(cleanSchedSiteName(p.site));
-    if (!pn) return;
-    if (pn === q || pn.includes(q) || q.includes(pn)) {
+    if (strictSiteNameMatches(cn, p.site, '')) {
       const f = Number(p.fee) || 10000;
       counts[f] = (counts[f] || 0) + 1;
     }
@@ -2442,7 +2440,6 @@ function resolveDrivePdfId(v) {
       const [y, m, day] = d.split('-');
       datePrefixes.push(`${day}-${m}-${y}`, `${day}.${m}.${y}`, `${day}.${m}.${y.slice(2)}`, `${day}-${m}-${y.slice(2)}`);
     }
-    const siteTokens = normSiteTokensForMatch(v.n || '').split(' ').filter(w => w.length >= 2);
     const wantNight = v.s === 'T';
     let bestId = '';
     let bestScore = 0;
@@ -2451,16 +2448,11 @@ function resolveDrivePdfId(v) {
       const [kNorm, fid] = entries[i];
       if (!fid) continue;
       if (datePrefixes.length && !datePrefixes.some(px => kNorm.startsWith(px))) continue;
-      const kTokStr = normSiteTokensForMatch(kNorm.replace(/\.pdf$/i, ''));
-      if (!siteTokens.length) continue;
-      const hits = siteTokens.filter(t => kTokStr.includes(t)).length;
-      const ratio = hits / siteTokens.length;
-      if (ratio >= 0.7) {
-        const isNightFile = /\(ca\s*toi\)/.test(kNorm);
-        const shiftBonus = (wantNight === isNightFile) ? 0.25 : 0;
-        const sc = ratio + shiftBonus;
-        if (sc > bestScore) { bestScore = sc; bestId = fid; }
-      }
+      const pMeta = parseDrivePdfFilenameMeta(kNorm);
+      if (!pMeta.site || !strictSiteNameMatches(v.n || '', pMeta.site, v.a || '')) continue;
+      const isNightFile = /\(ca\s*toi\)/.test(kNorm);
+      const sc = 1 + ((wantNight === isNightFile) ? 0.25 : 0);
+      if (sc > bestScore) { bestScore = sc; bestId = fid; }
     }
     if (bestId) return bestId;
   }
@@ -3328,10 +3320,9 @@ function getTodayOrderedStops(todayIso, locs, field) {
 // ==================================================================
 function getLastChemVisitForCustomer(siteName) {
   const cn = cleanSchedSiteName(siteName || '') || String(siteName || '').trim();
-  const qn = normSiteTokensForMatch(cn);
-  if (!qn || qn.length < 2) return null;
+  if (!cn || cn.length < 2) return null;
   const matched = state.visits
-    .filter(v => v && v.c && Object.values(v.c).some(val => Number(val) > 0) && matchVisitQuery(v, cn))
+    .filter(v => v && v.c && Object.values(v.c).some(val => Number(val) > 0) && strictSiteNameMatches(cn, v.n, v.a))
     .sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')) || (Number(b.id) - Number(a.id)));
   return matched[0] || null;
 }
@@ -3370,11 +3361,11 @@ function applyLastChemToForm(visitId) {
 function buildCustomerDossierData(siteQuery) {
   const clean = cleanSchedSiteName(siteQuery || '') || String(siteQuery || '').trim();
   if (!clean) return null;
-  const qn = normSiteTokensForMatch(clean);
   const visits = state.visits
-    .filter(v => matchVisitQuery(v, clean))
+    .filter(v => strictSiteNameMatches(clean, v.n, v.a))
     .sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')) || (Number(b.id) - Number(a.id)));
-  const canonicalName = (visits[0] && visits[0].n) || clean;
+  const drivePdfs = getDrivePdfsForSite(clean);
+  const canonicalName = (visits[0] && visits[0].n) || (drivePdfs[0] && drivePdfs[0].site) || clean;
   const contact = findContactRecord(canonicalName) || findContactRecord(clean);
   const addr = (contact && contact.addr) || (visits[0] && visits[0].a) || findSiteAddressFromPdf(clean) || '';
   const chemTotals = {};
@@ -3392,10 +3383,7 @@ function buildCustomerDossierData(siteQuery) {
 
   const lastChemVisit = visits.find(v => v.c && Object.values(v.c).some(x => Number(x) > 0)) || null;
   const parkingList = state.parking
-    .filter(p => {
-      const pn = normSiteTokensForMatch(cleanSchedSiteName(p.site || '') || p.site || '');
-      return pn && qn && (pn === qn || pn.includes(qn) || qn.includes(pn));
-    })
+    .filter(p => strictSiteNameMatches(clean, p.site || '', ''))
     .sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')));
   const parkingTotalFee = parkingList.reduce((s, p) => s + (Number(p.fee) || 0), 0);
   const parkingHint = getSmartParkingHint(canonicalName) || getSmartParkingHint(clean);
@@ -3409,6 +3397,7 @@ function buildCustomerDossierData(siteQuery) {
     addr,
     contact,
     visits,
+    drivePdfs,
     visitCount: visits.length,
     avgMin,
     lastVisit: visits[0] || null,
@@ -3501,7 +3490,15 @@ function openCustomerProfileModal(siteName) {
             <button type="button" class="btn btn-outline btn-sm" onclick="closeModal();switchTab('work');startEditVisit(${v.id})">Sửa</button>
           </div>
         </div>`;
-      }).join('') : '<div class="muted">Chưa có biên bản PDF nào cho khách hàng này.</div>'}
+      }).join('') : (d.drivePdfs && d.drivePdfs.length ? d.drivePdfs.map(pf => `
+        <div class="visit-item" style="padding:8px 10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+            <strong>${pf.dateIso ? fmtDate(pf.dateIso) + ' • ' : ''}${esc(pf.site || pf.name)}</strong>
+            <button type="button" class="btn btn-teal btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" data-fid="${esc(pf.id)}" data-fn="${esc(pf.name)}" onclick="openDrivePdfDirect(this.dataset.fid,this.dataset.fn)">📄 Xem PDF</button>
+          </div>
+          <div class="muted" style="margin-top:2px">${esc(pf.name)}</div>
+        </div>
+      `).join('') : '<div class="muted">Chưa có biên bản PDF nào đúng tên khách hàng này.</div>')}
     </div>
     <button type="button" class="btn btn-outline btn-block" onclick="closeModal()">Đóng</button>
   `);
@@ -3533,23 +3530,19 @@ function computeDayReconcileDetail(dateIso, A) {
     st55: status55(0, 'Lịch ngày (Full ngày)', 0)
   };
   const vs = ds.visits || [];
-  const stopWords = new Set(['nha', 'hang', 'khach', 'san', 'cua', 'toa', 'van', 'phong', 'cong', 'ty', 'tnhh', 'co', 'so', 'ha', 'noi', 'pho', 'phuong', 'quan', 'duong', 'tang', 'hn', 'hni', 'cafe', 'coffee', 'tra', 'sua']);
-  const matchLocToVisit = (rawLoc, v) => {
-    const cn = cleanSchedSiteName(rawLoc);
-    if (!cn || !v) return false;
-    const qn = normSiteTokensForMatch(cn);
-    const vn = normSiteTokensForMatch(v.n || '');
-    const va = normSiteTokensForMatch((v.n || '') + ' ' + (v.a || ''));
-    if (!qn || !vn) return false;
-    if (vn === qn || vn.includes(qn) || qn.includes(vn) || va.includes(qn)) return true;
-    const qTokens = qn.split(' ').filter(w => w.length >= 2 && !stopWords.has(w));
-    if (qTokens.length > 0 && qTokens.filter(t => va.includes(t)).length / qTokens.length >= 0.65) return true;
-    return false;
-  };
+  const dayDrivePdfs = getDrivePdfsForDate(d);
 
   const matched = [];
   const missing = [];
   const usedVisitIds = new Set();
+  const usedDrivePdfIds = new Set();
+
+  // Đánh dấu các file PDF Drive đã gắn sẵn với biên bản Check-in trong ngày
+  const visitPdfIdMap = {};
+  vs.forEach(v => {
+    const fid = resolveDrivePdfId(v);
+    if (fid) visitPdfIdMap[v.id] = fid;
+  });
 
   [['dt', 'N'], ['nt', 'T']].forEach(([field, sCode]) => {
     splitLocations(ds[field]).forEach(raw => {
@@ -3557,18 +3550,44 @@ function computeDayReconcileDetail(dateIso, A) {
       if (/^\[hủy\]|^\[chung|^chung\s|^nghỉ|^không có|làm\s*bài\s*đánh\s*giá|thêm\s*thực\s*tế|ảnh\s*ghi:|^pdf\s*thực\s*tế:/i.test(trimmed)) return;
       const cn = cleanSchedSiteName(raw);
       if (!cn || cn.length < 2) return;
-      const hit = vs.find(v => !usedVisitIds.has(v.id) && v.s === sCode && matchLocToVisit(raw, v))
-        || vs.find(v => !usedVisitIds.has(v.id) && matchLocToVisit(raw, v));
-      if (hit) {
-        usedVisitIds.add(hit.id);
-        matched.push({ site: cn, raw, shift: sCode, visit: hit });
-      } else {
-        missing.push({ site: cn, raw, shift: sCode });
+
+      // 1. Ưu tiên khớp chuẩn với biên bản Check-in cùng ngày (đúng thương hiệu & cơ sở)
+      const hitVisit = vs.find(v => !usedVisitIds.has(v.id) && v.s === sCode && strictSiteNameMatches(cn, v.n, v.a))
+        || vs.find(v => !usedVisitIds.has(v.id) && strictSiteNameMatches(cn, v.n, v.a));
+      if (hitVisit) {
+        usedVisitIds.add(hitVisit.id);
+        const linkedFid = visitPdfIdMap[hitVisit.id] || '';
+        const pdfObj = (linkedFid && dayDrivePdfs.find(pf => pf.id === linkedFid))
+          || dayDrivePdfs.find(pf => !usedDrivePdfIds.has(pf.id) && strictSiteNameMatches(hitVisit.n, pf.site, hitVisit.a))
+          || null;
+        if (pdfObj) usedDrivePdfIds.add(pdfObj.id);
+        matched.push({ site: cn, raw, shift: sCode, visit: hitVisit, drivePdf: pdfObj });
+        return;
       }
+
+      // 2. Nếu chưa ghi Check-in nhưng đã có file PDF báo cáo đúng tên điểm trên Drive -> khớp luôn!
+      const hitPdf = dayDrivePdfs.find(pf => !usedDrivePdfIds.has(pf.id) && (pf.isNight === (sCode === 'T')) && strictSiteNameMatches(cn, pf.site, ''))
+        || dayDrivePdfs.find(pf => !usedDrivePdfIds.has(pf.id) && strictSiteNameMatches(cn, pf.site, ''));
+      if (hitPdf) {
+        usedDrivePdfIds.add(hitPdf.id);
+        matched.push({ site: cn, raw, shift: sCode, visit: null, drivePdf: hitPdf });
+        return;
+      }
+
+      // 3. Chưa có biên bản & chưa có PDF khớp đúng tên điểm
+      missing.push({ site: cn, raw, shift: sCode });
     });
   });
 
   const extra = vs.filter(v => !usedVisitIds.has(v.id));
+  extra.forEach(v => {
+    const linkedFid = visitPdfIdMap[v.id] || '';
+    if (linkedFid) usedDrivePdfIds.add(linkedFid);
+    const pf = dayDrivePdfs.find(p => !usedDrivePdfIds.has(p.id) && strictSiteNameMatches(v.n, p.site, v.a));
+    if (pf) usedDrivePdfIds.add(pf.id);
+  });
+  const extraPdfs = dayDrivePdfs.filter(pf => !usedDrivePdfIds.has(pf.id));
+
   const badTime = vs.filter(v => v._err);
   const missingPdf = vs.filter(v => {
     const fLow = normSearch(v.f || '');
@@ -3581,7 +3600,8 @@ function computeDayReconcileDetail(dateIso, A) {
     validMin: ds.validMin || 0, validHrs: (ds.validMin || 0) / 60, st55: ds.st55,
     totalScheduled: matched.length + missing.length,
     totalVisits: vs.length,
-    matched, missing, extra, badTime, missingPdf
+    totalDrivePdfs: dayDrivePdfs.length,
+    matched, missing, extra, extraPdfs, badTime, missingPdf
   };
 }
 
@@ -3595,7 +3615,7 @@ function renderDayReconcileHtml(dateIso, A, isModal) {
     <div class="rec-day-box">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px">
         <strong style="color:var(--navy);font-size:12.5px">📅 Đối chiếu ngày ${fmtDate(rec.d)} (${esc(rec.wd)})</strong>
-        <span class="badge ${shiftBadgeClass(rec.type)}">${esc(rec.type)}</span>
+        <button type="button" class="btn btn-teal btn-sm" style="min-height:26px;padding:2px 9px;font-size:11px" onclick="syncReconcilePdfsNow('${rec.d}', ${isModal ? 'true' : 'false'})">↻ Đồng bộ PDF</button>
       </div>
       <div class="btn-row" style="margin-bottom:8px;align-items:center">
         <button type="button" class="chip ${rec.d === todayIso ? 'active' : ''}" onclick="${setFn}('${todayIso}')">Hôm nay</button>
@@ -3603,35 +3623,66 @@ function renderDayReconcileHtml(dateIso, A, isModal) {
         <input type="date" value="${rec.d}" onchange="${setFn}(this.value)" style="flex:1;min-width:120px;min-height:30px;border:1px solid #CBD5E1;border-radius:8px;padding:2px 6px;font-size:12px">
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px;font-size:12px">
-        <span>Khớp lịch: <strong>${rec.matched.length}/${rec.totalScheduled}</strong> • Tổng PDF: <strong>${rec.totalVisits}</strong></span>
+        <span>Khớp lịch: <strong>${rec.matched.length}/${rec.totalScheduled}</strong> • PDF Drive: <strong>${rec.totalDrivePdfs}</strong></span>
         <span class="badge ${rec.st55.cls}">${fmtNum(rec.validHrs, 2)}h • ${esc(rec.st55.label)}</span>
       </div>
-      ${rec.missing.length ? `
-        <div style="font-size:11.5px;font-weight:700;color:#DC2626;margin:6px 0 3px">⚠️ Có trong lịch nhưng chưa có Check-in/PDF (${rec.missing.length}):</div>
-        ${rec.missing.map(m => `<div class="rec-day-item">
-          <div style="flex:1;min-width:0"><strong>${esc(m.site)}</strong> <span class="muted">(${m.shift === 'T' ? 'Ca tối' : 'Ca ngày'})</span></div>
-          <button type="button" class="btn btn-primary btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" data-d="${rec.d}" data-s="${esc(m.site)}" data-sh="${m.shift}" onclick="${isModal ? 'closeModal();' : ''}openCheckinPrefilled({d:this.dataset.d,s:this.dataset.sh,name:this.dataset.s,applyLastChem:true})">+ Check-in</button>
-        </div>`).join('')}
-      ` : ''}
       ${rec.matched.length ? `
-        <div style="font-size:11.5px;font-weight:700;color:#059669;margin:6px 0 3px">✅ Đã hoàn thành khớp lịch (${rec.matched.length}):</div>
+        <div style="font-size:11.5px;font-weight:700;color:#059669;margin:6px 0 3px">✅ Đã làm khớp đúng tên điểm (${rec.matched.length}):</div>
         ${rec.matched.map(m => {
           const v = m.visit;
-          const hasPdf = _localPdfIds.has(String(v.id)) || !!getVisitPdfDriveUrl(v);
+          const pf = m.drivePdf;
+          if (v) {
+            const hasPdf = _localPdfIds.has(String(v.id)) || !!pf || !!resolveDrivePdfId(v) || !!getVisitPdfDriveUrl(v);
+            const pdfLabel = pf ? pf.name : getStdPdfName(v);
+            return `<div class="rec-day-item">
+              <div style="flex:1;min-width:0">
+                <div><strong>${esc(v.n)}</strong> <span class="muted">(${v.i}–${v.o}, ${v._mins}p${v._err ? ' ⚠️ >3h' : ''})</span></div>
+                ${hasPdf ? `<div class="muted" style="font-size:11px;color:#0F766E">📄 ${esc(pdfLabel)}</div>` : ''}
+              </div>
+              ${hasPdf
+                ? (pf && !_localPdfIds.has(String(v.id)) && !resolveDrivePdfId(v)
+                    ? `<button type="button" class="btn btn-teal btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" data-fid="${esc(pf.id)}" data-fn="${esc(pf.name)}" onclick="openDrivePdfDirect(this.dataset.fid,this.dataset.fn)">📄 PDF</button>`
+                    : `<button type="button" class="btn btn-teal btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" onclick="openVisitPdf(${v.id})">📄 PDF</button>`)
+                : `<button type="button" class="btn btn-outline btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px;opacity:0.45;cursor:not-allowed" disabled title="Chưa có file PDF">Chưa có PDF</button>`}
+            </div>`;
+          }
           return `<div class="rec-day-item">
-            <div style="flex:1;min-width:0"><strong>${esc(v.n)}</strong> <span class="muted">(${v.i}–${v.o}, ${v._mins}p${v._err ? ' ⚠️ >3h' : ''})</span></div>
-            ${hasPdf ? `<button type="button" class="btn btn-teal btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" onclick="openVisitPdf(${v.id})">📄 PDF</button>` : `<button type="button" class="btn btn-outline btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" onclick="triggerAttachPdf(${v.id})">📎 Kèm</button>`}
+            <div style="flex:1;min-width:0">
+              <div><strong>${esc(pf.site || m.site)}</strong> <span class="badge b-green" style="font-size:10px;padding:1px 5px">Có PDF Drive</span></div>
+              <div class="muted" style="font-size:11px;color:#0F766E">📄 ${esc(pf.name)}</div>
+            </div>
+            <button type="button" class="btn btn-teal btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" data-fid="${esc(pf.id)}" data-fn="${esc(pf.name)}" onclick="openDrivePdfDirect(this.dataset.fid,this.dataset.fn)">📄 PDF</button>
           </div>`;
         }).join('')}
       ` : ''}
-      ${rec.extra.length ? `
-        <div style="font-size:11.5px;font-weight:700;color:#1D4ED8;margin:6px 0 3px">➕ Biên bản ngoài lịch (${rec.extra.length}):</div>
-        ${rec.extra.map(v => `<div class="rec-day-item">
-          <div style="flex:1;min-width:0"><strong>${esc(v.n)}</strong> <span class="muted">(${v.i}–${v.o}, ${v._mins}p)</span></div>
-          <button type="button" class="btn btn-outline btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" data-cn="${esc(v.n)}" onclick="openCustomerProfileModal(this.dataset.cn)">📋 Hồ sơ</button>
+      ${rec.missing.length ? `
+        <div style="font-size:11.5px;font-weight:700;color:#DC2626;margin:6px 0 3px">⚠️ Chưa có biên bản khớp tên điểm (${rec.missing.length}):</div>
+        ${rec.missing.map(m => `<div class="rec-day-item">
+          <div style="flex:1;min-width:0"><strong>${esc(m.site)}</strong> <span class="muted">(${m.shift === 'T' ? 'Ca tối' : 'Ca ngày'})</span></div>
+          <div style="display:flex;gap:4px;flex-shrink:0">
+            <button type="button" class="btn btn-outline btn-sm" style="min-height:26px;padding:2px 7px;font-size:11px;opacity:0.45;cursor:not-allowed" disabled title="Chưa có file PDF báo cáo trùng tên điểm này">📄 Chưa có</button>
+            <button type="button" class="btn btn-primary btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" data-d="${rec.d}" data-s="${esc(m.site)}" data-sh="${m.shift}" onclick="${isModal ? 'closeModal();' : ''}openCheckinPrefilled({d:this.dataset.d,s:this.dataset.sh,name:this.dataset.s,applyLastChem:true})">+ Check-in</button>
+          </div>
         </div>`).join('')}
       ` : ''}
-      ${(!rec.missing.length && !rec.matched.length && !rec.extra.length) ? '<div class="muted">Ngày này chưa có lịch và chưa có biên bản PDF.</div>' : ''}
+      ${(rec.extra.length || rec.extraPdfs.length) ? `
+        <div style="font-size:11.5px;font-weight:700;color:#1D4ED8;margin:6px 0 3px">➕ Biên bản / PDF ngoài lịch (${rec.extra.length + rec.extraPdfs.length}):</div>
+        ${rec.extra.map(v => {
+          const hasPdf = _localPdfIds.has(String(v.id)) || !!resolveDrivePdfId(v) || !!getVisitPdfDriveUrl(v);
+          return `<div class="rec-day-item">
+            <div style="flex:1;min-width:0"><strong>${esc(v.n)}</strong> <span class="muted">(${v.i}–${v.o}, ${v._mins}p)</span></div>
+            ${hasPdf ? `<button type="button" class="btn btn-teal btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" onclick="openVisitPdf(${v.id})">📄 PDF</button>` : `<button type="button" class="btn btn-outline btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" data-cn="${esc(v.n)}" onclick="openCustomerProfileModal(this.dataset.cn)">📋 Hồ sơ</button>`}
+          </div>`;
+        }).join('')}
+        ${rec.extraPdfs.map(pf => `<div class="rec-day-item">
+          <div style="flex:1;min-width:0">
+            <div><strong>${esc(pf.site || pf.name)}</strong></div>
+            <div class="muted" style="font-size:11px;color:#0F766E">📄 ${esc(pf.name)}</div>
+          </div>
+          <button type="button" class="btn btn-teal btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" data-fid="${esc(pf.id)}" data-fn="${esc(pf.name)}" onclick="openDrivePdfDirect(this.dataset.fid,this.dataset.fn)">📄 PDF</button>
+        </div>`).join('')}
+      ` : ''}
+      ${(!rec.missing.length && !rec.matched.length && !rec.extra.length && !rec.extraPdfs.length) ? '<div class="muted">Ngày này chưa có lịch và chưa có biên bản PDF.</div>' : ''}
     </div>
   `;
 }
@@ -3870,32 +3921,35 @@ function renderOverview(A) {
 
   const negItems = CHEM_DEFS.filter(cd => (Number(state.inventory[cd.key]) || 0) - (Number(A.chemTotals[cd.key]) || 0) < 0);
 
+  const todayDrivePdfs = getDrivePdfsForDate(todayIso);
   const isStopDoneToday = (rawLoc) => {
     const cn = cleanSchedSiteName(rawLoc);
     if (!cn) return false;
-    const qn = normSiteTokensForMatch(cn);
-    return todayVisits.some(v => {
-      const vn = normSiteTokensForMatch(v.n || '');
-      return vn && qn && (vn === qn || vn.includes(qn) || qn.includes(vn));
-    });
+    if (todayVisits.some(v => strictSiteNameMatches(cn, v.n, v.a))) return true;
+    if (todayDrivePdfs.some(pf => strictSiteNameMatches(cn, pf.site, ''))) return true;
+    return false;
   };
 
-  let stepCounter = 0;
   const renderCleanStops = (planObj, isNight) => {
-    return planObj.items.map(it => {
-      stepCounter++;
+    return planObj.items.map((it, idx) => {
+      const stepNum = idx + 1;
+      const stopKey = it.name || it.raw;
       const done = isStopDoneToday(it.raw);
+      const hasReport = hasExactReportOrPdfForSite(stopKey);
       const timeTag = it.locked && it.estIn
         ? `<span class="ov-time-pill locked">⏰ Hẹn ${esc(it.estIn)}</span>`
         : (it.estIn ? `<span class="ov-time-pill">~${esc(it.estIn)}${it.estOut ? '–' + esc(it.estOut) : ''}</span>` : '');
       const kmTag = it.legKm != null ? `<span>+${fmtNum(it.legKm, 1)} km</span>` : '';
       const doneTag = done ? `<span class="ov-done-pill">✓ Đã xong</span>` : '';
+      const dossierBtn = hasReport
+        ? `<button type="button" class="loc-info-btn" style="height:22px;font-size:10.5px;padding:0 6px;border-color:#5EEAD4;color:#0F766E" data-cn="${esc(stopKey)}" onclick="openCustomerProfileModal(this.dataset.cn)" title="Mở hồ sơ &amp; biên bản PDF của điểm này">📋</button>`
+        : `<button type="button" class="loc-info-btn" style="height:22px;font-size:10.5px;padding:0 6px;opacity:0.35;cursor:not-allowed" disabled title="Chưa có biên bản giống tên điểm này">📋</button>`;
       return `<div class="ov-stop-row ${isNight ? 'night' : ''} ${done ? 'done' : ''}">
-        <span class="ov-step-num">${stepCounter}</span>
+        <span class="ov-step-num">${stepNum}</span>
         <div style="flex:1;min-width:0">
           <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px">
             <div class="ov-stop-name">${esc(it.raw)}</div>
-            <button type="button" class="loc-info-btn" style="height:22px;font-size:10.5px;padding:0 5px" data-cn="${esc(it.name || it.raw)}" onclick="openCustomerProfileModal(this.dataset.cn)" title="Mở hồ sơ khách hàng">📋</button>
+            ${dossierBtn}
           </div>
           ${(timeTag || kmTag || doneTag) ? `<div class="ov-stop-meta">${timeTag}${kmTag}${doneTag}</div>` : ''}
           ${it.addr ? `<div class="loc-addr-sub">${esc(it.addr)}</div>` : ''}
@@ -3905,10 +3959,25 @@ function renderOverview(A) {
   };
 
   const totalStopsToday = dayPlan.items.length + nightPlan.items.length;
-  const totalRouteKm = Math.round(((dayPlan.totalKm || 0) + (nightPlan.totalKm || 0)) * 10) / 10;
   const hasSavedAiRoute = (dayPlan.source === 'ai_saved' || nightPlan.source === 'ai_saved');
+  const homeCfgOv = getHomeCfg();
+  const hasHomeAddr = !!(homeCfgOv.addr && homeCfgOv.addr.trim());
+  const uaOv = navigator.userAgent || '';
+  const isAndDirectOv = /Android/i.test(uaOv) && !isAndroidWebView();
+
+  const buildShiftMapBtn = (planObj, field, label) => {
+    if (!planObj.items.length) return '';
+    const mapUrl = buildMultiStopMapsUrl(planObj.items, hasHomeAddr ? { originQuery: homeCfgOv.addr, returnQuery: homeCfgOv.addr } : {});
+    if (!mapUrl) return '';
+    const navHref = isAndDirectOv ? buildAndroidMapsIntent(mapUrl) : mapUrl;
+    const cls = field === 'nt' ? 'btn-navy' : 'btn-teal';
+    return `<div style="margin-top:8px">
+      <a class="btn ${cls} btn-sm btn-block" data-native-map="${isAndDirectOv ? '1' : '0'}" style="text-decoration:none" href="${esc(navHref)}" ${isAndDirectOv ? '' : 'onclick="return openMapSmart(this.href)"'}>${label} (${planObj.items.length} điểm)</a>
+    </div>`;
+  };
+
   const routeSubHtml = totalStopsToday > 0
-    ? `<div class="ov-route-sub">🤖 ${hasSavedAiRoute ? 'Thứ tự theo lộ trình AI đã lập' : 'AI sắp xếp theo tuyến đường &amp; giờ hẹn phù hợp'}${totalRouteKm > 0 ? ` • ~${fmtNum(totalRouteKm, 1)} km` : ''}</div>`
+    ? `<div class="ov-route-sub">🤖 ${hasSavedAiRoute ? 'Lộ trình AI đã lập' : 'AI tối ưu tuyến đường &amp; giờ hẹn'} • Tách riêng Ca ngày &amp; Ca tối</div>`
     : '';
 
   let todayStopsHtml = '';
@@ -3916,72 +3985,31 @@ function renderOverview(A) {
     todayStopsHtml = `<div class="muted" style="padding:4px 0">Hôm nay (${fmtDate(todayIso)}) chưa có điểm làm việc nào trong lịch.</div>`;
   } else {
     if (dayPlan.items.length) {
+      const dayKmTxt = dayPlan.totalKm > 0 ? ` • ~${fmtNum(dayPlan.totalKm, 1)} km (~${dayPlan.totalTravelMin}p)` : '';
       todayStopsHtml += `<div class="today-block" style="${nightPlan.items.length ? '' : 'margin-bottom:0'}">
-        <div class="today-block-lbl">Ca ngày (${dayPlan.items.length} điểm)</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px">
+          <div class="today-block-lbl" style="margin-bottom:0">☀️ Ca ngày (${dayPlan.items.length} điểm${dayKmTxt})</div>
+          <button type="button" class="route-opt-btn" onclick="openOptimizedRouteModal('${todayIso}','dt')">🗺️ Tuyến ngày</button>
+        </div>
         ${renderCleanStops(dayPlan, false)}
+        ${buildShiftMapBtn(dayPlan, 'dt', '☀️ Mở tuyến Ca ngày trên App Maps')}
       </div>`;
     }
     if (nightPlan.items.length) {
+      const nightKmTxt = nightPlan.totalKm > 0 ? ` • ~${fmtNum(nightPlan.totalKm, 1)} km (~${nightPlan.totalTravelMin}p)` : '';
       todayStopsHtml += `<div class="today-block" style="margin-bottom:0">
-        <div class="today-block-lbl">Ca tối (${nightPlan.items.length} điểm)</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px">
+          <div class="today-block-lbl" style="margin-bottom:0;color:#4F46E5">🌙 Ca tối (${nightPlan.items.length} điểm${nightKmTxt})</div>
+          <button type="button" class="route-opt-btn" onclick="openOptimizedRouteModal('${todayIso}','nt')">🗺️ Tuyến tối</button>
+        </div>
         ${renderCleanStops(nightPlan, true)}
+        ${buildShiftMapBtn(nightPlan, 'nt', '🌙 Mở tuyến Ca tối trên App Maps')}
       </div>`;
     }
   }
-
-  const allTodayStops = dayPlan.items.concat(nightPlan.items);
-  const homeCfgOv = getHomeCfg();
-  const hasHomeAddr = !!(homeCfgOv.addr && homeCfgOv.addr.trim());
-  const ovAllMapUrl = allTodayStops.length
-    ? buildMultiStopMapsUrl(allTodayStops, hasHomeAddr ? { originQuery: homeCfgOv.addr, returnQuery: homeCfgOv.addr } : {})
-    : '';
-  const uaOv = navigator.userAgent || '';
-  const isAndDirectOv = /Android/i.test(uaOv) && !isAndroidWebView();
-  const ovNavHref = ovAllMapUrl ? (isAndDirectOv ? buildAndroidMapsIntent(ovAllMapUrl) : ovAllMapUrl) : '';
-  const ovMapBtnHtml = ovAllMapUrl ? `
-    <div style="margin-top:9px">
-      <a class="btn btn-teal btn-sm btn-block" data-native-map="${isAndDirectOv ? '1' : '0'}" style="text-decoration:none" href="${esc(ovNavHref)}" ${isAndDirectOv ? '' : 'onclick="return openMapSmart(this.href)"'}>🗺️ Mở cả tuyến hôm nay trên App Google Maps (${allTodayStops.length} điểm)</a>
-    </div>
-  ` : '';
-
-  const lowStockList = getLowStockItems(A);
-  const yestIsoOv = new Date(Date.now() - 86400000).toLocaleDateString('sv-SE');
-  const recentReconcile = computeDynamicReconcile(A, todayIso.slice(0, 7));
-  const missVisCnt = recentReconcile.filter(x => x.kind === 'missing_visit').length;
-  const badTimeCnt = recentReconcile.filter(x => x.kind === 'bad_time').length;
-  const missPdfCnt = recentReconcile.filter(x => x.kind === 'missing_pdf').length;
-  const pendingCountOv = allTodayStops.filter(it => !isStopDoneToday(it.raw)).length;
-  const nextStopOv = allTodayStops.find(it => !isStopDoneToday(it.raw));
-  const totalTravelMinOv = (dayPlan.totalTravelMin || 0) + (nightPlan.totalTravelMin || 0);
-
-  const briefingCardHtml = `
-    <div class="card briefing-card">
-      <div class="card-title" style="margin-bottom:8px">
-        <span>☀️ Bản tin đầu ngày (${fmtDate(todayIso)})</span>
-        <button type="button" class="btn btn-outline btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="openDayReconcileModal('${yestIsoOv}')">Đối chiếu hôm qua</button>
-      </div>
-      <div class="brief-grid">
-        <div class="brief-row ok clickable" onclick="ui.workSubTab='schedule';switchTab('work')">
-          <div><strong>📅 Lịch hôm nay:</strong> ${esc(todayObj.type)} • ${totalStopsToday ? `còn <strong>${pendingCountOv}/${totalStopsToday}</strong> điểm${nextStopOv ? ` (tiếp: ${esc(nextStopOv.name)})` : ' ✓ đã xong hết'}` : 'Chưa có lịch'}</div>
-        </div>
-        ${totalStopsToday ? `
-        <div class="brief-row ok">
-          <div><strong>🛵 Tuyến đường:</strong> ${totalRouteKm > 0 ? `~<strong>${fmtNum(totalRouteKm, 1)} km</strong> (~${totalTravelMinOv}p chạy xe)` : `${totalStopsToday} điểm theo thứ tự ưu tiên`}</div>
-        </div>` : ''}
-        <div class="brief-row ${(missVisCnt || badTimeCnt) ? 'warn' : 'ok'} clickable" onclick="openDayReconcileModal('${todayIso}')">
-          <div><strong>🔍 Việc còn thiếu (${fmtMonthShortTag(todayIso.slice(0,7))}):</strong> ${(missVisCnt || badTimeCnt || missPdfCnt) ? `${missVisCnt ? `${missVisCnt} thiếu biên bản` : ''}${missVisCnt && badTimeCnt ? ' • ' : ''}${badTimeCnt ? `${badTimeCnt} lỗi giờ >3h` : ''}${(missVisCnt || badTimeCnt) && missPdfCnt ? ' • ' : ''}${missPdfCnt ? `${missPdfCnt} thiếu PDF` : ''}` : '✓ Đủ biên bản &amp; giờ hợp lệ'}</div>
-          <span style="color:var(--steel);font-weight:700;white-space:nowrap">Xem ↗</span>
-        </div>
-        <div class="brief-row ${lowStockList.some(x => x.rem < 0) ? 'danger' : (lowStockList.length ? 'warn' : 'ok')} clickable" onclick="switchTab('chem')">
-          <div><strong>🧪 Hóa chất sắp hết:</strong> ${lowStockList.length ? lowStockList.slice(0, 3).map(c => `${esc(c.short)} (${fmtNum(c.rem)}${c.unit})`).join(', ') + (lowStockList.length > 3 ? ` +${lowStockList.length - 3}` : '') : '✓ Kho đang ổn định'}</div>
-          <span style="color:var(--steel);font-weight:700;white-space:nowrap">Kho ↗</span>
-        </div>
-      </div>
-    </div>
-  `;
+  const ovMapBtnHtml = '';
 
   document.getElementById('tab-overview').innerHTML = `
-    ${briefingCardHtml}
     <div class="card today-card">
       <div class="card-title">
         <span>Hôm nay đi điểm nào (${fmtDate(todayIso)})</span>
@@ -4171,31 +4199,10 @@ function findSiteAddressFromPdf(rawSite) {
 
   const checkCandidate = (name, addr, bonus) => {
     if (!addr || !addr.trim()) return;
-    const cNorm = expandSiteAbbrev(name);
-    if (!cNorm) return;
-    if (cNorm === qNorm) {
-      if (100 + bonus > bestScore) { bestScore = 100 + bonus; bestAddr = addr.trim(); }
-      return;
-    }
-    if (cNorm.includes(qNorm) || qNorm.includes(cNorm)) {
-      const sc = 80 + bonus;
-      if (sc > bestScore) { bestScore = sc; bestAddr = addr.trim(); }
-      return;
-    }
-    const brandGuards = ['circle', 'bonjour', 'starbucks', 'highlands', 'phuc long', 'tch', 'pizza', 'vua cha ca', 'la siesta', 'mvillage', 'vietcombank', 'gs25', 'winmart', 'tous', 'tam hao', 'gong cha', 'roji', 'kampong', 'bo de chay', 'gom bistro', 'movenpick', 'classyc', 'conifer', 'vnvc', 'eggyolk', 'marou'];
-    const qBrand = brandGuards.find(b => qNorm.includes(b));
-    if (qBrand && !cNorm.includes(qBrand)) return;
-    const cBrand = brandGuards.find(b => cNorm.includes(b));
-    if (cBrand && !qNorm.includes(cBrand)) return;
-    const qTokens = qNorm.split(' ').filter(w => w.length >= 2);
-    if (qTokens.length >= 2) {
-      const hit = qTokens.filter(w => cNorm.includes(w)).length;
-      const ratio = hit / qTokens.length;
-      if (ratio >= 0.7 && (ratio * 70 + bonus) > bestScore) {
-        bestScore = ratio * 70 + bonus;
-        bestAddr = addr.trim();
-      }
-    }
+    if (!strictSiteNameMatches(clean, name, addr)) return;
+    const cNorm = normSiteTokensForMatch(name);
+    const sc = (cNorm === normSiteTokensForMatch(clean) ? 100 : 80) + bonus;
+    if (sc > bestScore) { bestScore = sc; bestAddr = addr.trim(); }
   };
 
   Object.entries(known).forEach(([n, a]) => checkCandidate(n, a, 5));
@@ -4574,74 +4581,114 @@ function buildMultiStopMapsUrl(orderedItems, opts) {
   return buildClassicMultiMapsUrl(originQ, wpsList.map(x => x.q), destRaw);
 }
 
+async function editHomeAddressForRoute(d, field) {
+  const home = getHomeCfg();
+  const next = prompt('Nhập địa chỉ nhà / điểm xuất phát của bạn (VD: 123 Phố Huế, Hai Bà Trưng, Hà Nội):', home.addr || '');
+  if (next === null) return;
+  const clean = next.trim();
+  if (!clean) {
+    try { localStorage.removeItem(HOME_CFG_KEY); } catch (_) {}
+    showToast('Đã xóa địa chỉ nhà — sẽ dùng vị trí mặc định/GPS');
+  } else {
+    showToast('Đang tìm tọa độ địa chỉ xuất phát...');
+    const coord = (await geocodeHanoiAddress(clean)) || home.coord;
+    saveHomeCfg(clean, coord);
+    showToast('Đã lưu địa chỉ xuất phát: ' + clean);
+  }
+  if (d) openOptimizedRouteModal(d, field || 'dt', true);
+  if (ui.tab === 'overview') renderOverview(computeAnalytics());
+}
+
 function openOptimizedRouteModal(d, field, useHomeLoop) {
   const s = state.schedules.find(x => x.d === d);
-  if (!s) return;
-  const locs = splitLocations(s[field]);
-  if (locs.length < 2) return showToast('Cần ít nhất 2 điểm để tối ưu lộ trình');
-  const shiftLbl = field === 'nt' ? 'Ca tối' : 'Ca ngày';
+  if (!s) return showToast('Chưa có lịch ngày ' + fmtDate(d));
+  const dayLocs = splitLocations(s.dt).filter(cleanSchedSiteName);
+  const nightLocs = splitLocations(s.nt).filter(cleanSchedSiteName);
+  let activeField = (field === 'nt') ? 'nt' : 'dt';
+  if (activeField === 'dt' && !dayLocs.length && nightLocs.length) activeField = 'nt';
+  if (activeField === 'nt' && !nightLocs.length && dayLocs.length) activeField = 'dt';
+  const locs = activeField === 'nt' ? nightLocs : dayLocs;
+  if (!locs.length) return showToast('Ngày ' + fmtDate(d) + ' chưa có điểm nào trong lịch');
+
+  const shiftLbl = activeField === 'nt' ? 'Ca tối' : 'Ca ngày';
+  const shiftIcon = activeField === 'nt' ? '🌙' : '☀️';
   const home = getHomeCfg();
+  const hasHomeAddr = !!(home.addr && home.addr.trim());
+  const homeLabel = hasHomeAddr ? home.addr : 'Vị trí nhà (chưa đặt địa chỉ)';
   const modeHome = useHomeLoop !== false;
 
-  const renderRouteModal = (startCoord, gpsLabel, isHomeLoop) => {
-    const endCoord = isHomeLoop ? home.coord : null;
-    const ordered = optimizeRouteItems(locs, startCoord, endCoord);
-    const multiUrl = buildMultiStopMapsUrl(ordered, isHomeLoop ? { originQuery: home.addr, returnQuery: home.addr } : {});
-    let totalKm = 0;
-    let prevCoord = startCoord;
-    const legKms = ordered.map((it) => {
-      const km = (prevCoord && it.coord) ? calcRoadKm(prevCoord, it.coord) : null;
-      if (km != null) totalKm += km;
-      if (it.coord) prevCoord = it.coord;
-      return km;
+  const renderRouteModal = async (startCoord, gpsLabel, isHomeLoop) => {
+    const plan = await planSmartRouteForDay(d, activeField, {
+      startCoord,
+      originLabel: gpsLabel,
+      originQuery: isHomeLoop ? (home.addr || '') : '',
+      returnHome: !!isHomeLoop,
+      endCoord: isHomeLoop ? home.coord : null,
+      endLabel: isHomeLoop ? homeLabel : '',
+      returnQuery: isHomeLoop ? (home.addr || '') : ''
     });
-    const returnKm = (isHomeLoop && prevCoord && home.coord) ? calcRoadKm(prevCoord, home.coord) : null;
-    if (returnKm != null) totalKm += returnKm;
-    totalKm = Math.round(totalKm * 10) / 10;
-    const estMin = Math.round(totalKm * 3.2);
-    window._lastOptRoute = { d, field, ordered };
+    if (!plan || !plan.items.length) return showToast('Không có điểm hợp lệ cho ' + shiftLbl);
 
+    const ordered = plan.items;
+    const multiUrl = plan.mapUrl || buildMultiStopMapsUrl(ordered, isHomeLoop && hasHomeAddr ? { originQuery: home.addr, returnQuery: home.addr } : {});
+    window._lastOptRoute = { d, field: activeField, ordered, totalKm: plan.totalKm, totalTravelMin: plan.totalTravelMin };
+
+    const shiftTabsHtml = (dayLocs.length && nightLocs.length) ? `
+      <div class="subtabs" style="margin-bottom:8px">
+        <button type="button" class="subtab ${activeField === 'dt' ? 'active' : ''}" onclick="openOptimizedRouteModal('${d}','dt',${isHomeLoop ? 'true' : 'false'})">☀️ Ca ngày (${dayLocs.length} điểm)</button>
+        <button type="button" class="subtab ${activeField === 'nt' ? 'active' : ''}" onclick="openOptimizedRouteModal('${d}','nt',${isHomeLoop ? 'true' : 'false'})">🌙 Ca tối (${nightLocs.length} điểm)</button>
+      </div>
+      <div class="muted" style="margin:-4px 0 8px;font-size:11.5px;color:#0F766E;font-weight:700">✓ Ca ngày &amp; Ca tối được tách làm 2 tuyến độc lập (không gộp chạy 1 mạch).</div>
+    ` : '';
+
+    const isAndDirect = /Android/i.test(navigator.userAgent || '') && !isAndroidWebView();
     openModal(`
-      <h3 style="margin:0 0 6px;color:var(--navy)">🗺️ Tuyến xe máy ngắn nhất (${shiftLbl})</h3>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px">
+        <h3 style="margin:0;color:var(--navy)">${shiftIcon} Tuyến ngắn nhất — ${shiftLbl}</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+      </div>
+      ${shiftTabsHtml}
       <div class="btn-row" style="margin-bottom:8px">
-        <button type="button" class="chip ${isHomeLoop ? 'active' : ''}" onclick="openOptimizedRouteModal('${d}','${field}',true)">🏠 Từ nhà → Về nhà</button>
-        <button type="button" class="chip ${!isHomeLoop ? 'active' : ''}" onclick="openOptimizedRouteModal('${d}','${field}',false)">📍 Từ GPS hiện tại</button>
+        <button type="button" class="chip ${isHomeLoop ? 'active' : ''}" onclick="openOptimizedRouteModal('${d}','${activeField}',true)">🏠 Từ nhà → Về nhà</button>
+        <button type="button" class="chip ${!isHomeLoop ? 'active' : ''}" onclick="openOptimizedRouteModal('${d}','${activeField}',false)">📍 Từ GPS hiện tại</button>
+        <button type="button" class="chip" onclick="editHomeAddressForRoute('${d}','${activeField}')" title="Đặt hoặc sửa địa chỉ xuất phát">✏️ Địa chỉ nhà</button>
       </div>
       <div class="muted" style="margin-bottom:10px">
-        Ngày ${fmtDate(d)} • ${ordered.length} điểm${totalKm > 0 ? ` • Tổng ~<strong>${fmtNum(totalKm, 1)} km</strong> (~${estMin}p chạy xe)` : ''}<br>
-        Xuất phát: <strong>${esc(gpsLabel)}</strong>${isHomeLoop ? ' → Kết thúc tại nhà' : ''}
+        Ngày ${fmtDate(d)} • <strong>${shiftLbl} (${ordered.length} điểm)</strong>${plan.totalKm > 0 ? ` • Tổng ~<strong>${fmtNum(plan.totalKm, 1)} km</strong> (~${plan.totalTravelMin}p chạy xe)` : ''}<br>
+        Xuất phát: <strong>${esc(gpsLabel)}</strong>${isHomeLoop ? ' → Kết thúc về nhà' : ''}
       </div>
-      <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:8px 10px;margin-bottom:12px">
-        ${isHomeLoop ? `<div style="padding:4px 0;border-bottom:1px dashed #E2E8F0;font-size:12px;color:#0F766E;font-weight:700">🏁 Xuất phát: ${esc(home.addr)}</div>` : ''}
+      <div class="rec-day-box" style="margin-bottom:12px">
+        ${isHomeLoop ? `<div style="padding:4px 0;border-bottom:1px dashed #E2E8F0;font-size:12px;color:#0F766E;font-weight:700">🏁 Xuất phát: ${esc(homeLabel)}</div>` : ''}
         ${ordered.map((it, i) => `
           <div style="padding:5px 0;border-bottom:1px dashed #E2E8F0">
-            <div style="font-weight:700;font-size:13px;color:var(--navy)">${i+1}. ${esc(it.raw)} ${legKms[i] != null ? `<span style="color:#0F766E;font-size:11.5px">• +${fmtNum(legKms[i], 1)} km</span>` : `<span style="color:#94A3B8;font-size:11px">• chưa rõ km</span>`}</div>
+            <div style="font-weight:700;font-size:13px;color:var(--navy)">${i+1}. ${esc(it.raw)} ${it.locked ? '<span class="badge b-amber" style="font-size:10px;padding:1px 5px">⏰ Hẹn cứng</span>' : ''} ${it.legKm != null ? `<span style="color:#0F766E;font-size:11.5px">• +${fmtNum(it.legKm, 1)} km</span>` : `<span style="color:#94A3B8;font-size:11px">• chưa rõ km</span>`}</div>
+            ${it.estIn ? `<div style="font-size:11px;color:#1D4ED8">🕒 Dự kiến: ${esc(it.estIn)}${it.estOut ? '–' + esc(it.estOut) : ''}</div>` : ''}
             ${it.addr ? `<div style="font-size:11.5px;color:#475569">📍 ${esc(it.addr)}</div>` : '<div style="font-size:11px;color:#94A3B8">Tìm trên Maps theo tên điểm</div>'}
           </div>
         `).join('')}
-        ${isHomeLoop ? `<div style="padding:5px 0 0;font-size:12px;color:#0F766E;font-weight:700">🏠 Về nhà: ${esc(home.addr)}${returnKm != null ? ` • +${fmtNum(returnKm, 1)} km` : ''}</div>` : ''}
+        ${isHomeLoop ? `<div style="padding:5px 0 0;font-size:12px;color:#0F766E;font-weight:700">🏠 Về nhà: ${esc(homeLabel)}${plan.returnKm != null ? ` • +${fmtNum(plan.returnKm, 1)} km` : ''}</div>` : ''}
       </div>
       <div class="btn-row" style="margin-bottom:8px">
-        <a class="btn btn-teal" data-native-map="${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '1' : '0'}" style="flex:1;text-decoration:none" href="${esc(getDirectMapHref(multiUrl))}" ${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '' : 'onclick="return openMapSmart(this.href)"'}>🗺️ Mở cả tuyến trên App Google Maps (${ordered.length} điểm)</a>
+        <a class="btn ${activeField === 'nt' ? 'btn-navy' : 'btn-teal'}" data-native-map="${isAndDirect ? '1' : '0'}" style="flex:1;text-decoration:none" href="${esc(getDirectMapHref(multiUrl))}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'}>${shiftIcon} Mở tuyến ${shiftLbl} trên App Maps (${ordered.length} điểm)</a>
       </div>
       <div class="btn-row">
-        <button class="btn btn-primary btn-sm" style="flex:1" onclick="applyOptimizedRouteOrder()">Lưu thứ tự này vào Lịch</button>
-        <button class="btn btn-outline btn-sm" onclick="closeModal()">Đóng</button>
+        ${ordered.length >= 2 ? `<button class="btn btn-primary btn-sm" style="flex:1" onclick="applyOptimizedRouteOrder()">Lưu thứ tự ${shiftLbl} vào Lịch</button>` : ''}
+        <button class="btn btn-outline btn-sm" style="${ordered.length < 2 ? 'flex:1' : ''}" onclick="closeModal()">Đóng</button>
       </div>
     `);
   };
 
   if (modeHome) {
-    renderRouteModal(home.coord, home.addr, true);
+    renderRouteModal(home.coord, homeLabel, true);
   } else if (navigator.geolocation) {
     showToast('Đang xác định vị trí GPS...');
     navigator.geolocation.getCurrentPosition(
       (pos) => renderRouteModal([pos.coords.latitude, pos.coords.longitude], 'Vị trí GPS hiện tại', false),
-      () => renderRouteModal(home.coord, home.addr, false),
+      () => renderRouteModal(home.coord, homeLabel, false),
       { timeout: 3000, maximumAge: 60000 }
     );
   } else {
-    renderRouteModal(home.coord, home.addr, false);
+    renderRouteModal(home.coord, homeLabel, false);
   }
 }
 function applyOptimizedRouteOrder() {
@@ -4650,7 +4697,7 @@ function applyOptimizedRouteOrder() {
   const s = state.schedules.find(x => x.d === ctx.d);
   if (!s) return closeModal();
   s[ctx.field] = ctx.ordered.map(x => x.raw).join('; ');
-  saveAiRoutePlan(ctx.d, ctx.field, { items: ctx.ordered, totalKm: 0, totalTravelMin: 0 });
+  saveAiRoutePlan(ctx.d, ctx.field, { items: ctx.ordered, totalKm: ctx.totalKm || 0, totalTravelMin: ctx.totalTravelMin || 0 });
   saveState();
   closeModal();
   showToast('Đã sắp xếp lại lịch theo tuyến ngắn nhất!');
@@ -4813,12 +4860,10 @@ function findContactRecord(companyName) {
   const key = normSearch(companyName);
   if (!key) return null;
   if (contacts[key]) return { key, ...contacts[key] };
-  // Fuzzy fallback: match if one contains the other (min 5 chars)
-  if (key.length >= 5) {
-    for (const [k, val] of Object.entries(contacts)) {
-      if (k.length >= 5 && (k.includes(key) || key.includes(k))) {
-        return { key: k, ...val };
-      }
+  // Strict site matching fallback (chống nhầm thương hiệu cùng phố)
+  for (const [k, val] of Object.entries(contacts)) {
+    if (val && val.name && strictSiteNameMatches(companyName, val.name, val.addr || '')) {
+      return { key: k, ...val };
     }
   }
   return null;
@@ -5064,8 +5109,8 @@ function buildScheduleHtml(A) {
           </div>`;
         })()}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px">
-          <strong>Ca ngày:</strong>
-          ${splitLocations(d.dt).length >= 2 ? `<button type="button" class="route-opt-btn" onclick="openOptimizedRouteModal('${d.d}','dt')">🗺️ Tuyến ngắn nhất</button>` : ''}
+          <strong>☀️ Ca ngày:</strong>
+          ${splitLocations(d.dt).length >= 1 ? `<button type="button" class="route-opt-btn" onclick="openOptimizedRouteModal('${d.d}','dt')">🗺️ Tuyến ca ngày</button>` : ''}
         </div>
         ${(() => {
           const dLocs = splitLocations(d.dt);
@@ -5096,8 +5141,8 @@ function buildScheduleHtml(A) {
             : '<div class="muted">Không có</div>';
         })()}
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:6px;margin-bottom:3px">
-          <strong>Ca tối:</strong>
-          ${splitLocations(d.nt).length >= 2 ? `<button type="button" class="route-opt-btn" onclick="openOptimizedRouteModal('${d.d}','nt')">🗺️ Tuyến ngắn nhất</button>` : ''}
+          <strong>🌙 Ca tối:</strong>
+          ${splitLocations(d.nt).length >= 1 ? `<button type="button" class="route-opt-btn" onclick="openOptimizedRouteModal('${d.d}','nt')">🗺️ Tuyến ca tối</button>` : ''}
         </div>
         ${(() => {
           const nLocs = splitLocations(d.nt);
@@ -5323,14 +5368,252 @@ function getKnownCustomers() {
 
 function normSiteTokensForMatch(str) {
   return expandSiteAbbrev(str)
-    .replace(/\bcricle\b|\bcicrl\b|\bcirle\b|\bcircl\b/g, 'circle')
+    .replace(/\bcricle\b|\bcicrl\b|\bcirle\b|\bcircl\b|\bck\b/g, 'circle k')
     .replace(/\btlj\b/g, 'tous les jours')
     .replace(/\bstb\b/g, 'starbucks')
-    .replace(/\btch\b|\btcfh\b|\btcf\b/g, 'tch')
+    .replace(/\bthe coffee house\b|\btch\b|\btcfh\b|\btcf\b/g, 'the coffee house')
     .replace(/\bvcc\b/g, 'vua cha ca')
     .replace(/\bmovenpik\b/g, 'movenpick')
     .replace(/\blasita\b|\blasite\b/g, 'la siesta')
     .replace(/\bmillage\b|\bmvilage\b/g, 'mvillage');
+}
+
+const STRICT_KNOWN_BRANDS = [
+  'the coffee house', 'tous les jours', 'vua cha ca', 'la siesta', 'bo de chay',
+  'gom bistro', 'hanoi street', 'universal tea', 'the ann', 'lac viet', 'bao lam',
+  'phuc long', 'gong cha', 'tam hao', 'cong caphe', 'circle', 'bonjour', 'starbucks',
+  'highlands', 'pizza', 'mvillage', 'vietcombank', 'gs25', 'winmart', 'roji',
+  'kampong', 'movenpick', 'classyc', 'conifer', 'vnvc', 'eggyolk', 'marou',
+  'do do', 'unicb', 'lotte', 'kfc', 'jollibee', 'haidilao', 'manwah', 'gogi',
+  'kichi', 'katinat', 'phe la', 'mixue', 'tocotoco', 'ding tea'
+];
+
+const STRICT_STOP_WORDS = new Set([
+  'nha', 'hang', 'khach', 'san', 'cua', 'toa', 'van', 'phong', 'cong', 'ty',
+  'tnhh', 'co', 'so', 'ha', 'noi', 'pho', 'phuong', 'quan', 'duong', 'tang',
+  'hn', 'hni', 'cafe', 'coffee', 'tra', 'sua', 'hotel', 'dining', 'bakery',
+  'kitchen', 'bistro', 'bar', 'vn', 'vietnam', 'chi', 'nhanh', 'classic', 'ngo',
+  'to', 'benh', 'vien', 'quoc', 'te', 'thang', 'long'
+]);
+
+const STRICT_STREET_WORDS = new Set([
+  'tran', 'khat', 'chan', 'hai', 'ba', 'trung', 'trieu', 'hang', 'bai', 'be',
+  'thung', 'dau', 'bac', 'phen', 'khay', 'chuoi', 'lo', 'su', 'duc', 'lac',
+  'duong', 'van', 'vinh', 'tuy', 'kim', 'nguu', 'thanh', 'nhan', 'vo', 'thi',
+  'sau', 'dai', 'co', 'viet', 'giai', 'phong', 'mai', 'dong', 'linh', 'nam',
+  'tan', 'nguyen', 'khoai', 'huu', 'huan', 'dinh', 'tien', 'hoang', 'trang',
+  'ly', 'dao', 'thuong', 'kiet', 'hung', 'phan', 'chu', 'trinh', 'quang',
+  'quan', 'tho', 'nhuom', 'lien', 'tri', 'bui', 'xuan', 'hac', 'de', 'hien',
+  'ngo', 'nham', 'soan', 'doan', 'nghiep', 'le', 'hanh', 'thai', 'phien',
+  'quynh', 'tong', 'hue', 'bach', 'nghi', 'ta', 'buu', 'minh', 'khai',
+  'times', 'city', 'truong', 'tam', 'dang', 'khac', 'can', 'duy', 'anh',
+  'bien', 'cu', 'sai', 'giang', 'ocean', 'park', 'thuy', 'cau', 'giay',
+  'khanh', 'toan', 'phung', 'chi', 'chua', 'lang', 'ton', 'thang', 'xa', 'dan',
+  'kham', 'thien', 'boc', 'tay', 'son', 'trai', 'royal', 'ma', 'lieu',
+  'doi', 'dieu', 'luong', 'keangnam', 'my', 'dam', 'ho', 'guom'
+]);
+
+function extractKnownBrand(normStr) {
+  const padded = ' ' + String(normStr || '') + ' ';
+  for (let i = 0; i < STRICT_KNOWN_BRANDS.length; i++) {
+    const b = STRICT_KNOWN_BRANDS[i];
+    if (padded.includes(' ' + b + ' ')) return b;
+  }
+  return '';
+}
+
+function extractHouseNumbers(normStr) {
+  return Array.from(new Set(String(normStr || '').match(/\b\d+[a-z]?\b/g) || []));
+}
+
+/**
+ * So khớp tên 2 cơ sở CHẶT CHẼ (chống khớp nhầm 2 thương hiệu khác nhau trên cùng con phố,
+ * VD: Circle K Trần Khát Chân KHÔNG BAO GIỜ khớp Bonjour Trần Khát Chân;
+ * Circle K 33 Dương Văn Bé KHÔNG khớp Circle K 42+42A Lạc Trung).
+ */
+function strictSiteNameMatches(rawA, rawB, addrB) {
+  const ca = cleanSchedSiteName(rawA || '') || String(rawA || '').trim();
+  const cb = cleanSchedSiteName(rawB || '') || String(rawB || '').trim();
+  if (!ca || !cb) return false;
+  const na = normSiteTokensForMatch(ca);
+  const nb = normSiteTokensForMatch(cb);
+  const nab = normSiteTokensForMatch(cb + ' ' + String(addrB || ''));
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+
+  // 1. Chặn tuyệt đối khác thương hiệu chuỗi (Circle K vs Bonjour, TCH vs Highlands...)
+  const ba = extractKnownBrand(na);
+  const bb = extractKnownBrand(nb);
+  if (ba && bb && ba !== bb) return false;
+  if ((ba && !bb) || (bb && !ba)) return false;
+
+  // 2. Tách từ nhận diện thương hiệu/tên riêng khỏi từ tên đường phố (chống lẫn cả thương hiệu ngoài danh sách)
+  const toksA = na.split(' ').filter(w => w.length >= 2);
+  const toksB = nb.split(' ').filter(w => w.length >= 2);
+  const entA = toksA.filter(w => !STRICT_STOP_WORDS.has(w) && !STRICT_STREET_WORDS.has(w) && !/^\d+[a-z]?$/.test(w));
+  const entB = toksB.filter(w => !STRICT_STOP_WORDS.has(w) && !STRICT_STREET_WORDS.has(w) && !/^\d+[a-z]?$/.test(w));
+  if (entA.length > 0 && entB.length > 0) {
+    const setEB = new Set(entB);
+    const sharedEnt = entA.filter(w => setEB.has(w));
+    const minEnt = Math.min(new Set(entA).size, setEB.size);
+    if (!sharedEnt.length || (sharedEnt.length / minEnt) < 0.5) return false;
+  }
+
+  // 3. Chặn khác số nhà cùng chuỗi (vd 33 vs 42, 23m vs 92)
+  const numsA = extractHouseNumbers(na);
+  const numsB = extractHouseNumbers(nab);
+  if (numsA.length > 0 && numsB.length > 0 && !numsA.some(x => numsB.includes(x))) return false;
+
+  // 4. Chặn khác tên phố cùng chuỗi (vd La Siesta Hàng Thùng vs La Siesta Bà Triệu)
+  const stA = Array.from(new Set(toksA.filter(w => STRICT_STREET_WORDS.has(w) && !STRICT_STOP_WORDS.has(w))));
+  const stB = Array.from(new Set(nab.split(' ').filter(w => w.length >= 2 && STRICT_STREET_WORDS.has(w) && !STRICT_STOP_WORDS.has(w))));
+  if (stA.length >= 2 && stB.length >= 2) {
+    const sharedSt = stA.filter(w => stB.includes(w));
+    if (sharedSt.length / Math.min(stA.length, stB.length) < 0.6) return false;
+  }
+
+  // 5. Khớp chuẩn theo bao hàm hoặc tỷ lệ từ khóa chính >= 75%
+  if (nb.includes(na) || na.includes(nb) || nab.includes(na)) return true;
+  const sigA = toksA.filter(w => !STRICT_STOP_WORDS.has(w));
+  const sigB = toksB.filter(w => !STRICT_STOP_WORDS.has(w));
+  const nabWords = new Set(nab.split(' '));
+  const naWords = new Set(na.split(' '));
+  if (sigA.length > 0) {
+    const hitAB = sigA.filter(t => nabWords.has(t)).length;
+    if (hitAB / sigA.length >= 0.75) return true;
+  }
+  if (sigB.length > 0) {
+    const hitBA = sigB.filter(t => naWords.has(t)).length;
+    if (hitBA / sigB.length >= 0.75) return true;
+  }
+  return false;
+}
+
+function parseDrivePdfFilenameMeta(fileName) {
+  const raw = String(fileName || '').trim();
+  const noExt = raw.replace(/\.pdf$/i, '').trim();
+  let dateIso = '';
+  let sitePart = noExt;
+  let m = noExt.match(/^(\d{1,2})[-.](\d{1,2})[-.](\d{4})\s*[-–_]\s*(.+)$/);
+  if (m) {
+    dateIso = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    sitePart = m[4].trim();
+  } else {
+    m = noExt.match(/^(\d{1,2})[-.](\d{1,2})[-.](\d{2})\s*[-–_]\s*(.+)$/);
+    if (m) {
+      dateIso = `20${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      sitePart = m[4].trim();
+    }
+  }
+  const isNight = /\(ca\s*t[oố]i\)/i.test(sitePart);
+  const cleanSite = sitePart.replace(/\s*\(ca\s*t[oố]i\)\s*/gi, '').replace(/\s*\(\d+\)\s*$/, '').trim();
+  return { raw, dateIso, site: cleanSite, isNight };
+}
+
+function getDrivePdfsForDate(dateIso) {
+  const list = (state && Array.isArray(state.drivePdfList)) ? state.drivePdfList : [];
+  if (!dateIso || !list.length) return [];
+  const out = [];
+  list.forEach(f => {
+    if (!f || !f.id || !f.name) return;
+    const meta = parseDrivePdfFilenameMeta(f.name);
+    if (meta.dateIso === dateIso) {
+      out.push({ id: f.id, name: f.name, dateIso: meta.dateIso, site: meta.site, isNight: meta.isNight });
+    }
+  });
+  return out;
+}
+
+function getDrivePdfsForSite(rawSite) {
+  const cn = cleanSchedSiteName(rawSite || '') || String(rawSite || '').trim();
+  if (!cn) return [];
+  const list = (state && Array.isArray(state.drivePdfList)) ? state.drivePdfList : [];
+  const out = [];
+  list.forEach(f => {
+    if (!f || !f.id || !f.name) return;
+    const meta = parseDrivePdfFilenameMeta(f.name);
+    if (meta.site && strictSiteNameMatches(cn, meta.site, '')) {
+      out.push({ id: f.id, name: f.name, dateIso: meta.dateIso, site: meta.site, isNight: meta.isNight });
+    }
+  });
+  return out.sort((a, b) => String(b.dateIso || '').localeCompare(String(a.dateIso || '')));
+}
+
+function hasExactReportOrPdfForSite(rawSite) {
+  const cn = cleanSchedSiteName(rawSite || '') || String(rawSite || '').trim();
+  if (!cn) return false;
+  if (state.visits.some(v => strictSiteNameMatches(cn, v.n, v.a))) return true;
+  if (getDrivePdfsForSite(cn).length > 0) return true;
+  return false;
+}
+
+async function openDrivePdfDirect(fileId, fileName) {
+  if (!fileId) return showToast('Không tìm thấy mã file PDF');
+  const dUrl = buildDriveFileViewUrl(fileId);
+  const cfg = loadSheetsCfg();
+  const execUrl = normWriteUrl(cfg.writeUrl);
+  const stdName = String(fileName || 'Bien_Ban.pdf');
+  const localKey = 'drv_' + String(fileId);
+
+  if (_localPdfIds.has(localKey)) {
+    try {
+      const rec = await getLocalPdfRecord(localKey);
+      if (rec && rec.blob) {
+        showPdfBlobInModal(null, rec.blob, rec.name || stdName, dUrl, 'Đã lưu Offline trên máy');
+        return;
+      }
+    } catch (e) {}
+  }
+
+  if (execUrl && navigator.onLine) {
+    openModal(`
+      <h3 style="margin:0 0 6px;color:var(--navy)">📄 Đang tải biên bản PDF...</h3>
+      <div class="muted" style="margin-bottom:10px">${esc(stdName)}</div>
+      <div class="muted" style="margin-bottom:10px">Đang tải qua kết nối bảo mật (tự lưu offline cho lần sau)...</div>
+      <div class="btn-row">
+        <a class="btn btn-outline btn-sm" style="flex:1;text-decoration:none" href="${esc(dUrl)}" target="_blank" rel="noopener">☁️ Mở trên Drive</a>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Hủy</button>
+      </div>
+    `);
+    try {
+      const sep = execUrl.includes('?') ? '&' : '?';
+      const reqUrl = appendExecToken(`${execUrl}${sep}action=get_pdf&fileId=${encodeURIComponent(fileId)}&_ts=${Date.now()}`);
+      const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow', cache: 'no-store' });
+      const txt = await res.text();
+      let j = null;
+      try { j = JSON.parse(txt); } catch (_) {}
+      if (j && j.ok && j.dataBase64) {
+        const blob = base64ToBlob(j.dataBase64, 'application/pdf');
+        try { await saveLocalPdfBlob(localKey, blob, j.name || stdName); } catch (_) {}
+        showPdfBlobInModal(null, blob, j.name || stdName, j.viewUrl || dUrl, 'Đồng bộ trực tiếp từ Drive & lưu Offline');
+        return;
+      }
+    } catch (e) {}
+  }
+
+  openModal(`
+    <h3 style="margin:0 0 6px;color:var(--navy)">📄 ${esc(stdName)}</h3>
+    <div class="btn-row" style="margin-bottom:8px">
+      <a class="btn btn-teal btn-block" style="text-decoration:none" href="${esc(dUrl)}" target="_blank" rel="noopener">☁️ Mở file PDF trên Google Drive ↗</a>
+    </div>
+    <button type="button" class="btn btn-outline btn-block" onclick="closeModal()">Đóng</button>
+  `);
+}
+
+async function syncReconcilePdfsNow(dateIso, isModal) {
+  if (!navigator.onLine) return showToast('Đang mất mạng — chưa thể đồng bộ PDF');
+  showToast('Đang đồng bộ danh sách file PDF & biên bản...');
+  try {
+    await Promise.all([
+      syncFromGoogleSheets(false),
+      syncDrivePdfMapViaExec()
+    ]);
+    showToast('Đã đồng bộ xong biên bản & file PDF!');
+    if (isModal) openDayReconcileModal(dateIso);
+    else renderCurrent();
+  } catch (e) {
+    showToast('Lỗi đồng bộ PDF: ' + (e.message || e));
+  }
 }
 
 function matchVisitQuery(v, rawQuery) {
@@ -5353,9 +5636,10 @@ function findMatchingVisitsForAi(siteQuery, dateIso) {
     if (byDate.length) pool = byDate;
   }
   if (!q) return pool.sort((a, b) => b.d.localeCompare(a.d) || b.id - a.id);
-  let hits = pool.filter(v => matchVisitQuery(v, q));
+  let hits = pool.filter(v => strictSiteNameMatches(q, v.n, v.a));
+  if (!hits.length) hits = pool.filter(v => matchVisitQuery(v, q));
   if (!hits.length && hasDate) {
-    hits = state.visits.filter(v => matchVisitQuery(v, q));
+    hits = state.visits.filter(v => strictSiteNameMatches(q, v.n, v.a));
   }
   return hits.sort((a, b) => b.d.localeCompare(a.d) || b.id - a.id);
 }
@@ -7226,35 +7510,15 @@ function computeDynamicReconcile(A, ymFilter) {
     return ds.d <= todayIso;
   }).sort((a, b) => b.d.localeCompare(a.d));
 
-  const stopWords = new Set(['nha', 'hang', 'khach', 'san', 'cua', 'toa', 'van', 'phong', 'cong', 'ty', 'tnhh', 'co', 'so', 'ha', 'noi', 'pho', 'phuong', 'quan', 'duong', 'tang', 'hn', 'hni', 'cafe', 'coffee', 'tra', 'sua']);
-
-  const siteMatchesVisit = (rawLoc, v) => {
-    const cn = cleanSchedSiteName(rawLoc);
-    if (!cn || !v) return false;
-    const qn = normSiteTokensForMatch(cn);
-    const vn = normSiteTokensForMatch(v.n || '');
-    const va = normSiteTokensForMatch((v.n || '') + ' ' + (v.a || ''));
-    if (!qn || !vn) return false;
-    if (vn === qn || vn.includes(qn) || qn.includes(vn) || va.includes(qn)) return true;
-    const qTokens = qn.split(' ').filter(w => w.length >= 2 && !stopWords.has(w));
-    const vTokens = vn.split(' ').filter(w => w.length >= 2 && !stopWords.has(w));
-    if (qTokens.length > 0) {
-      const hitInVa = qTokens.filter(t => va.includes(t)).length;
-      if (hitInVa / qTokens.length >= 0.65) return true;
-    }
-    if (vTokens.length > 0) {
-      const hitInQ = vTokens.filter(t => qn.includes(t)).length;
-      if (hitInQ / vTokens.length >= 0.7) return true;
-    }
-    return false;
-  };
-
   days.forEach(ds => {
     const vs = ds.visits || [];
+    const dayPdfs = getDrivePdfsForDate(ds.d);
     const matchSiteInVisits = (rawLoc, shiftCode) => {
       const cn = cleanSchedSiteName(rawLoc);
       if (!cn) return true;
-      return vs.some(v => (!shiftCode || v.s === shiftCode) && siteMatchesVisit(rawLoc, v));
+      if (vs.some(v => (!shiftCode || v.s === shiftCode) && strictSiteNameMatches(cn, v.n, v.a))) return true;
+      if (dayPdfs.some(pf => strictSiteNameMatches(cn, pf.site, ''))) return true;
+      return false;
     };
 
     const checkList = (rawStr, sCode) => {
@@ -9795,6 +10059,7 @@ function saveAiChatHistory() {
         };
         if (m.isWelcome) out.isWelcome = true;
         if (m.mapUrl) out.mapUrl = m.mapUrl;
+        if (Array.isArray(m.routeLinks) && m.routeLinks.length) out.routeLinks = m.routeLinks.slice(0, 4);
         if (m.pdfVisitId) out.pdfVisitId = m.pdfVisitId;
         if (m.recId) out.recId = m.recId;
         if (Array.isArray(m.schedImgs) && m.schedImgs.length) out.schedImgs = m.schedImgs.slice(0, 6);
@@ -10329,6 +10594,17 @@ function renderAiAgentModal() {
         <a class="btn btn-teal btn-sm" data-native-map="${isAndDirect ? '1' : '0'}" style="text-decoration:none;flex:1" href="${esc(navHref)}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'}>${btnLabel}</a>
         ${geoHref ? `<a class="btn btn-outline btn-sm" data-native-map="1" style="text-decoration:none" href="${esc(geoHref)}" title="Xem điểm trên ứng dụng Google Maps">📍 Xem ghim</a>` : ''}
       </div>`;
+    }
+    if (Array.isArray(m.routeLinks) && m.routeLinks.length) {
+      const uaNow2 = navigator.userAgent || '';
+      const isAndDirect2 = /Android/i.test(uaNow2) && !isAndroidWebView();
+      extra += `<div style="margin-top:6px;display:flex;flex-direction:column;gap:5px">` +
+        m.routeLinks.map(rl => {
+          if (!rl || !rl.url) return '';
+          const href2 = isAndDirect2 ? buildAndroidMapsIntent(rl.url) : rl.url;
+          const cls2 = rl.shift === 'nt' ? 'btn-navy' : 'btn-teal';
+          return `<a class="btn ${cls2} btn-sm" data-native-map="${isAndDirect2 ? '1' : '0'}" style="text-decoration:none;width:100%" href="${esc(href2)}" ${isAndDirect2 ? '' : 'onclick="return openMapSmart(this.href)"'}>${esc(rl.label || '🗺️ Mở tuyến trên App Maps')}</a>`;
+        }).join('') + `</div>`;
     }
     if (m.pdfVisitId) {
       const pv = state.visits.find(x => x.id === m.pdfVisitId);
@@ -11341,10 +11617,9 @@ async function planSmartRouteForDay(dateIso, field, opts) {
   const d = (dateIso && /^\d{4}-\d{2}-\d{2}$/.test(dateIso)) ? dateIso : getTodayISO();
   const sc = state.schedules.find(x => x.d === d);
   if (!sc) return null;
-  const f = (field === 'nt' || field === 'all') ? field : 'dt';
-  const locs = (f === 'all')
-    ? splitLocations(sc.dt).concat(splitLocations(sc.nt)).filter(cleanSchedSiteName)
-    : splitLocations(sc[f]).filter(cleanSchedSiteName);
+  // TUYỆT ĐỐI KHÔNG gộp ca ngày + ca tối chạy 1 mạch! Chỉ tính độc lập từng ca (dt hoặc nt).
+  const f = (field === 'nt') ? 'nt' : 'dt';
+  const locs = splitLocations(sc[f]).filter(cleanSchedSiteName);
   if (!locs.length) return { d, field: f, items: [], totalKm: 0, totalTravelMin: 0 };
 
   const home = getHomeCfg();
@@ -11466,6 +11741,25 @@ async function planSmartRouteForDay(dateIso, field, opts) {
   };
 }
 
+async function planSplitShiftRoutesForDay(dateIso, shiftReq, opts) {
+  const d = (dateIso && /^\d{4}-\d{2}-\d{2}$/.test(dateIso)) ? dateIso : getTodayISO();
+  const sc = state.schedules.find(x => x.d === d);
+  if (!sc) return { d, sc: null, dayPlan: null, nightPlan: null };
+  const req = String(shiftReq || 'all').toLowerCase();
+  const wantDay = (req === 'dt' || req === 'all' || req === '');
+  const wantNight = (req === 'nt' || req === 'all' || req === '');
+  const dayPlan = wantDay ? await planSmartRouteForDay(d, 'dt', opts) : null;
+  const nightPlan = wantNight ? await planSmartRouteForDay(d, 'nt', opts) : null;
+  if (dayPlan && dayPlan.items.length) saveAiRoutePlan(d, 'dt', dayPlan);
+  if (nightPlan && nightPlan.items.length) saveAiRoutePlan(d, 'nt', nightPlan);
+  return {
+    d,
+    sc,
+    dayPlan: (dayPlan && dayPlan.items.length) ? dayPlan : null,
+    nightPlan: (nightPlan && nightPlan.items.length) ? nightPlan : null
+  };
+}
+
 function executeAiAction(action, data) {
   if (action === 'REMEMBER_FACT') {
     const factTxt = String((data && (data.fact || data.text || data.note)) || '').trim();
@@ -11499,9 +11793,9 @@ function executeAiAction(action, data) {
     const dayL = splitLocations(s.dt).filter(cleanSchedSiteName);
     const nightL = splitLocations(s.nt).filter(cleanSchedSiteName);
     let orderedStops = [];
-    if (shReq === 'dt') orderedStops = getTodayOrderedStops(d, dayL, 'dt').items;
-    else if (shReq === 'nt') orderedStops = getTodayOrderedStops(d, nightL, 'nt').items;
-    else orderedStops = getTodayOrderedStops(d, dayL, 'dt').items.concat(getTodayOrderedStops(d, nightL, 'nt').items);
+    if (shReq === 'nt') orderedStops = getTodayOrderedStops(d, nightL, 'nt').items;
+    else if (dayL.length) orderedStops = getTodayOrderedStops(d, dayL, 'dt').items;
+    else orderedStops = getTodayOrderedStops(d, nightL, 'nt').items;
     if (!orderedStops.length) return { feedback: 'Ca này chưa có điểm nào.', mapUrl: '' };
     const home = getHomeCfg();
     const hasHome = !!(home.addr && home.addr.trim());
@@ -12722,14 +13016,14 @@ const AI_TOOL_DECLARATIONS = [
   },
   {
     name: 'plan_route',
-    description: 'Tính lộ trình xe máy ngắn nhất có xét giờ hẹn cứng và km thực tế cho một ngày.',
+    description: 'Tính lộ trình xe máy ngắn nhất (có xét giờ hẹn cứng và km thực tế) và LUÔN TÁCH RIÊNG Tuyến Ca ngày và Tuyến Ca tối thành 2 chuyến độc lập (không bao giờ gộp chạy 1 mạch từ sáng đến tối).',
     parameters: {
       type: 'OBJECT',
       properties: {
         date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
-        shift: { type: 'STRING', description: 'dt, nt hoặc all' },
+        shift: { type: 'STRING', description: 'dt (chỉ ca ngày), nt (chỉ ca tối), hoặc all (tính cả 2 ca nhưng tách riêng 2 tuyến độc lập)' },
         origin: { type: 'STRING', description: 'Điểm xuất phát (vd "nhà" hoặc địa chỉ cụ thể)' },
-        returnHome: { type: 'BOOLEAN', description: 'true nếu kết thúc về nhà' }
+        returnHome: { type: 'BOOLEAN', description: 'true nếu mỗi ca kết thúc về nhà' }
       }
     }
   },
@@ -12759,12 +13053,12 @@ const AI_TOOL_DECLARATIONS = [
   },
   {
     name: 'open_route',
-    description: 'Tạo nút mở toàn bộ tuyến đường nhiều điểm trên App Google Maps.',
+    description: 'Tạo nút mở tuyến đường trên App Google Maps (tách riêng nút Tuyến Ca ngày và nút Tuyến Ca tối, không gộp 2 ca vào 1 đường đi).',
     parameters: {
       type: 'OBJECT',
       properties: {
         date: { type: 'STRING' },
-        shift: { type: 'STRING', description: 'dt, nt hoặc all' }
+        shift: { type: 'STRING', description: 'dt (ca ngày), nt (ca tối), hoặc all (trả về 2 nút riêng cho ca ngày & ca tối)' }
       }
     }
   },
@@ -12900,7 +13194,7 @@ const AI_TOOL_DECLARATIONS = [
   }
 ];
 
-function runAiToolCall(name, args, uiAttachments) {
+async function runAiToolCall(name, args, uiAttachments) {
   args = (args && typeof args === 'object') ? args : {};
   const A = computeAnalytics();
 
@@ -12920,7 +13214,10 @@ function runAiToolCall(name, args, uiAttachments) {
     if (dTo) list = list.filter(v => v.d <= dTo);
     if (ym) list = list.filter(v => (v.d || '').startsWith(ym));
     if (shiftQ === 'N' || shiftQ === 'T') list = list.filter(v => v.s === shiftQ);
-    if (siteQ) list = list.filter(v => matchVisitQuery(v, siteQ));
+    if (siteQ) {
+      const strictList = list.filter(v => strictSiteNameMatches(siteQ, v.n, v.a));
+      list = strictList.length ? strictList : (extractKnownBrand(normSiteTokensForMatch(siteQ)) ? [] : list.filter(v => matchVisitQuery(v, siteQ)));
+    }
     if (chemCd) list = list.filter(v => v.c && Number(v.c[chemCd.key]) > 0);
 
     list.sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')) || (Number(b.id) - Number(a.id)));
@@ -13412,6 +13709,123 @@ function runAiToolCall(name, args, uiAttachments) {
     return { ok: false, error: r.feedback || 'Không tìm thấy khuyến nghị để sửa.' };
   }
 
+  if (name === 'plan_route') {
+    const d = (args.date && /^\d{4}-\d{2}-\d{2}$/.test(normDateISO(args.date))) ? normDateISO(args.date) : getTodayISO();
+    const sc = state.schedules.find(x => x.d === d);
+    if (!sc) return { ok: false, error: `Ngày ${fmtDate(d)} chưa có lịch phân công nào.` };
+
+    const shiftReq = String(args.shift || 'all').toLowerCase();
+    const home = getHomeCfg();
+    const hasHomeAddr = !!(home.addr && home.addr.trim());
+    const rawOrigin = String(args.origin || '').trim();
+    const useCustomOrigin = rawOrigin && !/^(gps|hiện tại|hien tai)$/i.test(rawOrigin);
+    const returnHomeFlag = args.returnHome !== false;
+
+    let originCoord = home.coord;
+    let originLabel = hasHomeAddr ? home.addr : 'Vị trí xuất phát (Nhà)';
+    let originQuery = hasHomeAddr ? home.addr : '';
+
+    if (useCustomOrigin && !/^(nhà|nha|home)$/i.test(rawOrigin)) {
+      originCoord = (await geocodeHanoiAddress(rawOrigin)) || home.coord;
+      originLabel = rawOrigin;
+      originQuery = rawOrigin;
+    }
+
+    const res = await planSplitShiftRoutesForDay(d, shiftReq, {
+      startCoord: originCoord,
+      originLabel,
+      originQuery,
+      returnHome: returnHomeFlag,
+      endCoord: returnHomeFlag ? originCoord : null,
+      endLabel: returnHomeFlag ? originLabel : '',
+      returnQuery: returnHomeFlag ? originQuery : ''
+    });
+
+    if (!res.dayPlan && !res.nightPlan) {
+      return { ok: false, error: `Ngày ${fmtDate(d)} không có điểm làm việc nào trong ca yêu cầu.` };
+    }
+
+    const fmtPlanObj = (p) => p ? {
+      stopCount: p.items.length,
+      totalKm: p.totalKm,
+      totalTravelMin: p.totalTravelMin,
+      origin: p.originLabel,
+      returnKm: p.returnKm,
+      stops: p.items.map((it, i) => ({
+        order: i + 1,
+        site: it.name,
+        raw: it.raw,
+        address: it.addr || '',
+        fixedAppointment: !!it.locked,
+        estIn: it.estIn || '',
+        estOut: it.estOut || '',
+        legKm: it.legKm
+      }))
+    } : null;
+
+    if (!Array.isArray(uiAttachments.routeLinks)) uiAttachments.routeLinks = [];
+    if (res.dayPlan && res.dayPlan.mapUrl) {
+      uiAttachments.routeLinks.push({
+        shift: 'dt',
+        label: `☀️ Mở tuyến Ca ngày trên App Maps (${res.dayPlan.items.length} điểm • ~${fmtNum(res.dayPlan.totalKm, 1)} km)`,
+        url: res.dayPlan.mapUrl
+      });
+    }
+    if (res.nightPlan && res.nightPlan.mapUrl) {
+      uiAttachments.routeLinks.push({
+        shift: 'nt',
+        label: `🌙 Mở tuyến Ca tối trên App Maps (${res.nightPlan.items.length} điểm • ~${fmtNum(res.nightPlan.totalKm, 1)} km)`,
+        url: res.nightPlan.mapUrl
+      });
+    }
+    if (ui.tab === 'overview') renderOverview(computeAnalytics());
+
+    return {
+      ok: true,
+      date: d,
+      splitByShift: true,
+      note: 'Đã tách riêng Tuyến Ca ngày và Tuyến Ca tối thành 2 chuyến độc lập (không gộp chạy 1 mạch) và cập nhật lên trang Tổng quan.',
+      dayRoute: fmtPlanObj(res.dayPlan),
+      nightRoute: fmtPlanObj(res.nightPlan)
+    };
+  }
+
+  if (name === 'open_route') {
+    const d = (args.date && /^\d{4}-\d{2}-\d{2}$/.test(normDateISO(args.date))) ? normDateISO(args.date) : getTodayISO();
+    const s = state.schedules.find(x => x.d === d);
+    if (!s) return { ok: false, error: `Ngày ${fmtDate(d)} chưa có lịch điểm nào.` };
+    const shReq = String(args.shift || 'all').toLowerCase();
+    const dayL = splitLocations(s.dt).filter(cleanSchedSiteName);
+    const nightL = splitLocations(s.nt).filter(cleanSchedSiteName);
+    const home = getHomeCfg();
+    const hasHome = !!(home.addr && home.addr.trim());
+    const mapOpts = hasHome ? { originQuery: home.addr, returnQuery: home.addr } : {};
+
+    if (!Array.isArray(uiAttachments.routeLinks)) uiAttachments.routeLinks = [];
+    const built = [];
+    if ((shReq === 'dt' || shReq === 'all') && dayL.length) {
+      const dp = getTodayOrderedStops(d, dayL, 'dt');
+      const u = buildMultiStopMapsUrl(dp.items, mapOpts);
+      if (u) {
+        uiAttachments.routeLinks.push({ shift: 'dt', label: `☀️ Mở tuyến Ca ngày trên App Maps (${dp.items.length} điểm)`, url: u });
+        built.push(`Ca ngày (${dp.items.length} điểm)`);
+      }
+    }
+    if ((shReq === 'nt' || shReq === 'all') && nightL.length) {
+      const np = getTodayOrderedStops(d, nightL, 'nt');
+      const u = buildMultiStopMapsUrl(np.items, mapOpts);
+      if (u) {
+        uiAttachments.routeLinks.push({ shift: 'nt', label: `🌙 Mở tuyến Ca tối trên App Maps (${np.items.length} điểm)`, url: u });
+        built.push(`Ca tối (${np.items.length} điểm)`);
+      }
+    }
+    if (!built.length) return { ok: false, error: `Ngày ${fmtDate(d)} chưa có điểm nào trong ca yêu cầu.` };
+    return {
+      ok: true,
+      message: `Đã tạo nút mở Google Maps tách riêng cho: ${built.join(' và ')} (không gộp chung 2 ca).`
+    };
+  }
+
   if (name === 'open_customer_profile') {
     const d = buildCustomerDossierData(args.site || '');
     if (!d) return { ok: false, error: 'Không tìm thấy cơ sở.' };
@@ -13482,6 +13896,7 @@ function buildCompactAiSystemPrompt() {
     '   - Nếu người dùng muốn xóa 1 khuyến nghị theo mô tả mà chưa rõ #id, hãy gọi `query_recs` trước rồi mới gọi `delete_rec` với đúng #id.',
     '3. NGẮN GỌN, TỰ NHIÊN, ĐỌC ĐƯỢC BẰNG GIỌNG NÓI: Trả lời tiếng Việt ngắn gọn, rõ số liệu (chính xác theo số code tính trả về). KHÔNG in JSON thô. Liều pha hóa chất phải bám sát nhãn sản phẩm.',
     '4. CẬP NHẬT DRIVE: Khi Vinh nói "đã tải ảnh và PDF", "đổi tên đồng bộ" -> gọi `sync_rename_drive`; "quét ảnh lịch" / "cập nhật lịch ảnh mới nhất" -> gọi `scan_schedule_images`; "quét PDF mới" -> gọi `scan_pdfs`.',
+    '5. TÁCH RIÊNG TUYẾN CA NGÀY & CA TỐI: Vinh KHÔNG chạy 1 mạch từ sáng đến tối. Khi phân tích lộ trình/đường đi (`plan_route` hoặc `open_route`), LUÔN trình bày tách biệt rõ 2 mục: ☀️ Tuyến Ca ngày (1, 2, 3...) và 🌙 Tuyến Ca tối (1, 2...), kèm km riêng của từng ca — TUYỆT ĐỐI KHÔNG gộp điểm ca tối vào nối tiếp ca ngày.',
     '',
     '=== TRÍ NHỚ DÀI HẠN CỦA VINH ===',
     memLines,
@@ -13552,7 +13967,7 @@ async function sendAiPrompt(userText, audio) {
     const systemText = buildCompactAiSystemPrompt();
     const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
 
-    const uiAttachments = { mapUrl: '', pdfVisitId: null, recId: null, confirmId: '', undoId: '', customerSite: '', leftModal: false };
+    const uiAttachments = { mapUrl: '', routeLinks: [], pdfVisitId: null, recId: null, confirmId: '', undoId: '', customerSite: '', leftModal: false };
     const executedToolsLog = [];
     const executedActionNames = [];
     let finalReply = '';
@@ -13611,7 +14026,7 @@ async function sendAiPrompt(userText, audio) {
 
         let toolResult;
         try {
-          toolResult = runAiToolCall(tName, tArgs, uiAttachments);
+          toolResult = await runAiToolCall(tName, tArgs, uiAttachments);
         } catch (toolErr) {
           toolResult = { ok: false, error: String(toolErr && toolErr.message ? toolErr.message : toolErr) };
         }
@@ -13644,6 +14059,7 @@ async function sendAiPrompt(userText, audio) {
       role: 'bot',
       text: finalReply,
       mapUrl: uiAttachments.mapUrl || '',
+      routeLinks: Array.isArray(uiAttachments.routeLinks) ? uiAttachments.routeLinks : [],
       pdfVisitId: uiAttachments.pdfVisitId || null,
       recId: uiAttachments.recId || null,
       confirmId: uiAttachments.confirmId || '',
