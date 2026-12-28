@@ -1530,14 +1530,94 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
 [data-theme="dark"] .lot-mini-btn.del-backup { background: #450A0A; border-color: #991B1B; color: #FCA5A5; }
 [data-theme="dark"] .lot-cur-box { background: #0F1A2C; border-color: #243249; color: var(--text); }
 
+
+/* === v82: TRÌNH XEM 3D SẢN PHẨM (.GLB) === */
+.chem-name-3d-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--navy);
+  text-align: left;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.chem-name-3d-btn:hover, .chem-name-3d-btn:active {
+  color: var(--steel);
+  text-decoration: underline;
+}
+.chem-3d-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: #CCFBF1;
+  color: #0F766E;
+  border: 1px solid #5EEAD4;
+  text-decoration: none !important;
+}
+.chem-3d-tag.empty {
+  background: #F1F5F9;
+  color: #64748B;
+  border-color: #CBD5E1;
+}
+.viewer-3d-stage {
+  width: 100%;
+  height: 330px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: radial-gradient(circle at center, #1E293B 0%, #0B1220 78%);
+  position: relative;
+  margin-bottom: 10px;
+}
+.viewer-3d-stage model-viewer {
+  width: 100%;
+  height: 100%;
+  display: block;
+  --poster-color: transparent;
+}
+.viewer-3d-empty {
+  width: 100%;
+  padding: 22px 14px;
+  border-radius: 12px;
+  border: 1.5px dashed #94A3B8;
+  background: #F8FAFC;
+  text-align: center;
+  margin-bottom: 10px;
+}
+.chem-spec-card {
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.chem-spec-card div { margin-bottom: 3px; }
+.chem-spec-card div:last-child { margin-bottom: 0; }
+[data-theme="dark"] .chem-3d-tag { background: #0B2E2B; color: #5EEAD4; border-color: #0F766E; }
+[data-theme="dark"] .chem-3d-tag.empty { background: #1E293B; color: #94A3B8; border-color: #334155; }
+[data-theme="dark"] .viewer-3d-empty { background: #0F1A2C; border-color: #334155; color: var(--text); }
+[data-theme="dark"] .chem-spec-card { background: #0F1A2C; border-color: #243249; color: var(--text); }
 </style>
+<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 </head>
 <body>
 <div class="app-shell">
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v81</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v82</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -5179,6 +5259,521 @@ function removeBackupChemLot(chemKey, idx) {
   showToast(`Đã xóa lô dự phòng ${removed}`);
 }
 
+
+// ==================================================================
+// TRÌNH XEM 3D SẢN PHẨM (.GLB) — LƯU OFFLINE INDEXEDDB + TỰ ĐỌC ./3D/
+// ==================================================================
+const GLB_IDB_NAME = 'rentokil_chem_3d_models_v1';
+const GLB_IDB_STORE = 'models';
+let _localGlbMeta = {};     // { chemKey: { fileName, size, savedAt } }
+let _repoGlbMap = {};       // { chemKey: './3D/...' } discovered on GitHub Pages
+let _lastGlbBlobUrl = null;
+let _glbModalState = { key: '', autoRotate: true };
+
+const CHEM_PRODUCT_SPECS = {
+  bit: {
+    active: '4,5% Bifenthrin + 5,5% Imidacloprid',
+    target: 'Kiến, gián, muỗi, bọ chét, ruồi, rệp giường',
+    reg: 'VNDP-HC-049-01-20 • Chai 1 Lít (Ensystex USA)',
+    safety: 'Cách ly khu vực phun tối thiểu 4 tiếng; che đậy thực phẩm & rửa sạch dụng cụ trước khi dùng lại.',
+    defaultGlbs: ['./3D/Bithor_1L_3D.glb', './3D/bit.glb', './3D/BIT.glb']
+  },
+  kcs: {
+    active: 'Cypermethrin (dạng nhũ dầu EC)',
+    target: 'Gián, kiến, muỗi, ruồi, côn trùng bò & bay',
+    reg: 'Chế phẩm diệt côn trùng gia dụng & y tế',
+    safety: 'Cách ly khu vực phun tối thiểu 4 tiếng; mở thông gió kỹ trước khi hoạt động lại.',
+    defaultGlbs: ['./3D/kcs.glb', './3D/KCS.glb', './3D/Cyper_Super.glb']
+  },
+  pro: {
+    active: 'Permethrin 50EC',
+    target: 'Muỗi, ruồi, kiến, gián, côn trùng bay',
+    reg: 'Chế phẩm diệt côn trùng gia dụng & y tế',
+    safety: 'Cách ly tối thiểu 4 tiếng sau phun; tắt điều hòa trong lúc phun sương.',
+    defaultGlbs: ['./3D/pro.glb', './3D/PRO.glb', './3D/Perado.glb']
+  },
+  mxt: {
+    active: 'Bifenthrin (tồn lưu ít mùi)',
+    target: 'Kiến, gián, muỗi, bọ chét, côn trùng gây hại',
+    reg: 'Chế phẩm diệt côn trùng chuyên dụng (Ensystex)',
+    safety: 'Cách ly khu vực phun tối thiểu 4 tiếng; không lau tẩy chân tường 24–48 giờ.',
+    defaultGlbs: ['./3D/mxt.glb', './3D/MXT.glb', './3D/Maxxthor.glb']
+  },
+  opc: {
+    active: 'Emamectin Benzoate (Gel bả gián không mùi)',
+    target: 'Gián Đức, gián Mỹ tại bếp, quầy bar, khe tủ',
+    reg: 'Tuýp 30g — Syngenta',
+    safety: 'Không mùi, an toàn khu vực bếp; không lau trôi hoặc xịt thuốc khác đè lên điểm bả.',
+    defaultGlbs: ['./3D/opc.glb', './3D/OPC.glb', './3D/Optigard.glb']
+  },
+  adv: {
+    active: 'Indoxacarb 0,6% (Gel bả gián không mùi)',
+    target: 'Gián Đức, gián Mỹ, hiệu ứng lây truyền tổ',
+    reg: 'Tuýp 30g — Syngenta',
+    safety: 'Không cần cách ly; không lau rửa các điểm chấm gel trong khe tủ, gầm máy.',
+    defaultGlbs: ['./3D/adv.glb', './3D/ADV.glb', './3D/Advion.glb']
+  },
+  maa: {
+    active: 'Imidacloprid 0,03% (Gel bả kiến trong suốt)',
+    target: 'Các loài kiến ăn đường & đạm trong nhà',
+    reg: 'Tuýp 30g — Envu / Bayer',
+    safety: 'Không mùi, không cần cách ly; không xịt đè thuốc đuổi lên đường kiến đang ăn bả.',
+    defaultGlbs: ['./3D/maa.glb', './3D/MAA.glb', './3D/Maxforce_Quantum.glb']
+  },
+  rdo: {
+    active: 'Bả diệt ruồi dạng hạt dẫn dụ',
+    target: 'Ruồi nhà, ruồi xanh khu vực tập kết rác & ngoại vi',
+    reg: 'Chế phẩm diệt ruồi gia dụng & y tế',
+    safety: 'Đặt trong khay/vị trí chỉ định, tránh xa thực phẩm hở và tầm tay trẻ em.',
+    defaultGlbs: ['./3D/rdo.glb', './3D/RDO.glb', './3D/Rado.glb']
+  },
+  sts: {
+    active: 'Flocoumafen 0,005% (Viên sáp 20g)',
+    target: 'Chuột cống, chuột nhắt, chuột mái',
+    reg: 'Bả chuột viên nén — BASF',
+    safety: 'Đặt trong trạm bả có khóa an toàn; tuyệt đối không chạm tay trần hoặc mở hộp bả.',
+    defaultGlbs: ['./3D/sts.glb', './3D/STS.glb', './3D/Storm.glb']
+  },
+  tpc: {
+    active: 'Keo dính chuột siêu bám không độc',
+    target: 'Bắt dính chuột trên khay/tấm chuyên dụng',
+    reg: 'Tuýp 135g — Vật tư Rentokil',
+    safety: 'Không độc hại; nếu dính da/đồ dùng, thoa dầu ăn rồi rửa sạch bằng xà phòng.',
+    defaultGlbs: ['./3D/tpc.glb', './3D/TPC.glb', './3D/Trapcoll.glb']
+  },
+  ras: {
+    active: 'Khay nhựa ABS đặt keo bắt chuột (cỡ nhỏ)',
+    target: 'Đặt dọc chân tường, gầm tủ, góc kho hẹp',
+    reg: 'Vật tư kiểm soát chuột Rentokil',
+    safety: 'Giữ nguyên vị trí khay; báo KTV khi có chuột dính bẫy để thu gom.',
+    defaultGlbs: ['./3D/ras.glb', './3D/RAS.glb']
+  },
+  ral: {
+    active: 'Khay nhựa ABS đặt keo bắt chuột (cỡ lớn)',
+    target: 'Đặt tại kho hàng, khu kỹ thuật, lối chuột lớn qua lại',
+    reg: 'Vật tư kiểm soát chuột Rentokil',
+    safety: 'Giữ nguyên vị trí khay; tránh tầm tay trẻ nhỏ và vật nuôi.',
+    defaultGlbs: ['./3D/ral.glb', './3D/RAL.glb']
+  },
+  hoi: {
+    active: 'Bẫy keo dẫn dụ gián không hóa chất',
+    target: 'Gián Đức, gián nhỏ — giám sát mật độ tại tủ, quầy, văn phòng',
+    reg: 'Bẫy gián HoiHoi',
+    safety: 'An toàn 100%, không mùi; không tự ý bỏ bẫy để KTV theo dõi mật độ.',
+    defaultGlbs: ['./3D/hoi.glb', './3D/HOI.glb', './3D/HoiHoi.glb']
+  },
+  lmc: {
+    active: 'Tấm keo chuyên dụng cho đèn LED Lumnia Compact',
+    target: 'Thu hút & giữ ruồi, muỗi, côn trùng bay 24/24',
+    reg: 'Bảng keo đèn Rentokil Lumnia Compact',
+    safety: 'Không hóa chất; báo KTV thay khi tấm keo đầy trên 70%.',
+    defaultGlbs: ['./3D/lmc.glb', './3D/LMC.glb']
+  },
+  dcg: {
+    active: 'Tấm keo chuyên dụng cho đèn bắt côn trùng Cento',
+    target: 'Thu hút & giữ côn trùng bay khu chế biến, quầy ăn',
+    reg: 'Bảng keo đèn Cento',
+    safety: 'Không hóa chất; duy trì đèn bật 24/24 và không che khuất ánh sáng.',
+    defaultGlbs: ['./3D/dcg.glb', './3D/DCG.glb']
+  },
+  ls: {
+    active: 'Tấm keo chuyên dụng cho đèn Lumnia Slim',
+    target: 'Thu hút & giữ côn trùng bay thiết kế mỏng thẩm mỹ',
+    reg: 'Bảng keo đèn Rentokil Lumnia Slim',
+    safety: 'Không hóa chất; báo KTV thay khi đầy keo hoặc đèn nhấp nháy.',
+    defaultGlbs: ['./3D/ls.glb', './3D/LS.glb']
+  }
+};
+
+function openGlbDb() {
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error('No IndexedDB'));
+    const req = indexedDB.open(GLB_IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(GLB_IDB_STORE)) db.createObjectStore(GLB_IDB_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function saveLocalGlbModel(chemKey, file) {
+  const db = await openGlbDb();
+  const rec = {
+    blob: file,
+    fileName: file.name || (chemKey + '.glb'),
+    size: file.size || 0,
+    savedAt: Date.now()
+  };
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(GLB_IDB_STORE, 'readwrite');
+    tx.objectStore(GLB_IDB_STORE).put(rec, String(chemKey));
+    tx.oncomplete = () => {
+      _localGlbMeta[String(chemKey)] = { fileName: rec.fileName, size: rec.size, savedAt: rec.savedAt };
+      resolve(rec);
+    };
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function getLocalGlbModel(chemKey) {
+  const db = await openGlbDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(GLB_IDB_STORE, 'readonly');
+    const req = tx.objectStore(GLB_IDB_STORE).get(String(chemKey));
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function deleteLocalGlbModel(chemKey) {
+  try {
+    const db = await openGlbDb();
+    await new Promise((resolve) => {
+      const tx = db.transaction(GLB_IDB_STORE, 'readwrite');
+      tx.objectStore(GLB_IDB_STORE).delete(String(chemKey));
+      tx.oncomplete = () => { delete _localGlbMeta[String(chemKey)]; resolve(); };
+      tx.onerror = () => resolve();
+    });
+  } catch (e) {}
+}
+
+async function loadLocalGlbKeys() {
+  try {
+    const db = await openGlbDb();
+    await new Promise((resolve) => {
+      const tx = db.transaction(GLB_IDB_STORE, 'readonly');
+      const st = tx.objectStore(GLB_IDB_STORE);
+      const req = st.openCursor();
+      const map = {};
+      req.onsuccess = (ev) => {
+        const cur = ev.target.result;
+        if (cur) {
+          const val = cur.value || {};
+          map[String(cur.key)] = {
+            fileName: val.fileName || (cur.key + '.glb'),
+            size: val.size || (val.blob ? val.blob.size : 0),
+            savedAt: val.savedAt || 0
+          };
+          cur.continue();
+        } else {
+          _localGlbMeta = map;
+          resolve();
+        }
+      };
+      req.onerror = () => resolve();
+    });
+    if (ui.tab === 'chem') renderChem(computeAnalytics());
+  } catch (e) {}
+}
+
+function guessChemKeyFromGlbFilename(fname) {
+  const low = normSearch(String(fname || '').replace(/\.glb$/i, ''));
+  if (!low) return '';
+  for (const cd of CHEM_DEFS) {
+    if (low === cd.key || low === cd.code.toLowerCase()) return cd.key;
+  }
+  if (low.includes('bithor') || /\bbit\b/.test(low)) return 'bit';
+  if (low.includes('cyper') || /\bkcs\b/.test(low)) return 'kcs';
+  if (low.includes('perado') || /\bpro\b/.test(low)) return 'pro';
+  if (low.includes('maxxthor') || /\bmxt\b/.test(low)) return 'mxt';
+  if (low.includes('optigard') || /\bopc\b/.test(low)) return 'opc';
+  if (low.includes('advion') || /\badv\b/.test(low)) return 'adv';
+  if (low.includes('maxforce') || low.includes('quantum') || /\bmaa\b/.test(low)) return 'maa';
+  if (low.includes('rado') || /\brdo\b/.test(low)) return 'rdo';
+  if (low.includes('storm') || /\bsts\b/.test(low)) return 'sts';
+  if (low.includes('trapcoll') || low.includes('keo_chuot') || /\btpc\b/.test(low)) return 'tpc';
+  if (low.includes('khay_nho') || /\bras\b/.test(low)) return 'ras';
+  if (low.includes('khay_lon') || /\bral\b/.test(low)) return 'ral';
+  if (low.includes('hoihoi') || /\bhoi\b/.test(low)) return 'hoi';
+  if (low.includes('compact') || /\blmc\b/.test(low)) return 'lmc';
+  if (low.includes('cento') || /\bdcg\b/.test(low)) return 'dcg';
+  if (low.includes('slim') || /\bls[12]?\b/.test(low)) return 'ls';
+  return '';
+}
+
+async function discoverRepo3dModels() {
+  if (!navigator.onLine || location.protocol === 'file:' || location.protocol === 'content:') return;
+  try {
+    const gh = getQrGithubCfg();
+    if (!gh.owner || !gh.repo) return;
+    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(gh.owner)}/${encodeURIComponent(gh.repo)}/contents/3D?ref=${encodeURIComponent(gh.branch || 'main')}`;
+    const res = await fetch(apiUrl, { cache: 'no-store' });
+    if (!res.ok) return;
+    const arr = await res.json();
+    if (!Array.isArray(arr)) return;
+    const found = {};
+    arr.forEach(item => {
+      if (!item || item.type !== 'file' || !/\.glb$/i.test(item.name || '')) return;
+      const k = guessChemKeyFromGlbFilename(item.name);
+      if (k && !found[k]) found[k] = './3D/' + encodeURIComponent(item.name);
+    });
+    _repoGlbMap = found;
+    if (ui.tab === 'chem') renderChem(computeAnalytics());
+  } catch (e) {}
+}
+
+async function probeDefaultRepoGlb(chemKey) {
+  if (_repoGlbMap[chemKey]) return _repoGlbMap[chemKey];
+  if (!navigator.onLine || location.protocol === 'file:' || location.protocol === 'content:') return '';
+  const spec = CHEM_PRODUCT_SPECS[chemKey];
+  const candidates = (spec && spec.defaultGlbs) ? spec.defaultGlbs : [`./3D/${chemKey}.glb`];
+  for (const url of candidates) {
+    try {
+      const res = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+      if (res.ok) {
+        _repoGlbMap[chemKey] = url;
+        return url;
+      }
+    } catch (e) {}
+  }
+  return '';
+}
+
+function hasAnyGlbForChem(chemKey) {
+  return !!(_localGlbMeta[String(chemKey)] || _repoGlbMap[String(chemKey)]);
+}
+
+function revokeLastGlbBlobUrl() {
+  if (_lastGlbBlobUrl) {
+    try { URL.revokeObjectURL(_lastGlbBlobUrl); } catch (_) {}
+    _lastGlbBlobUrl = null;
+  }
+}
+
+function fmtFileSizeKb(bytes) {
+  const b = Number(bytes) || 0;
+  if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(2) + ' MB';
+  if (b > 0) return Math.round(b / 1024) + ' KB';
+  return '';
+}
+
+function openAddGlbModal(presetKey) {
+  const key = presetKey || 'bit';
+  const opts = CHEM_DEFS.map(cd => {
+    const tag = hasAnyGlbForChem(cd.key) ? ' ✓ đã có 3D' : '';
+    return `<option value="${cd.key}" ${cd.key === key ? 'selected' : ''}>${esc(cd.short)} (${cd.code})${tag}</option>`;
+  }).join('');
+
+  openModal(`
+    <h3 style="margin:0 0 8px;color:var(--navy)">🧊 Thêm file 3D (.glb) cho sản phẩm</h3>
+    <div class="muted" style="margin-bottom:10px">
+      Chọn sản phẩm rồi nạp file đuôi <strong>.glb</strong> từ điện thoại. File được lưu thẳng offline trên máy — bấm vào tên hóa chất là xoay 360° cho khách xem ngay!
+    </div>
+    <div class="field">
+      <label>Chọn sản phẩm hóa chất / vật tư</label>
+      <select id="glb-target-key">${opts}</select>
+    </div>
+    <div class="field">
+      <label>Chọn file mô hình 3D (đuôi .glb)</label>
+      <input type="file" id="glb-file-input" accept=".glb,model/gltf-binary,application/octet-stream" style="padding:7px" onchange="onGlbFilePickedInModal(this)">
+    </div>
+    <div id="glb-pick-info" class="muted" style="margin-bottom:10px"></div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-teal" style="flex:1" onclick="confirmSaveGlbFromModal()">💾 Lưu &amp; Xem 3D ngay</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
+    </div>
+  `);
+}
+
+function onGlbFilePickedInModal(inp) {
+  const file = inp && inp.files && inp.files[0];
+  const infoEl = document.getElementById('glb-pick-info');
+  if (!file) { if (infoEl) infoEl.textContent = ''; return; }
+  const isGlb = /\.glb$/i.test(file.name || '');
+  const guessed = guessChemKeyFromGlbFilename(file.name);
+  const sel = document.getElementById('glb-target-key');
+  if (guessed && sel) sel.value = guessed;
+  if (infoEl) {
+    if (!isGlb) {
+      infoEl.innerHTML = `<span style="color:#DC2626;font-weight:700">⚠️ File "${esc(file.name)}" không có đuôi .glb — vui lòng chọn đúng file đuôi .glb!</span>`;
+    } else {
+      const cd = CHEM_DEFS.find(c => c.key === (sel ? sel.value : guessed));
+      infoEl.innerHTML = `<span style="color:#065F46;font-weight:700">✓ Đã chọn: ${esc(file.name)} (${fmtFileSizeKb(file.size)})${cd ? ' → gắn vào ' + esc(cd.short) : ''}</span>`;
+    }
+  }
+}
+
+async function confirmSaveGlbFromModal() {
+  const sel = document.getElementById('glb-target-key');
+  const inp = document.getElementById('glb-file-input');
+  const key = sel ? sel.value : '';
+  const file = inp && inp.files && inp.files[0];
+  if (!key) return showToast('Vui lòng chọn sản phẩm');
+  if (!file) return showToast('Vui lòng chọn file .glb từ máy');
+  if (!/\.glb$/i.test(file.name || '')) return showToast('Chỉ hỗ trợ file mô hình 3D đuôi .glb');
+  try {
+    await saveLocalGlbModel(key, file);
+    showToast('Đã lưu mô hình 3D offline!');
+    if (ui.tab === 'chem') renderChem(computeAnalytics());
+    openChem3dModal(key);
+  } catch (e) {
+    showToast('Không lưu được file 3D (file quá lớn hoặc hết bộ nhớ trình duyệt)');
+  }
+}
+
+function triggerQuickAttachGlb(chemKey) {
+  let inp = document.getElementById('hidden-glb-picker');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.type = 'file';
+    inp.id = 'hidden-glb-picker';
+    inp.accept = '.glb,model/gltf-binary,application/octet-stream';
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+  }
+  inp.value = '';
+  inp.onchange = async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    if (!/\.glb$/i.test(file.name || '')) {
+      return showToast('Vui lòng chọn đúng file 3D đuôi .glb');
+    }
+    try {
+      await saveLocalGlbModel(chemKey, file);
+      showToast('Đã gắn file 3D: ' + file.name);
+      if (ui.tab === 'chem') renderChem(computeAnalytics());
+      openChem3dModal(chemKey);
+    } catch (e) {
+      showToast('Lỗi lưu file 3D trên máy');
+    }
+  };
+  inp.click();
+}
+
+function toggleChem3dRotate() {
+  const mv = document.getElementById('chem3dModelViewer');
+  const btn = document.getElementById('chem3dRotBtn');
+  if (!mv) return;
+  _glbModalState.autoRotate = !_glbModalState.autoRotate;
+  if (_glbModalState.autoRotate) {
+    mv.setAttribute('auto-rotate', '');
+    if (btn) btn.textContent = '⏸ Dừng xoay';
+  } else {
+    mv.removeAttribute('auto-rotate');
+    if (btn) btn.textContent = '▶ Tự xoay';
+  }
+}
+
+function resetChem3dCamera() {
+  const mv = document.getElementById('chem3dModelViewer');
+  if (!mv) return;
+  mv.cameraOrbit = '0deg 82deg 115%';
+  if (typeof mv.resetTurntableRotation === 'function') {
+    try { mv.resetTurntableRotation(0); } catch (_) {}
+  }
+}
+
+async function openChem3dModal(chemKey) {
+  const cd = CHEM_DEFS.find(c => c.key === chemKey);
+  if (!cd) return;
+  revokeLastGlbBlobUrl();
+  _glbModalState = { key: chemKey, autoRotate: true };
+
+  const spec = CHEM_PRODUCT_SPECS[chemKey] || {};
+  const activeLot = getActiveChemLot(chemKey);
+  const backups = getChemLotList(chemKey).slice(1);
+
+  let modelSrc = '';
+  let sourceLabel = '';
+  let isLocal = false;
+
+  try {
+    const localRec = await getLocalGlbModel(chemKey);
+    if (localRec && localRec.blob) {
+      _lastGlbBlobUrl = URL.createObjectURL(localRec.blob);
+      modelSrc = _lastGlbBlobUrl;
+      isLocal = true;
+      sourceLabel = `Đã lưu trên máy • ${localRec.fileName} (${fmtFileSizeKb(localRec.size || localRec.blob.size)})`;
+    }
+  } catch (e) {}
+
+  if (!modelSrc) {
+    const repoUrl = await probeDefaultRepoGlb(chemKey);
+    if (repoUrl) {
+      modelSrc = repoUrl;
+      sourceLabel = `Từ thư mục 3D trên GitHub (${repoUrl.replace('./3D/', '')})`;
+    }
+  }
+
+  const specHtml = `
+    <div class="chem-spec-card">
+      <div><strong>Tên sản phẩm:</strong> ${esc(cd.name)} (${esc(cd.code)})</div>
+      ${spec.active ? `<div><strong>Hoạt chất / Thành phần:</strong> ${esc(spec.active)}</div>` : ''}
+      ${spec.target ? `<div><strong>Công dụng:</strong> ${esc(spec.target)}</div>` : ''}
+      ${spec.reg ? `<div><strong>Quy cách / ĐK:</strong> ${esc(spec.reg)}</div>` : ''}
+      ${activeLot ? `<div><strong>Số lô đang dùng:</strong> <span class="lot-pill active-lot">${esc(activeLot)}</span>${backups.length ? ` <span class="muted">(Dự phòng: ${esc(backups.join(', '))})</span>` : ''}</div>` : ''}
+      ${spec.safety ? `<div style="color:#B45309;font-weight:700;margin-top:4px">⚠️ Lưu ý an toàn: ${esc(spec.safety)}</div>` : ''}
+    </div>
+  `;
+
+  if (modelSrc) {
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px">
+        <div>
+          <h3 style="margin:0;color:var(--navy);font-size:15px">🧊 ${esc(cd.short)} — Xem 3D</h3>
+          <div class="muted">${esc(sourceLabel)}</div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+      </div>
+      <div class="viewer-3d-stage">
+        <model-viewer
+          id="chem3dModelViewer"
+          src="${esc(modelSrc)}"
+          alt="Mô hình 3D ${esc(cd.name)}"
+          camera-controls
+          auto-rotate
+          auto-rotate-delay="1200"
+          touch-action="pan-y"
+          shadow-intensity="0.8"
+          exposure="1.08"
+          environment-image="neutral"
+          camera-orbit="0deg 82deg 115%">
+        </model-viewer>
+      </div>
+      <div class="muted" style="text-align:center;margin:-4px 0 8px">Vuốt 1 ngón để xoay 360° • Chụm 2 ngón để phóng to xem chữ trên nhãn</div>
+      <div class="btn-row" style="margin-bottom:10px">
+        <button type="button" class="btn btn-outline btn-sm" id="chem3dRotBtn" style="flex:1" onclick="toggleChem3dRotate()">⏸ Dừng xoay</button>
+        <button type="button" class="btn btn-outline btn-sm" style="flex:1" onclick="resetChem3dCamera()">↺ Góc chính diện</button>
+      </div>
+      ${specHtml}
+      <div class="btn-row">
+        <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="triggerQuickAttachGlb('${esc(chemKey)}')">🔄 Đổi file .glb</button>
+        ${isLocal ? `<button type="button" class="btn btn-danger btn-sm" onclick="removeChemGlb('${esc(chemKey)}')">Xóa 3D</button>` : ''}
+        <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="closeModal()">Đóng</button>
+      </div>
+    `);
+  } else {
+    openModal(`
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
+        <div>
+          <h3 style="margin:0;color:var(--navy);font-size:15px">🧊 ${esc(cd.short)}</h3>
+          <div class="muted">${esc(cd.name)}</div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+      </div>
+      <div class="viewer-3d-empty">
+        <div style="font-size:32px;margin-bottom:6px">🧊</div>
+        <div style="font-weight:700;color:var(--navy);margin-bottom:4px">Sản phẩm này chưa có mô hình 3D (.glb)</div>
+        <div class="muted" style="margin-bottom:12px">Chọn file đuôi <strong>.glb</strong> từ điện thoại để lưu offline, hoặc up lên thư mục <code>3D/${esc(chemKey)}.glb</code> trên GitHub.</div>
+        <button type="button" class="btn btn-teal btn-sm" onclick="triggerQuickAttachGlb('${esc(chemKey)}')">➕ Thêm file .glb cho ${esc(cd.short)}</button>
+      </div>
+      ${specHtml}
+      <button type="button" class="btn btn-outline btn-block" onclick="closeModal()">Đóng</button>
+    `);
+  }
+}
+
+async function removeChemGlb(chemKey) {
+  if (!confirm('Xóa mô hình 3D (.glb) đã lưu trên máy cho sản phẩm này?')) return;
+  revokeLastGlbBlobUrl();
+  await deleteLocalGlbModel(chemKey);
+  showToast('Đã xóa file 3D khỏi máy');
+  if (ui.tab === 'chem') renderChem(computeAnalytics());
+  openChem3dModal(chemKey);
+}
+
 function buildInvTableCard(title, badgeText, badgeCls, items, A) {
   return `
     <div class="card">
@@ -5234,8 +5829,9 @@ function buildInvTableCard(title, badgeText, badgeCls, items, A) {
                 lotHtml = `<div class="lot-line"><button type="button" class="lot-mini-btn" onclick="openChemScanModal('${cd.key}')">📷 Quét / nhập số lô</button></div>`;
               }
 
+              const has3d = hasAnyGlbForChem(cd.key);
               return `<tr>
-                <td><strong>${esc(cd.short)}</strong><div class="muted">${esc(sub)}</div>${lotHtml}</td>
+                <td><button type="button" class="chem-name-3d-btn" onclick="openChem3dModal('${cd.key}')" title="Chạm để xem mô hình 3D &amp; thông tin cho khách hàng"><span>${esc(cd.short)}</span><span class="chem-3d-tag ${has3d ? '' : 'empty'}">${has3d ? '🧊 3D' : '🧊'}</span></button><div class="muted">${esc(sub)}</div>${lotHtml}</td>
                 <td class="num"><input type="number" class="inv-input" value="${inp}" onchange="updateInv('${cd.key}', this.value)" aria-label="Tổng nhập ${esc(cd.short)}"></td>
                 <td class="num"><strong>${fmtNum(used)}</strong></td>
                 <td class="num ${rem < 0 ? 'neg' : (rem > 0 ? 'pos' : '')}">${fmtNum(rem)}</td>
@@ -5260,11 +5856,19 @@ function renderChem(A) {
     cards += buildInvTableCard('2. Vật tư khác (Keo chuột, Khay bẫy, Bảng keo đèn)', `${supplyItems.length} loại`, 'b-teal', supplyItems, A);
   }
 
+  const total3dCount = CHEM_DEFS.filter(c => hasAnyGlbForChem(c.key)).length;
   document.getElementById('tab-chem').innerHTML = `
     <div class="subtabs three">
       <button class="subtab ${ui.chemFilter==='all'?'active':''}" onclick="ui.chemFilter='all';renderChem(computeAnalytics())">Tất cả (16)</button>
       <button class="subtab ${ui.chemFilter==='chem'?'active':''}" onclick="ui.chemFilter='chem';renderChem(computeAnalytics())">Hóa chất (9)</button>
       <button class="subtab ${ui.chemFilter==='supply'?'active':''}" onclick="ui.chemFilter='supply';renderChem(computeAnalytics())">Vật tư khác (7)</button>
+    </div>
+    <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div style="font-size:12px;color:var(--navy);line-height:1.35">
+        <strong>🧊 Xem 3D sản phẩm (${total3dCount}/16)</strong><br>
+        <span class="muted">Chạm vào tên sản phẩm để xoay 360° cho khách xem</span>
+      </div>
+      <button type="button" class="btn btn-teal btn-sm" style="white-space:nowrap" onclick="openAddGlbModal()">+ Thêm file .glb</button>
     </div>
     <div class="muted" style="margin:-4px 2px 10px">
       Chạm <strong>+ 📷</strong> dưới từng hóa chất để quét thêm lô dự phòng; bấm <strong>✓ Hết chai</strong> để tự chuyển sang lô mới.
@@ -6616,6 +7220,7 @@ function openModal(html) {
 }
 function closeModal() {
   stopAiVoiceRecognition();
+  revokeLastGlbBlobUrl();
   document.getElementById('modalBackdrop').classList.remove('open');
 }
 function updateQrResultsDom() {
@@ -11063,11 +11668,13 @@ renderCurrent();
 loadLocalPdfKeys();
 loadLocalPkPhotoKeys();
 loadLocalLotPhotoKeys();
+loadLocalGlbKeys();
 
 window.addEventListener('load', () => {
   setTimeout(() => {
     syncFromGoogleSheets(false);
     syncQrCatalog(false).then(() => refreshQrOfflineCount());
+    discoverRepo3dModels();
     if (getExtraSheetsRaw().trim()) fetchExtraSheetsForAi(false);
   }, 350);
 });
