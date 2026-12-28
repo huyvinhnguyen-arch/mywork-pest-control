@@ -1531,7 +1531,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
 [data-theme="dark"] .lot-cur-box { background: #0F1A2C; border-color: #243249; color: var(--text); }
 
 
-/* === v82: TRÌNH XEM 3D SẢN PHẨM (.GLB) === */
+/* === v83: TRÌNH XEM 3D SẢN PHẨM (.GLB) === */
 .chem-name-3d-btn {
   background: none;
   border: none;
@@ -1765,7 +1765,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v93</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v95</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -2109,6 +2109,8 @@ const QR_IMG_CACHE_NAME = 'rentokil-qr-images-v1';
 const OUTBOX_KEY = 'rentokil_vinh_outbox_v1';
 const INV_PATCH_KEY = 'rentokil_vinh_inv_patch_v1';
 const SCHED_PATCH_KEY = 'rentokil_vinh_sched_patch_v1';
+const VISIT_DEL_KEY = 'rentokil_vinh_deleted_visits_v1';
+const LAST_SYNC_META_KEY = 'rentokil_vinh_last_sync_meta_v1';
 const SCHED_TIMER_KEY = 'rentokil_vinh_sched_timer_v1';
 
 function loadSchedTimer() {
@@ -3138,7 +3140,134 @@ function findChemDefFuzzy(q) {
     return ns.includes(norm) || nn.includes(norm) || (norm.length >= 4 && norm.includes(ns));
   });
   if (subHits.length === 1) return subHits[0];
-  return wbHits[0] || subHits[0] || null;
+  return null;
+}
+
+const AMBIGUOUS_CHEM_GROUPS = [
+  {
+    re: /^(?:thuoc|ba|gel|diet|xu\s*ly)?\s*gian$|^thuoc\s*diet\s*gian$/,
+    keys: ['opc', 'adv', 'hoi'],
+    hint: 'Thuốc/bả gián (chưa rõ loại)'
+  },
+  {
+    re: /^(?:thuoc|hoa\s*chat|dung\s*dich)\s*phun$|^thuoc\s*muoi$|^thuoc\s*con\s*trung$|^thuoc\s*phun\s*(?:muoi|gian|kien)$/,
+    keys: ['bit', 'kcs', 'pro', 'mxt'],
+    hint: 'Hóa chất phun (chưa rõ loại)'
+  },
+  {
+    re: /^(?:thuoc|bay|vat\s*tu)\s*chuot$/,
+    keys: ['sts', 'tpc', 'ras', 'ral'],
+    hint: 'Thuốc/vật tư chuột (chưa rõ loại)'
+  },
+  {
+    re: /^khay(?:\s*bay)?\s*chuot$|^khay\s*nhua(?:\s*chuot)?$|^khay\s*keo(?:\s*chuot)?$/,
+    keys: ['ras', 'ral'],
+    hint: 'Khay chuột (chưa rõ Khay nhỏ RAS hay Khay lớn RAL)'
+  },
+  {
+    re: /^(?:bang\s*keo|tam\s*keo|keo)\s*(?:den)?$|^bang\s*keo\s*den$/,
+    keys: ['lmc', 'dcg', 'ls'],
+    hint: 'Bảng keo đèn (chưa rõ Lumnia Compact LMC, Cento DCG hay Lumnia Slim LS1/LS2)'
+  }
+];
+
+function resolveChemDefStrict(q) {
+  const raw = String(q || '').trim();
+  if (!raw) return { status: 'unknown', input: raw, candidates: [] };
+  const up = raw.toUpperCase();
+  const norm = normSearch(raw).replace(/[^a-z0-9/\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!norm) return { status: 'unknown', input: raw, candidates: [] };
+
+  // 1. Chặn tên chung chung / mơ hồ TRƯỚC KHI khớp mờ (vd "thuốc gián" KHÔNG được bỏ qua hay đoán bừa!)
+  for (const grp of AMBIGUOUS_CHEM_GROUPS) {
+    if (grp.re.test(norm)) {
+      const cands = grp.keys
+        .map(k => CHEM_DEFS.find(c => c.key === k))
+        .filter(Boolean)
+        .map(c => `${c.code} (${c.short}, ${c.unit})`);
+      return { status: 'ambiguous', input: raw, hint: grp.hint, candidates: cands };
+    }
+  }
+
+  // 2. Các tên gọi dân dã DUY NHẤT (chỉ có 1 sản phẩm tương ứng)
+  const uniqueAliasMap = {
+    'keo chuot': 'tpc', 'keo dinh chuot': 'tpc', 'trapcoll': 'tpc',
+    'bay gian': 'hoi', 'bay dinh gian': 'hoi', 'hoi hoi': 'hoi', 'hoihoi': 'hoi',
+    'ba kien': 'maa', 'thuoc kien': 'maa', 'gel kien': 'maa',
+    'ba ruoi': 'rdo', 'thuoc ruoi': 'rdo', 'rado': 'rdo',
+    'ba chuot': 'sts', 'vien chuot': 'sts', 'storm': 'sts',
+    'khay nho': 'ras', 'khay chuot nho': 'ras',
+    'khay lon': 'ral', 'khay chuot lon': 'ral', 'khay to': 'ral', 'khay chuot to': 'ral',
+    'cento': 'dcg', 'keo cento': 'dcg',
+    'compact': 'lmc', 'lumnia compact': 'lmc',
+    'slim': 'ls', 'lumnia slim': 'ls'
+  };
+  if (uniqueAliasMap[norm]) {
+    const def = CHEM_DEFS.find(c => c.key === uniqueAliasMap[norm]);
+    if (def) return { status: 'exact', def };
+  }
+
+  // 3. Khớp chính xác / mờ đơn trị
+  const direct = findChemDefFuzzy(raw);
+  if (direct) return { status: 'exact', def: direct };
+
+  // 4. Kiểm tra trường hợp khớp nhiều sản phẩm cùng lúc (mơ hồ)
+  const escRe = norm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const wbRe = new RegExp('(?:^|[^a-z0-9])' + escRe + '(?:$|[^a-z0-9])');
+  const multiHits = CHEM_DEFS.filter(c => {
+    const hay = normSearch(c.short + ' ' + c.name + ' ' + c.group + ' ' + c.code);
+    return wbRe.test(hay) || hay.includes(norm);
+  });
+  if (multiHits.length > 1) {
+    return {
+      status: 'ambiguous',
+      input: raw,
+      candidates: multiHits.map(c => `${c.code} (${c.short}, ${c.unit})`)
+    };
+  }
+
+  // 5. Không nhận diện được -> trả unknown kèm danh sách mã chuẩn
+  return {
+    status: 'unknown',
+    input: raw,
+    candidates: CHEM_DEFS.map(c => `${c.code} (${c.short})`)
+  };
+}
+
+function parseChemicalsStrict(rawObj) {
+  const mapped = {};
+  const ambiguous = [];
+  const unknown = [];
+  if (rawObj && typeof rawObj === 'object' && !Array.isArray(rawObj)) {
+    Object.entries(rawObj).forEach(([k, val]) => {
+      const num = Number(val);
+      if (!isFinite(num) || num <= 0) return;
+      const res = resolveChemDefStrict(k);
+      if (res.status === 'exact' && res.def) {
+        mapped[res.def.key] = (mapped[res.def.key] || 0) + num;
+      } else if (res.status === 'ambiguous') {
+        ambiguous.push({ input: k, qty: num, hint: res.hint || '', candidates: res.candidates || [] });
+      } else {
+        unknown.push({ input: k, qty: num });
+      }
+    });
+  }
+  const issues = [];
+  ambiguous.forEach(a => {
+    issues.push(`"${a.input}" (SL ${a.qty}) chưa rõ là loại nào: ${(a.candidates || []).join(' / ')}`);
+  });
+  unknown.forEach(u => {
+    issues.push(`"${u.input}" (SL ${u.qty}) không có trong danh mục 16 hóa chất/vật tư`);
+  });
+  return {
+    ok: issues.length === 0,
+    mapped,
+    ambiguous,
+    unknown,
+    errorMessage: issues.length
+      ? `Chưa lưu vì tên hóa chất chưa rõ hoặc không hợp lệ: ${issues.join('; ')}. Anh xác nhận lại đúng tên/mã giúp em nhé!`
+      : ''
+  };
 }
 
 function chemListText(cObj) {
@@ -6068,6 +6197,8 @@ function startEditVisit(id) {
 }
 function deleteVisit(id) {
   if (!confirm('Xóa biên bản #' + id + '?')) return;
+  const oldDelV = state.visits.find(v => v.id === id);
+  if (oldDelV) markVisitDeletedKeys(oldDelV);
   state.visits = state.visits.filter(v => v.id !== id);
   deleteLocalPdfBlob(id);
   saveState();
@@ -6117,6 +6248,7 @@ async function saveVisit() {
   if (wasEditing) {
     const idx = state.visits.findIndex(v => v.id === ui.editVisitId);
     if (idx >= 0) {
+      markVisitDeletedKeys(state.visits[idx]);
       const fName = pdfFile ? getStdPdfName({ d, n, s }) : state.visits[idx].f;
       state.visits[idx] = { ...state.visits[idx], d, s, n, a, sv, i, o, m, f: fName, nt, c, pdfUrl };
     }
@@ -8487,13 +8619,146 @@ function parseCSVText(text) {
   if (cell.length || row.length) { row.push(cell); rows.push(row); }
   return rows;
 }
+function isValidCalendarYMD(y, m, d) {
+  const yn = parseInt(y, 10), mn = parseInt(m, 10), dn = parseInt(d, 10);
+  if (!yn || mn < 1 || mn > 12 || dn < 1 || dn > 31) return false;
+  const dt = new Date(yn, mn - 1, dn, 12, 0, 0);
+  return dt.getFullYear() === yn && (dt.getMonth() + 1) === mn && dt.getDate() === dn;
+}
 function normDateISO(s) {
   if (!s) return '';
-  s = String(s).trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-  const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-  if (m) return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
-  return s;
+  const raw = String(s).trim();
+  if (!raw) return '';
+  const low = normSearch(raw).replace(/^ngay\s+/, '').trim();
+  if (low === 'hom nay' || low === 'today') return getTodayISO();
+  if (low === 'hom qua' || low === 'yesterday') return new Date(Date.now() - 86400000).toLocaleDateString('sv-SE');
+  if (low === 'ngay mai' || low === 'mai' || low === 'tomorrow') return new Date(Date.now() + 86400000).toLocaleDateString('sv-SE');
+
+  // YYYY-MM-DD or YYYY/MM/DD
+  let m = raw.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:$|T|\s)/);
+  if (m && isValidCalendarYMD(m[1], m[2], m[3])) {
+    return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+  }
+  // DD/MM/YYYY or DD-MM-YYYY or DD.MM.YYYY
+  m = low.match(/^(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{4})$/);
+  if (m && isValidCalendarYMD(m[3], m[2], m[1])) {
+    return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  }
+  // DD/MM/YY or DD-MM-YY or DD.MM.YY
+  m = low.match(/^(\d{1,2})[\/\.\-](\d{1,2})[\/\.\-](\d{2})$/);
+  if (m && isValidCalendarYMD('20' + m[3], m[2], m[1])) {
+    return `20${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  }
+  // DD/MM or DD-MM or DD.MM or "27 thang 12" (mặc định năm hiện tại!)
+  const curYear = getTodayISO().slice(0, 4);
+  m = low.match(/^(\d{1,2})[\/\.\-](\d{1,2})$/) || low.match(/^(\d{1,2})\s*thang\s*(\d{1,2})(?:\s*nam\s*(\d{4}))?$/);
+  if (m) {
+    const yy = m[3] || curYear;
+    if (isValidCalendarYMD(yy, m[2], m[1])) {
+      return `${yy}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    }
+  }
+  return raw;
+}
+function parseStrictDateISO(raw) {
+  if (raw == null || String(raw).trim() === '') return { ok: true, value: '' };
+  const iso = normDateISO(raw);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return { ok: true, value: iso };
+  return { ok: false, value: '', error: `Ngày "${raw}" không hợp lệ (hãy dùng dạng 27/12 hoặc 2026-12-27).` };
+}
+function normMonthYM(raw) {
+  if (raw == null) return '';
+  const s = String(raw).trim();
+  if (!s) return '';
+  const low = normSearch(s).replace(/\s+/g, ' ').trim();
+  const curIso = getTodayISO();
+  const curY = parseInt(curIso.slice(0, 4), 10);
+  const curM = parseInt(curIso.slice(5, 7), 10);
+  if (low === 'thang nay' || low === 'this month') return curIso.slice(0, 7);
+  if (low === 'thang truoc' || low === 'last month') {
+    const prevY = curM === 1 ? (curY - 1) : curY;
+    const prevM = curM === 1 ? 12 : (curM - 1);
+    return `${prevY}-${String(prevM).padStart(2, '0')}`;
+  }
+  // YYYY-MM or YYYY/MM
+  let m = low.match(/^(\d{4})[-/.](\d{1,2})$/);
+  if (m) {
+    const mn = parseInt(m[2], 10);
+    if (mn >= 1 && mn <= 12) return `${m[1]}-${String(mn).padStart(2, '0')}`;
+  }
+  // T12/2026, thang 12/2026, 12/2026, 12-2026, thang 12 nam 2026
+  m = low.match(/^(?:thang\s*|t)?(\d{1,2})(?:[\/\.\-]|\s+nam\s+)(\d{4})$/);
+  if (m) {
+    const mn = parseInt(m[1], 10);
+    if (mn >= 1 && mn <= 12) return `${m[2]}-${String(mn).padStart(2, '0')}`;
+  }
+  // T12/26, 12/26
+  m = low.match(/^(?:thang\s*|t)?(\d{1,2})[\/\.\-](\d{2})$/);
+  if (m) {
+    const mn = parseInt(m[1], 10);
+    if (mn >= 1 && mn <= 12) return `20${m[2]}-${String(mn).padStart(2, '0')}`;
+  }
+  // "12", "T12", "thang 12" -> ghép năm hiện tại!
+  m = low.match(/^(?:thang\s*|t)?(\d{1,2})$/);
+  if (m) {
+    const mn = parseInt(m[1], 10);
+    if (mn >= 1 && mn <= 12) return `${curY}-${String(mn).padStart(2, '0')}`;
+  }
+  return '';
+}
+function parseStrictMonthYM(raw) {
+  if (raw == null || String(raw).trim() === '') return { ok: true, value: '' };
+  const ym = normMonthYM(raw);
+  if (/^\d{4}-\d{2}$/.test(ym)) return { ok: true, value: ym };
+  return { ok: false, value: '', error: `Tháng "${raw}" không hợp lệ (hãy dùng dạng "12", "12/2026" hoặc "2026-12").` };
+}
+
+function fmtDateTimeVN(ms) {
+  if (!ms || !isFinite(Number(ms))) return '';
+  const dt = new Date(Number(ms));
+  const hh = String(dt.getHours()).padStart(2, '0');
+  const mm = String(dt.getMinutes()).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  const mo = String(dt.getMonth() + 1).padStart(2, '0');
+  const yy = dt.getFullYear();
+  return `${hh}:${mm} ngày ${dd}/${mo}/${yy}`;
+}
+function loadLastSyncMeta() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(LAST_SYNC_META_KEY) || '{}');
+    return (obj && typeof obj === 'object') ? obj : {};
+  } catch (e) { return {}; }
+}
+function saveLastSyncMeta(kind) {
+  const cur = loadLastSyncMeta();
+  const nowMs = Date.now();
+  const str = fmtDateTimeVN(nowMs);
+  if (kind === 'pull') { cur.pullAtMs = nowMs; cur.pullAtStr = str; }
+  else if (kind === 'push') { cur.pushAtMs = nowMs; cur.pushAtStr = str; }
+  cur.lastAtMs = nowMs;
+  cur.lastAtStr = str;
+  try { localStorage.setItem(LAST_SYNC_META_KEY, JSON.stringify(cur)); } catch (e) {}
+}
+function getSyncFreshnessInfo() {
+  const meta = loadLastSyncMeta();
+  const pendingCnt = loadOutbox().length;
+  const pullStr = meta.pullAtStr || '';
+  const lastStr = meta.lastAtStr || pullStr || '';
+  let note;
+  if (pullStr) {
+    note = `Số liệu tính đến lần đồng bộ từ Sheet lúc ${pullStr}`;
+    if (meta.pushAtMs && meta.pullAtMs && meta.pushAtMs > meta.pullAtMs && meta.pushAtStr) {
+      note += ` (cập nhật ghi gần nhất lúc ${meta.pushAtStr})`;
+    }
+  } else if (lastStr) {
+    note = `Số liệu tính đến lần đồng bộ lúc ${lastStr}`;
+  } else {
+    note = 'Chưa đồng bộ Google Sheets (đang dùng dữ liệu lưu trên máy)';
+  }
+  if (pendingCnt > 0) {
+    note += ` • còn ${pendingCnt} mục trên máy đang chờ đẩy lên Sheet`;
+  }
+  return { lastSyncText: lastStr || 'chưa đồng bộ', pullAtStr: pullStr, pendingOutboxCount: pendingCnt, note };
 }
 function normTimeHHMM(s) {
   if (!s) return '';
@@ -9082,6 +9347,7 @@ async function syncFromGoogleSheets(isManual) {
     if (isManual || !isUserEditingForm()) renderCurrent();
     if (updatedParts.length) {
       _lastSheetsSyncMs = Date.now();
+      saveLastSyncMeta('pull');
       if (!state.drivePdfMap || !Object.keys(state.drivePdfMap).length) syncDrivePdfMapViaExec();
       const warn = failedParts.length ? ` (bỏ qua: ${failedParts.join(', ')})` : '';
       const modeTag = privateSheets ? (_lastServerAuthEnabled ? '🔐 ' : '⚠️ chưa bật Token • ') : 'CSV • ';
@@ -9414,7 +9680,38 @@ function queueFullScheduleSync() {
   saveSchedPatch({ fullAll: true, fullRev: _writeSeq, dirtyDates: {}, deletedDates: {} });
 }
 
-function buildWritePayload(sections, invPatchSnap, schedPatchSnap) {
+function buildVisitSigKeysLocal(v) {
+  if (!v) return [];
+  const d = normDateISO(v.d || '');
+  const sh = v.s === 'T' ? 'T' : 'N';
+  const sn = normSearch(v.n || '').replace(/\s+/g, ' ').trim();
+  const it = normTimeHHMM(v.i || '');
+  const fn = normSearch(v.f || '').replace(/\s+/g, ' ').trim();
+  const keys = [];
+  if (d && sn && it) keys.push(`${d}|${sh}|${sn}|${it}`);
+  if (d && sn) keys.push(`${d}|${sh}|${sn}`);
+  if (fn && /\.pdf$/i.test(fn)) keys.push(`pdf:${fn}`);
+  return keys;
+}
+function loadDeletedVisitKeys() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(VISIT_DEL_KEY) || '{}');
+    return (obj && typeof obj === 'object' && !Array.isArray(obj)) ? obj : {};
+  } catch (e) { return {}; }
+}
+function saveDeletedVisitKeys(map) {
+  try { localStorage.setItem(VISIT_DEL_KEY, JSON.stringify(map || {})); } catch (e) {}
+}
+function markVisitDeletedKeys(v) {
+  const keys = buildVisitSigKeysLocal(v);
+  if (!keys.length) return;
+  const map = loadDeletedVisitKeys();
+  _writeSeq = Math.max(_writeSeq + 1, Date.now());
+  keys.forEach(k => { map[k] = _writeSeq; });
+  saveDeletedVisitKeys(map);
+}
+
+function buildWritePayload(sections, invPatchSnap, schedPatchSnap, delVisitSnap) {
   const A = computeAnalytics();
   const payload = withExecAuth({
     action: sections.length >= 5 ? 'sync_all' : 'sync_sections',
@@ -9497,6 +9794,8 @@ function buildWritePayload(sections, invPatchSnap, schedPatchSnap) {
       key: cd.key, name: cd.name, group: cd.group, code: cd.code, unit: cd.unit,
       lot: getActiveChemLot(cd.key)
     }));
+    const dvMap = delVisitSnap || loadDeletedVisitKeys();
+    payload.deletedVisitKeys = Object.keys(dvMap || {});
   }
   if (sections.includes('contacts')) {
     payload.contacts = Object.values(state.contacts || {})
@@ -9560,7 +9859,7 @@ async function testWriteApiUrl() {
       } else {
         const secTag = j.authEnabled ? '🔐 Bảo mật OK' : '⚠️ Chưa bật Token';
         const nhvTag = j.nhvConfigured ? '📊 NHV OK' : '⚠️ Chưa gắn link NHV';
-        showToast(`✅ /exec OK (${j.version || 'v82'}) • ${secTag} • ${nhvTag}`);
+        showToast(`✅ /exec OK (${j.version || 'v83'}) • ${secTag} • ${nhvTag}`);
       }
     } else if (txt.includes('accounts.google.com') || txt.includes('ServiceLogin')) {
       showToast('❌ Link chưa bật quyền "Anyone" (Bất kỳ ai)');
@@ -9602,10 +9901,11 @@ async function flushWriteQueue(isManual) {
 
   const invPatchSnap = pending.includes('inventory') ? deepClone(loadInvPatch()) : null;
   const schedPatchSnap = pending.includes('schedules') ? deepClone(loadSchedPatch()) : null;
+  const delVisitSnap = pending.includes('visits') ? deepClone(loadDeletedVisitKeys()) : null;
   const runOnce = async () => {
     _writeFlushing = true;
     try {
-      const payloadStr = JSON.stringify(buildWritePayload(pending, invPatchSnap, schedPatchSnap));
+      const payloadStr = JSON.stringify(buildWritePayload(pending, invPatchSnap, schedPatchSnap, delVisitSnap));
       setSyncBar('pending', `Đang ghi ${pending.length} mục lên Google Sheets...`);
       const res = await fetch(url, {
         method: 'POST',
@@ -9677,12 +9977,25 @@ async function flushWriteQueue(isManual) {
         });
         saveSchedPatch(curSp);
       }
+      if (delVisitSnap) {
+        const curDv = loadDeletedVisitKeys();
+        Object.keys(delVisitSnap).forEach(k => {
+          if ((Number(curDv[k]) || 0) <= (Number(delVisitSnap[k]) || 0)) delete curDv[k];
+        });
+        saveDeletedVisitKeys(curDv);
+      }
       if (!curAfter.contacts && state._contactsDirtyAt) { delete state._contactsDirtyAt; saveState(); }
+      saveLastSyncMeta('push');
       const now = new Date();
       const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
       const msg = jsonRes.summary ? jsonRes.summary : pending.join(', ');
       setSyncBar('ok', `Đã ghi lên Google Sheets lúc ${ts} • ${msg}`);
-      showToast('Đã đồng bộ thẳng lên Google Sheets!');
+      if (Number(jsonRes.preservedVisitsCount) > 0) {
+        showToast(`Đã đồng bộ & giữ nguyên ${jsonRes.preservedVisitsCount} PDF mới từ server — đang tải về máy!`);
+        setTimeout(() => { if (!_isSyncingSheets) syncFromGoogleSheets(false); }, 450);
+      } else {
+        showToast('Đã đồng bộ thẳng lên Google Sheets!');
+      }
       return true;
     } catch (e) {
       const errMsg = String(e && e.message ? e.message : 'Lỗi kết nối');
@@ -9741,7 +10054,7 @@ async function syncNhvViaExec(mode, fromDateIso) {
   const txt = await res.text();
   let json = null;
   try { json = JSON.parse(txt); } catch (_) {}
-  if (!json) throw new Error('Code.gs trả lỗi không phải JSON — cần cập nhật Code.gs v82 & Triển khai phiên bản mới.');
+  if (!json) throw new Error('Code.gs trả lỗi không phải JSON — cần cập nhật Code.gs v83 & Triển khai phiên bản mới.');
   if (json.ok && !json.notConfigured) _lastServerNhvConfigured = true;
   if (json.notConfigured) _lastServerNhvConfigured = false;
   return json;
@@ -10297,7 +10610,8 @@ const DEFAULT_AI_AGENT_CFG = {
   apiKey: '',
   model: 'gemini-3.5-flash-lite',
   speakReply: true,
-  handsFree: false
+  handsFree: false,
+  directAudio: true
 };
 
 function makeWelcomeAiMsg() {
@@ -10744,6 +11058,7 @@ function loadAiAgentCfg() {
       if (saved && typeof saved.model === 'string' && saved.model.trim()) out.model = saved.model.trim();
       if (saved && typeof saved.speakReply === 'boolean') out.speakReply = saved.speakReply;
       if (saved && typeof saved.handsFree === 'boolean') out.handsFree = saved.handsFree;
+      if (saved && typeof saved.directAudio === 'boolean') out.directAudio = saved.directAudio;
     }
   } catch (e) {}
   return out;
@@ -10906,11 +11221,15 @@ function renderAiAgentModal() {
     if (m.customerSite) {
       extra += `<div style="margin-top:6px"><button type="button" class="btn btn-outline btn-sm" style="width:100%" data-cn="${esc(m.customerSite)}" onclick="openCustomerProfileModal(this.dataset.cn)">📋 Mở hồ sơ: ${esc(m.customerSite)}</button></div>`;
     }
-    if (m.confirmId && aiAgent.pendingConfirms[m.confirmId]) {
-      const pc = aiAgent.pendingConfirms[m.confirmId];
+    const cfmIdList = Array.isArray(m.confirmIds) && m.confirmIds.length
+      ? m.confirmIds
+      : (m.confirmId ? [m.confirmId] : []);
+    cfmIdList.forEach(cidItem => {
+      const pc = cidItem ? aiAgent.pendingConfirms[cidItem] : null;
+      if (!pc) return;
       if (pc.status === 'pending') {
         extra += `<div class="ai-confirm-card">
-          <div style="font-weight:700;margin-bottom:4px">⚠️ Cần xác nhận trước khi thực hiện:</div>
+          <div style="font-weight:700;margin-bottom:4px">⚠️ Cần xác nhận trước khi ghi vào sổ:</div>
           <div style="margin-bottom:7px">${esc(pc.preview)}</div>
           <div class="btn-row">
             <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="confirmAiPendingAction('${pc.id}')">✅ Xác nhận</button>
@@ -10926,7 +11245,7 @@ function renderAiAgentModal() {
       } else {
         extra += `<div class="ai-confirm-card cancelled">❌ Đã hủy thao tác: ${esc(pc.preview)}</div>`;
       }
-    }
+    });
     if (m.undoId && aiAgent.undoStack[m.undoId] && !m.confirmId) {
       const uObj = aiAgent.undoStack[m.undoId];
       if (!uObj.undone) {
@@ -11012,6 +11331,10 @@ function renderAiAgentModal() {
           <label>Google Sheet bổ sung cho AI đọc (mỗi dòng 1 link, bật Chia sẻ: Bất kỳ ai - Người xem)</label>
           <textarea id="ai-cfg-extra-sheets" style="min-height:54px;font-size:12px" placeholder="Dán link Google Sheet khác muốn AI đọc thêm (tùy chọn)...">${esc(getExtraSheetsRaw())}</textarea>
         </div>
+        <label class="checkbox-row" style="margin-bottom:8px;font-size:12.5px">
+          <input type="checkbox" id="ai-cfg-direct-audio" ${cfg.directAudio !== false ? 'checked' : ''}>
+          <span>🎙️ Gửi thẳng âm thanh cho Gemini (kèm danh sách khách &amp; mã hóa chất, tự chờ 3,5s khi ngập ngừng)</span>
+        </label>
         <div class="btn-row">
           <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="saveAiCfgFromModal()">Lưu cấu hình</button>
           <button type="button" class="btn btn-danger btn-sm" onclick="clearAiChatHistory()">🗑️ Xóa chat</button>
@@ -11029,18 +11352,18 @@ function renderAiAgentModal() {
       <button type="button" class="ai-mic-btn ${isMicActive ? 'listening' : ''}" id="aiMicBtn" onclick="toggleAiVoiceInput()" title="Bấm để nói lệnh tiếng Việt">
         ${isMicActive ? '⏹' : '🎙️'}
       </button>
-      <input type="text" id="aiPromptInput" placeholder="${aiAgent.recordingAudio ? '🔴 Đang thu âm... nói xong dừng 1,6s hoặc bấm ⏹' : (aiAgent.listening ? 'Đang nghe bạn nói...' : 'Nói hoặc gõ lệnh cho AI...')}" style="flex:1;min-height:42px;border:1px solid #CBD5E1;border-radius:10px;padding:7px 10px;font-size:14px;font-family:inherit" onkeydown="if(event.key==='Enter'){submitAiInput();}">
+      <input type="text" id="aiPromptInput" placeholder="${aiAgent.recordingAudio ? '🔴 Đang thu âm gửi Gemini... dừng 3,5s hoặc bấm ⏹' : (aiAgent.listening ? '🔴 Đang nghe... dừng 3,5s tự gửi hoặc bấm Gửi' : 'Nói hoặc gõ lệnh cho AI...')}" style="flex:1;min-height:42px;border:1px solid #CBD5E1;border-radius:10px;padding:7px 10px;font-size:14px;font-family:inherit" onkeydown="if(event.key==='Enter'){submitAiInput();}">
       <button type="button" class="btn btn-primary" style="min-height:42px;padding:0 14px" onclick="submitAiInput()" ${aiAgent.busy ? 'disabled' : ''}>Gửi</button>
     </div>
 
     <div class="muted" style="text-align:center">
       ${aiAgent.recordingAudio
-        ? '🔴 Đang ghi âm — ngừng nói 1,6s app tự gửi hoặc bấm ⏹'
-        : (inApk
-          ? 'Bấm 🎙️ để nói lệnh (lịch sử chat & trí nhớ tự lưu bền vững)'
-          : (cfg.handsFree
-            ? (aiAgent.listening ? '🎧 Chế độ Rảnh tay đang nghe liên tục — dừng 1,2s là tự gửi' : '🎧 Chế độ Rảnh tay đang BẬT')
-            : (aiAgent.listening ? '🔴 Đang nghe — ngừng nói 1,2s app tự gửi' : 'Bấm 🎙️ để nói • Lịch sử chat tự lưu, không mất khi tải lại')))}
+        ? '🔴 Đang ghi âm gửi thẳng Gemini — thoải mái ngập ngừng (tự gửi sau 3,5s im lặng hoặc bấm ⏹)'
+        : (aiAgent.listening
+          ? '🔴 Đang nghe giọng nói — tự gửi sau 3,5s im lặng hoặc bấm nút Gửi'
+          : (cfg.directAudio !== false
+            ? '🎙️ Đang bật gửi thẳng âm thanh cho Gemini • Mọi lệnh ghi bằng giọng nói đều hỏi xác nhận'
+            : 'Bấm 🎙️ để nói • Mọi lệnh ghi bằng giọng nói đều hỏi xác nhận trước khi lưu'))}
     </div>
   `);
 
@@ -11074,6 +11397,8 @@ function saveAiCfgFromModal() {
   const m = (document.getElementById('ai-cfg-model').value || '').trim();
   if (k) cfg.apiKey = k;
   if (m) cfg.model = m;
+  const daEl = document.getElementById('ai-cfg-direct-audio');
+  if (daEl) cfg.directAudio = !!daEl.checked;
   saveAiAgentCfg(cfg);
   const exEl = document.getElementById('ai-cfg-extra-sheets');
   if (exEl) {
@@ -11095,9 +11420,14 @@ function toggleAiVoiceInput() {
     renderAiAgentModal();
     return;
   }
+  const cfg = loadAiAgentCfg();
+  const canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== 'undefined');
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (isAndroidWebView() || !SR) startApkAudioRecording();
-  else startAiVoiceRecognition(loadAiAgentCfg().handsFree);
+  if ((cfg.directAudio !== false && canRecord && !cfg.handsFree) || isAndroidWebView() || !SR) {
+    startApkAudioRecording();
+  } else {
+    startAiVoiceRecognition(cfg.handsFree);
+  }
 }
 
 async function startApkAudioRecording() {
@@ -11136,7 +11466,7 @@ async function startApkAudioRecording() {
       reader.onloadend = () => {
         const resStr = String(reader.result || '');
         const b64 = resStr.includes(',') ? resStr.split(',')[1] : '';
-        if (b64) sendAiPrompt('', { mimeType: finalMime, data: b64 });
+        if (b64) sendAiPrompt('', { mimeType: finalMime, data: b64 }, { isVoice: true });
         else renderAiAgentModal();
       };
       reader.readAsDataURL(blob);
@@ -11145,7 +11475,7 @@ async function startApkAudioRecording() {
     rec.start();
     renderAiAgentModal();
 
-    // Auto-stop after 1.6s of silence (or max 30s)
+    // Auto-stop after 3.5s of silence (cho thêm thời gian ngập ngừng, tối đa 60s)
     const ctx = getAiAudioCtx();
     if (ctx) {
       try {
@@ -11159,7 +11489,7 @@ async function startApkAudioRecording() {
           const rms = Math.sqrt(data.reduce((s, v) => s + (v - 128) ** 2, 0) / data.length);
           const now = Date.now();
           if (rms > 6) lastVoice = now;
-          if ((lastVoice && now - lastVoice > 1600) || now - start > 30000) rec.stop();
+          if ((lastVoice && now - lastVoice > 3500) || now - start > 60000) rec.stop();
         }, 150);
       } catch (e) {}
     }
@@ -11177,7 +11507,7 @@ function startAiVoiceRecognition(isHandsFree) {
     const rec = new SR();
     rec.lang = 'vi-VN';
     rec.interimResults = true;
-    rec.continuous = !!isHandsFree;
+    rec.continuous = true;
     aiAgent.recognition = rec;
     aiAgent.listening = true;
     saveAiChatHistory(); if (document.getElementById('modalBackdrop').classList.contains('open')) renderAiAgentModal();
@@ -11191,7 +11521,7 @@ function startAiVoiceRecognition(isHandsFree) {
       if (!cleaned || sentAlready) return;
       sentAlready = true;
       stopAiVoiceRecognition();
-      sendAiPrompt(cleaned);
+      sendAiPrompt(cleaned, null, { isVoice: true });
     };
 
     rec.onresult = (ev) => {
@@ -11205,7 +11535,8 @@ function startAiVoiceRecognition(isHandsFree) {
       const inp = document.getElementById('aiPromptInput');
       if (inp) inp.value = combined;
       clearTimeout(aiAgent.silenceTimer);
-      if (combined) aiAgent.silenceTimer = setTimeout(() => triggerAutoSend(combined), 1200);
+      // Cho thêm 3,5 giây ngập ngừng trước khi tự gửi
+      if (combined) aiAgent.silenceTimer = setTimeout(() => triggerAutoSend(combined), 3500);
     };
     rec.onerror = (ev) => {
       aiAgent.listening = false;
@@ -11574,7 +11905,7 @@ async function scanNewPdfsViaExec(maxFiles) {
   let json = null;
   try { json = JSON.parse(txt); } catch (_) {}
   if (!json || !json.ok) {
-    throw new Error((json && json.error) || 'Code.gs chưa bật cổng scan_pdfs (cần dán bản Code.gs v82 và Triển khai phiên bản mới)');
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng scan_pdfs (cần dán bản Code.gs v83 và Triển khai phiên bản mới)');
   }
   if (Array.isArray(json.files) && json.files.length) {
     const map = {};
@@ -11686,7 +12017,7 @@ async function fetchScheduleImagesListViaExec(limit) {
   let json = null;
   try { json = JSON.parse(txt); } catch (_) {}
   if (!json || !json.ok) {
-    throw new Error((json && json.error) || 'Code.gs chưa bật cổng ảnh lịch (hãy dán bản Code.gs v82 và Triển khai phiên bản mới)');
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng ảnh lịch (hãy dán bản Code.gs v83 và Triển khai phiên bản mới)');
   }
   return json.files || [];
 }
@@ -11732,7 +12063,7 @@ async function scanNewScheduleImagesViaExec(maxFiles, forceFileId, syncCalendar,
   let json = null;
   try { json = JSON.parse(txt); } catch (_) {}
   if (!json || !json.ok) {
-    throw new Error((json && json.error) || 'Code.gs chưa bật cổng scan_schedule_images (cần dán bản Code.gs v82 và Triển khai phiên bản mới)');
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng scan_schedule_images (cần dán bản Code.gs v83 và Triển khai phiên bản mới)');
   }
   return json;
 }
@@ -11762,7 +12093,7 @@ async function syncAndRenameDriveViaExec(maxPdfs, maxImgs, syncCalendar, rescanL
   let json = null;
   try { json = JSON.parse(txt); } catch (_) {}
   if (!json || !json.ok) {
-    throw new Error((json && json.error) || 'Code.gs chưa bật cổng sync_and_rename_all (hãy cập nhật Code.gs v82 và Triển khai lại)');
+    throw new Error((json && json.error) || 'Code.gs chưa bật cổng sync_and_rename_all (hãy cập nhật Code.gs v83 và Triển khai lại)');
   }
   if (Array.isArray(json.files) && json.files.length) {
     indexDrivePdfFiles(json.files);
@@ -12454,7 +12785,9 @@ function executeAiAction(action, data) {
 
   if (action === 'COMPLETE_VISIT') {
     const act = schedTimer.active;
-    let d = (data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date)) ? data.date : (act ? act.d : getTodayISO());
+    const parsedDateCv = data.date ? parseStrictDateISO(data.date) : { ok: true, value: '' };
+    if (!parsedDateCv.ok) return { ok: false, error: parsedDateCv.error, feedback: parsedDateCv.error, mapUrl: '' };
+    let d = parsedDateCv.value || (act ? act.d : getTodayISO());
     const explicitInTime = normTimeHHMM(data.inTime);
     let shift;
     if (explicitInTime && explicitInTime.includes(':')) {
@@ -12487,15 +12820,18 @@ function executeAiAction(action, data) {
       saveSchedTimer();
     }
 
-    const c = {};
-    if (data.chemicals && typeof data.chemicals === 'object') {
-      Object.entries(data.chemicals).forEach(([k, val]) => {
-        const num = Number(val) || 0;
-        if (num <= 0) return;
-        const cd = findChemDefFuzzy(k);
-        if (cd) c[cd.key] = (c[cd.key] || 0) + num;
-      });
+    const chemCheck = parseChemicalsStrict(data.chemicals || {});
+    if (!chemCheck.ok) {
+      return {
+        ok: false,
+        needsClarification: true,
+        ambiguousChemicals: chemCheck.ambiguous,
+        unknownChemicals: chemCheck.unknown,
+        feedback: '⚠️ ' + chemCheck.errorMessage,
+        mapUrl: ''
+      };
     }
+    const c = chemCheck.mapped;
     const toMinSafe = (hhmm) => {
       if (!hhmm || !hhmm.includes(':')) return -1;
       const [hh, mm] = hhmm.split(':').map(Number);
@@ -12585,7 +12921,8 @@ function executeAiAction(action, data) {
   }
 
   if (action === 'ADD_PARKING') {
-    const d = data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date) ? data.date : getTodayISO();
+    const dParsedAp = parseStrictDateISO(data.date);
+    const d = (dParsedAp.ok && dParsedAp.value) ? dParsedAp.value : getTodayISO();
     const site = String(data.site || '').trim();
     if (!site) return { feedback: 'Thiếu tên địa điểm gửi xe.', mapUrl: '' };
     const rawFee = (data.fee === '' || data.fee == null) ? NaN : Number(data.fee);
@@ -13039,7 +13376,7 @@ const AI_TOOL_DECLARATIONS = [
         date: { type: 'STRING', description: 'Ngày cụ thể YYYY-MM-DD (vd hôm qua, hôm nay)' },
         dateFrom: { type: 'STRING', description: 'Từ ngày YYYY-MM-DD' },
         dateTo: { type: 'STRING', description: 'Đến ngày YYYY-MM-DD' },
-        month: { type: 'STRING', description: 'Tháng YYYY-MM (vd 2026-12)' },
+        month: { type: 'STRING', description: 'Tháng dạng YYYY-MM, MM/YYYY hoặc số tháng (vd 2026-12, 12/2026, 12)' },
         site: { type: 'STRING', description: 'Tên hoặc từ khóa tên khách hàng/cơ sở' },
         chemCode: { type: 'STRING', description: 'Mã hóa chất/vật tư như BIT, KCS, PRO, OPC, ADV, MAA, STS, TPC, RAS...' },
         shift: { type: 'STRING', description: 'N (Ca ngày) hoặc T (Ca tối)' },
@@ -13596,19 +13933,52 @@ const AI_TOOL_DECLARATIONS = [
   }
 ];
 
-async function runAiToolCall(name, args, uiAttachments) {
+async function runAiToolCall(name, args, uiAttachments, callMeta) {
   args = (args && typeof args === 'object') ? args : {};
+  const isVoiceTurn = !!(callMeta && callMeta.isVoice);
   const A = computeAnalytics();
+  const syncInfo = getSyncFreshnessInfo();
+  const pushConfirmId = (cid) => {
+    if (!cid) return;
+    if (!uiAttachments.confirmId) uiAttachments.confirmId = cid;
+    if (!Array.isArray(uiAttachments.confirmIds)) uiAttachments.confirmIds = [];
+    if (!uiAttachments.confirmIds.includes(cid)) uiAttachments.confirmIds.push(cid);
+  };
 
   if (name === 'query_visits') {
-    const dExact = args.date ? normDateISO(args.date) : '';
-    const dFrom = args.dateFrom ? normDateISO(args.dateFrom) : '';
-    const dTo = args.dateTo ? normDateISO(args.dateTo) : '';
-    const ym = String(args.month || '').trim();
+    const pDate = parseStrictDateISO(args.date);
+    const pFrom = parseStrictDateISO(args.dateFrom);
+    const pTo = parseStrictDateISO(args.dateTo);
+    const pMonth = parseStrictMonthYM(args.month);
+    if (!pDate.ok) return { ok: false, error: pDate.error, dataSyncedAsOf: syncInfo.note };
+    if (!pFrom.ok) return { ok: false, error: pFrom.error, dataSyncedAsOf: syncInfo.note };
+    if (!pTo.ok) return { ok: false, error: pTo.error, dataSyncedAsOf: syncInfo.note };
+    if (!pMonth.ok) return { ok: false, error: pMonth.error, dataSyncedAsOf: syncInfo.note };
+    const dExact = pDate.value;
+    const dFrom = pFrom.value;
+    const dTo = pTo.value;
+    const ym = pMonth.value;
     const siteQ = String(args.site || '').trim();
     const shiftQ = String(args.shift || '').trim().toUpperCase();
-    const chemCd = args.chemCode ? findChemDefFuzzy(args.chemCode) : null;
-    const lim = Math.min(40, Math.max(1, parseInt(args.limit, 10) || 20));
+    const rawChemQ = String(args.chemCode || args.chem || args.chemical || '').trim();
+    let chemCd = null;
+    if (rawChemQ) {
+      const cRes = resolveChemDefStrict(rawChemQ);
+      if (cRes.status !== 'exact') {
+        return {
+          ok: false,
+          needsClarification: true,
+          chemInput: rawChemQ,
+          candidates: cRes.candidates || [],
+          dataSyncedAsOf: syncInfo.note,
+          error: cRes.status === 'ambiguous'
+            ? `Tên hóa chất "${rawChemQ}" chưa rõ là loại nào (${(cRes.candidates || []).join(' / ')}). Không thể cộng gộp bừa — hãy hỏi lại Vinh muốn tra đúng loại nào!`
+            : `Không tìm thấy mã hóa chất/vật tư "${rawChemQ}" trong danh mục 16 loại chuẩn. Hãy hỏi lại Vinh hoặc chọn đúng mã: ${(cRes.candidates || []).join(', ')}.`
+        };
+      }
+      chemCd = cRes.def;
+    }
+    const lim = Math.min(60, Math.max(1, parseInt(args.limit, 10) || 30));
 
     let list = state.visits.slice();
     if (dExact) list = list.filter(v => v.d === dExact);
@@ -13645,6 +14015,8 @@ async function runAiToolCall(name, args, uiAttachments) {
     if (siteQ && list.length) uiAttachments.pdfVisitId = list[0].id;
     return {
       ok: true,
+      dataSyncedAsOf: syncInfo.note,
+      appliedFilters: { date: dExact || null, dateFrom: dFrom || null, dateTo: dTo || null, month: ym || null, site: siteQ || null, chemCode: chemCd ? `${chemCd.code} (${chemCd.short})` : null, shift: shiftQ || null },
       count: list.length,
       dayCount: dayCnt,
       nightCount: nightCnt,
@@ -13671,10 +14043,18 @@ async function runAiToolCall(name, args, uiAttachments) {
   }
 
   if (name === 'query_schedule') {
-    const dExact = args.date ? normDateISO(args.date) : '';
-    const dFrom = args.dateFrom ? normDateISO(args.dateFrom) : '';
-    const dTo = args.dateTo ? normDateISO(args.dateTo) : '';
-    const ym = String(args.month || '').trim();
+    const pDate = parseStrictDateISO(args.date);
+    const pFrom = parseStrictDateISO(args.dateFrom);
+    const pTo = parseStrictDateISO(args.dateTo);
+    const pMonth = parseStrictMonthYM(args.month);
+    if (!pDate.ok) return { ok: false, error: pDate.error, dataSyncedAsOf: syncInfo.note };
+    if (!pFrom.ok) return { ok: false, error: pFrom.error, dataSyncedAsOf: syncInfo.note };
+    if (!pTo.ok) return { ok: false, error: pTo.error, dataSyncedAsOf: syncInfo.note };
+    if (!pMonth.ok) return { ok: false, error: pMonth.error, dataSyncedAsOf: syncInfo.note };
+    const dExact = pDate.value;
+    const dFrom = pFrom.value;
+    const dTo = pTo.value;
+    const ym = pMonth.value;
     const siteQ = String(args.site || '').trim();
 
     let list = (A.daySummaries || []).slice();
@@ -13687,10 +14067,31 @@ async function runAiToolCall(name, args, uiAttachments) {
       list = list.filter(x => normSiteTokensForMatch((x.dt || '') + ' ' + (x.nt || '')).includes(qn));
     }
     list.sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')));
+    const maxShow = Math.min(62, Math.max(35, parseInt(args.limit, 10) || 60));
+    const summary = {
+      totalDays: list.length,
+      fullDays: list.filter(x => x.type === 'Lịch ngày (Full ngày)').length,
+      otConfirmedDays: list.filter(x => x.otStatus === 'CÓ - Tăng ca tối').length,
+      otWaitingDays: list.filter(x => x.otStatus === 'CHỜ PDF TỐI').length,
+      splitDays: list.filter(x => x.type === 'Sáng đêm' || x.type === 'Chiều đêm').length,
+      weekendDays: list.filter(x => x.type === 'Cuối tuần (T7/CN)').length,
+      restDays: list.filter(x => x.type === 'Nghỉ').length,
+      totalDayStops: list.reduce((s, x) => s + splitLocations(x.dt).length, 0),
+      totalNightStops: list.reduce((s, x) => s + splitLocations(x.nt).length, 0),
+      totalPdfCount: list.reduce((s, x) => s + (Number(x.totalCount) || 0), 0),
+      totalValidHours: Math.round(list.reduce((s, x) => s + (Number(x.validHrs) || 0), 0) * 100) / 100,
+      pass55Days: list.filter(x => x.st55 && x.st55.key === 'pass').length,
+      near55Days: list.filter(x => x.st55 && x.st55.key === 'near').length,
+      low55Days: list.filter(x => x.st55 && x.st55.key === 'low').length
+    };
     return {
       ok: true,
+      dataSyncedAsOf: syncInfo.note,
+      appliedFilters: { date: dExact || null, dateFrom: dFrom || null, dateTo: dTo || null, month: ym || null, site: siteQ || null },
       count: list.length,
-      schedules: list.slice(0, 25).map(x => ({
+      summary,
+      truncated: list.length > maxShow,
+      schedules: list.slice(0, maxShow).map(x => ({
         date: x.d,
         weekday: x.wd,
         shiftType: x.type,
@@ -13712,6 +14113,7 @@ async function runAiToolCall(name, args, uiAttachments) {
     if (d.lastVisit) uiAttachments.pdfVisitId = d.lastVisit.id;
     return {
       ok: true,
+      dataSyncedAsOf: syncInfo.note,
       name: d.name,
       address: d.addr || 'Chưa có địa chỉ',
       manager: d.contact ? (d.contact.manager || '') : '',
@@ -13761,21 +14163,39 @@ async function runAiToolCall(name, args, uiAttachments) {
       };
     });
     if (args.code) {
-      const cd = findChemDefFuzzy(args.code);
-      if (!cd) return { ok: false, error: `Không tìm thấy mã hóa chất/vật tư "${args.code}".` };
-      list = list.filter(x => x.code === cd.code);
+      const cRes = resolveChemDefStrict(args.code);
+      if (cRes.status !== 'exact') {
+        return {
+          ok: false,
+          needsClarification: true,
+          candidates: cRes.candidates || [],
+          dataSyncedAsOf: syncInfo.note,
+          error: cRes.status === 'ambiguous'
+            ? `Tên "${args.code}" chưa rõ là loại nào: ${(cRes.candidates || []).join(' / ')}. Hãy hỏi lại Vinh muốn xem loại nào.`
+            : `Không tìm thấy mã hóa chất/vật tư "${args.code}". Danh mục gồm: ${(cRes.candidates || []).join(', ')}.`
+        };
+      }
+      list = list.filter(x => x.code === cRes.def.code);
     } else if (args.lowOnly) {
       const lowKeys = new Set(getLowStockItems(A).map(x => x.code));
       list = list.filter(x => lowKeys.has(x.code));
     }
-    return { ok: true, count: list.length, items: list };
+    return { ok: true, dataSyncedAsOf: syncInfo.note, count: list.length, items: list };
   }
 
   if (name === 'query_parking') {
-    const dExact = args.date ? normDateISO(args.date) : '';
-    const dFrom = args.dateFrom ? normDateISO(args.dateFrom) : '';
-    const dTo = args.dateTo ? normDateISO(args.dateTo) : '';
-    const ym = String(args.month || '').trim();
+    const pDate = parseStrictDateISO(args.date);
+    const pFrom = parseStrictDateISO(args.dateFrom);
+    const pTo = parseStrictDateISO(args.dateTo);
+    const pMonth = parseStrictMonthYM(args.month);
+    if (!pDate.ok) return { ok: false, error: pDate.error, dataSyncedAsOf: syncInfo.note };
+    if (!pFrom.ok) return { ok: false, error: pFrom.error, dataSyncedAsOf: syncInfo.note };
+    if (!pTo.ok) return { ok: false, error: pTo.error, dataSyncedAsOf: syncInfo.note };
+    if (!pMonth.ok) return { ok: false, error: pMonth.error, dataSyncedAsOf: syncInfo.note };
+    const dExact = pDate.value;
+    const dFrom = pFrom.value;
+    const dTo = pTo.value;
+    const ym = pMonth.value;
     const siteQ = String(args.site || '').trim();
 
     let list = state.parking.slice();
@@ -13789,12 +14209,16 @@ async function runAiToolCall(name, args, uiAttachments) {
     }
     list.sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')) || (b.id - a.id));
     const totalFee = list.reduce((s, p) => s + (Number(p.fee) || 0), 0);
+    const maxPk = 60;
     return {
       ok: true,
+      dataSyncedAsOf: syncInfo.note,
+      appliedFilters: { date: dExact || null, dateFrom: dFrom || null, dateTo: dTo || null, month: ym || null, site: siteQ || null },
       count: list.length,
       totalFee,
       totalFeeFormatted: fmtVnd(totalFee),
-      items: list.slice(0, 25).map(p => ({ id: p.id, date: p.d, site: p.site, inTime: p.i, outTime: p.o, fee: p.fee, note: p.no || '' }))
+      truncated: list.length > maxPk,
+      items: list.slice(0, maxPk).map(p => ({ id: p.id, date: p.d, site: p.site, inTime: p.i, outTime: p.o, fee: p.fee, note: p.no || '' }))
     };
   }
 
@@ -13807,6 +14231,7 @@ async function runAiToolCall(name, args, uiAttachments) {
     if (kwQ) list = list.filter(r => normSearch((r.t || '') + ' ' + (r.ds || '') + ' ' + (r.site || '')).includes(kwQ));
     return {
       ok: true,
+      dataSyncedAsOf: syncInfo.note,
       count: list.length,
       items: list.slice(0, lim).map(r => ({ id: r.id, cat: r.cat, title: r.t, content: r.ds, pri: r.pri, site: r.site }))
     };
@@ -13831,14 +14256,17 @@ async function runAiToolCall(name, args, uiAttachments) {
         if (!qn || hay.includes(qn)) results.push({ name: n, manager: '', phone: '', addr: a, note: '' });
       });
     }
-    return { ok: true, count: results.length, contacts: results.slice(0, 20) };
+    return { ok: true, dataSyncedAsOf: syncInfo.note, count: results.length, contacts: results.slice(0, 20) };
   }
 
   if (name === 'query_daily_reconcile') {
     if (args.date) {
-      const rec = computeDayReconcileDetail(normDateISO(args.date), A);
+      const pD = parseStrictDateISO(args.date);
+      if (!pD.ok) return { ok: false, error: pD.error, dataSyncedAsOf: syncInfo.note };
+      const rec = computeDayReconcileDetail(pD.value, A);
       return {
         ok: true,
+        dataSyncedAsOf: syncInfo.note,
         mode: 'day',
         date: rec.d,
         shiftType: rec.type,
@@ -13853,10 +14281,13 @@ async function runAiToolCall(name, args, uiAttachments) {
         missingPdfs: rec.missingPdf.map(v => `${v.n} (${v.i}-${v.o})`)
       };
     }
-    const ym = String(args.month || getTodayISO().slice(0, 7)).trim();
+    const pM = args.month ? parseStrictMonthYM(args.month) : { ok: true, value: getTodayISO().slice(0, 7) };
+    if (!pM.ok) return { ok: false, error: pM.error, dataSyncedAsOf: syncInfo.note };
+    const ym = pM.value || getTodayISO().slice(0, 7);
     const list = computeDynamicReconcile(A, ym);
     return {
       ok: true,
+      dataSyncedAsOf: syncInfo.note,
       mode: 'month',
       month: ym,
       totalIssues: list.length,
@@ -13869,8 +14300,18 @@ async function runAiToolCall(name, args, uiAttachments) {
 
   // ========== CONFIRMATION-GATED MUTATIONS (DELETE / STOCK / BOTTLE) ==========
   if (name === 'update_inventory') {
-    const cd = findChemDefFuzzy(args.code || '');
-    if (!cd) return { ok: false, error: `Không tìm thấy mã hóa chất/vật tư "${args.code}".` };
+    const cResUi = resolveChemDefStrict(args.code || '');
+    if (cResUi.status !== 'exact') {
+      return {
+        ok: false,
+        needsClarification: true,
+        candidates: cResUi.candidates || [],
+        error: cResUi.status === 'ambiguous'
+          ? `Tên "${args.code}" chưa rõ là loại nào: ${(cResUi.candidates || []).join(' / ')}. Hãy hỏi lại Vinh.`
+          : `Không tìm thấy mã hóa chất/vật tư "${args.code}".`
+      };
+    }
+    const cd = cResUi.def;
     const qtyNum = Number(args.qty);
     if (!isFinite(qtyNum) || qtyNum < 0) return { ok: false, error: `Số lượng "${args.qty}" không hợp lệ.` };
     const mode = String(args.mode || 'set').toLowerCase();
@@ -13902,7 +14343,7 @@ async function runAiToolCall(name, args, uiAttachments) {
       queueInventoryQtySync(cd.key, newIn);
       return { ok: true, undoId, message: doneMsg };
     });
-    uiAttachments.confirmId = cId;
+    pushConfirmId(cId);
     return {
       ok: true,
       applied: false,
@@ -13927,8 +14368,18 @@ async function runAiToolCall(name, args, uiAttachments) {
   }
 
   if (name === 'finish_bottle') {
-    const cd = findChemDefFuzzy(args.code || '');
-    if (!cd) return { ok: false, error: `Không tìm thấy hóa chất "${args.code}".` };
+    const cResFb = resolveChemDefStrict(args.code || '');
+    if (cResFb.status !== 'exact') {
+      return {
+        ok: false,
+        needsClarification: true,
+        candidates: cResFb.candidates || [],
+        error: cResFb.status === 'ambiguous'
+          ? `Tên "${args.code}" chưa rõ là loại nào: ${(cResFb.candidates || []).join(' / ')}.`
+          : `Không tìm thấy hóa chất "${args.code}".`
+      };
+    }
+    const cd = cResFb.def;
     const lots = getChemLotList(cd.key);
     if (!lots.length) return { ok: false, error: `${cd.short} hiện chưa có số lô đang dùng.` };
     const oldLot = lots[0], nextLot = lots[1] || '';
@@ -13943,7 +14394,7 @@ async function runAiToolCall(name, args, uiAttachments) {
       queueInventoryLotSync(cd.key);
       return { ok: true, undoId, message: nextLot ? `Đã chuyển ${cd.short} sang lô mới ${nextLot}.` : `Đã xóa lô cũ ${oldLot} của ${cd.short}.` };
     });
-    uiAttachments.confirmId = cId;
+    pushConfirmId(cId);
     return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ người dùng xác nhận chuyển lô.' };
   }
 
@@ -13964,7 +14415,7 @@ async function runAiToolCall(name, args, uiAttachments) {
       queueWriteSync(['recs']);
       return { ok: true, undoId, message: `Đã xóa khuyến nghị #${target.id}: "${target.t}" & đồng bộ Sheet.` };
     });
-    uiAttachments.confirmId = cId;
+    pushConfirmId(cId);
     return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview, targetId: target.id, targetTitle: target.t };
   }
 
@@ -14013,7 +14464,7 @@ async function runAiToolCall(name, args, uiAttachments) {
       queueScheduleDateSync(d, false);
       return { ok: true, undoId, message: `Đã xóa ${removed.join(', ')} khỏi lịch ngày ${fmtDate(d)} & đồng bộ Sheet + Calendar.` };
     });
-    uiAttachments.confirmId = cId;
+    pushConfirmId(cId);
     return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview };
   }
 
@@ -14038,7 +14489,7 @@ async function runAiToolCall(name, args, uiAttachments) {
       queueWriteSync(['parking']);
       return { ok: true, undoId, message: `Đã xóa lượt gửi xe ${target.site} (${fmtVnd(target.fee)}) & đồng bộ Sheet.` };
     });
-    uiAttachments.confirmId = cId;
+    pushConfirmId(cId);
     return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview };
   }
 
@@ -14056,25 +14507,39 @@ async function runAiToolCall(name, args, uiAttachments) {
     if (alreadyExists && (!validType || (sc && sc.t === validType))) {
       return { ok: true, duplicateSkipped: true, message: `Điểm "${site}" đã có sẵn trong ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} — app tự bỏ qua không thêm trùng.` };
     }
-    const undoId = createUndoSnapshot(`Cập nhật lịch "${site}" ngày ${fmtDate(d)}`, ['schedules']);
-    if (!sc) {
-      sc = { d, wd: getVnWeekday(d), t: validType || 'Lịch ngày (Full ngày)', dt: 'Không có', nt: 'Không có', no: '' };
-      state.schedules.push(sc);
-    } else if (validType) {
-      sc.t = validType;
-    }
-    if (!alreadyExists) prevList.push(site);
-    sc[field] = dedupeSchedSites(prevList).join('; ') || 'Không có';
-    saveState();
-    renderCurrent();
-    queueScheduleDateSync(d, false);
-    uiAttachments.undoId = undoId;
-    return {
-      ok: true,
-      message: alreadyExists
-        ? `Điểm "${site}" đã có sẵn (không nhân đôi), đã đổi loại ca ngày ${fmtDate(d)} sang "${sc.t}" & đồng bộ Sheet + Calendar.`
-        : `Đã thêm "${site}" vào ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} & đồng bộ Sheet + Calendar.`
+    const applyAddSched = () => {
+      const undoId = createUndoSnapshot(`Cập nhật lịch "${site}" ngày ${fmtDate(d)}`, ['schedules']);
+      let scLive = state.schedules.find(x => x.d === d);
+      const curList = scLive ? dedupeSchedSites(splitLocations(scLive[field])) : [];
+      const curExists = !!(siteCore && curList.some(x => normSchedSiteCore(x) === siteCore));
+      if (!scLive) {
+        scLive = { d, wd: getVnWeekday(d), t: validType || 'Lịch ngày (Full ngày)', dt: 'Không có', nt: 'Không có', no: '' };
+        state.schedules.push(scLive);
+      } else if (validType) {
+        scLive.t = validType;
+      }
+      if (!curExists) curList.push(site);
+      scLive[field] = dedupeSchedSites(curList).join('; ') || 'Không có';
+      saveState();
+      renderCurrent();
+      queueScheduleDateSync(d, false);
+      return {
+        ok: true,
+        undoId,
+        message: curExists
+          ? `Điểm "${site}" đã có sẵn (không nhân đôi), đã đổi loại ca ngày ${fmtDate(d)} sang "${scLive.t}" & đồng bộ Sheet + Calendar.`
+          : `Đã thêm "${site}" vào ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ngày ${fmtDate(d)} & đồng bộ Sheet + Calendar.`
+      };
     };
+    if (isVoiceTurn) {
+      const preview = `Thêm lịch ngày ${fmtDate(d)} (${field === 'nt' ? 'Ca tối' : 'Ca ngày'}): "${site}"${validType ? ` [${validType}]` : ''}`;
+      const cId = createPendingConfirmation(name, args, preview, applyAddSched);
+      pushConfirmId(cId);
+      return { ok: true, applied: false, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Lệnh giọng nói cần Vinh bấm Xác nhận trên thẻ trước khi ghi vào lịch.' };
+    }
+    const resAddSc = applyAddSched();
+    uiAttachments.undoId = resAddSc.undoId;
+    return { ok: true, message: resAddSc.message };
   }
 
   if (name === 'replace_schedule_day') {
@@ -14105,7 +14570,7 @@ async function runAiToolCall(name, args, uiAttachments) {
       queueScheduleDateSync(d, false);
       return { ok: true, undoId, message: `Đã cập nhật sạch lịch ngày ${fmtDate(d)} (${dtArr.length} điểm ngày / ${ntArr.length} điểm tối) & đang đồng bộ Sheet + Calendar.` };
     });
-    uiAttachments.confirmId = cId;
+    pushConfirmId(cId);
     return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ Vinh bấm Xác nhận trên thẻ để ghi đè sạch lịch ngày này.' };
   }
 
@@ -14154,7 +14619,7 @@ async function runAiToolCall(name, args, uiAttachments) {
       queueScheduleDateSync(d, false);
       return { ok: true, undoId, message: `Đã chuyển ${movedNow.length} điểm sang ${toF === 'nt' ? 'Ca tối' : 'Ca ngày'} (đã tự lọc trùng) ngày ${fmtDate(d)} & đồng bộ Sheet + Calendar.` };
     });
-    uiAttachments.confirmId = cId;
+    pushConfirmId(cId);
     return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ Vinh bấm Xác nhận trên thẻ để chuyển ca sạch sẽ (không nhân đôi).' };
   }
 
@@ -14186,39 +14651,91 @@ async function runAiToolCall(name, args, uiAttachments) {
       queueScheduleDateSync(d, false);
       return { ok: true, undoId, message: `Đã ${lbl.toLowerCase()} & đang đồng bộ Sheet + Calendar.` };
     });
-    uiAttachments.confirmId = cId;
+    pushConfirmId(cId);
     return { ok: true, status: 'AWAITING_USER_CONFIRMATION', preview: lbl, message: 'Chờ Vinh bấm Xác nhận trên thẻ để xóa.' };
   }
 
   if (name === 'save_route_order') {
     const d = args.date && /^\d{4}-\d{2}-\d{2}$/.test(normDateISO(args.date)) ? normDateISO(args.date) : getTodayISO();
     const field = args.shift === 'nt' ? 'nt' : 'dt';
-    const undoId = createUndoSnapshot(`Đổi thứ tự lịch ${fmtDate(d)}`, ['schedules']);
-    const r = executeAiAction('SAVE_ROUTE_ORDER', { date: d, shift: field, sites: args.sites });
-    if (r.feedback && !/Không|Chưa|Thiếu/i.test(r.feedback)) {
-      queueScheduleDateSync(d, false);
-      uiAttachments.undoId = undoId;
-      return { ok: true, message: r.feedback };
+    const applySro = () => {
+      const undoId = createUndoSnapshot(`Đổi thứ tự lịch ${fmtDate(d)}`, ['schedules']);
+      const r = executeAiAction('SAVE_ROUTE_ORDER', { date: d, shift: field, sites: args.sites });
+      if (r.feedback && !/Không|Chưa|Thiếu/i.test(r.feedback)) {
+        queueScheduleDateSync(d, false);
+        return { ok: true, undoId, message: r.feedback };
+      }
+      return { ok: false, error: r.feedback || 'Không lưu được thứ tự lộ trình.' };
+    };
+    if (isVoiceTurn) {
+      const preview = `Đổi thứ tự lộ trình ngày ${fmtDate(d)} (${field === 'nt' ? 'Ca tối' : 'Ca ngày'}): ${Array.isArray(args.sites) ? args.sites.join(' → ') : ''}`;
+      const cId = createPendingConfirmation(name, args, preview, applySro);
+      pushConfirmId(cId);
+      return { ok: true, applied: false, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ Vinh bấm Xác nhận trên thẻ.' };
     }
-    return { ok: false, error: r.feedback || 'Không lưu được thứ tự lộ trình.' };
+    const rSro = applySro();
+    if (rSro.ok) { uiAttachments.undoId = rSro.undoId; return { ok: true, message: rSro.message }; }
+    return { ok: false, error: rSro.error };
   }
 
   if (name === 'complete_visit') {
     let chemsObj = {};
-    if (args.chemicalsJson) {
-      try { chemsObj = JSON.parse(args.chemicalsJson); } catch (_) {}
+    if (args.chemicalsJson && String(args.chemicalsJson).trim() !== '') {
+      try { chemsObj = JSON.parse(args.chemicalsJson); } catch (_) {
+        return { ok: false, needsClarification: true, error: `chemicalsJson không hợp lệ: ${args.chemicalsJson}` };
+      }
     }
-    const undoId = createUndoSnapshot(`Chốt biên bản ${args.site || ''}`, ['visits', 'parking', 'schedules']);
-    const r = executeAiAction('COMPLETE_VISIT', {
-      site: args.site, date: args.date, shift: args.shift,
-      inTime: args.inTime, outTime: args.outTime, chemicals: chemsObj,
+    // BƯỚC 1: KIỂM TRA CHẶT HÓA CHẤT — TUYỆT ĐỐI KHÔNG ÂM THẦM BỎ QUA TÊN LẠ / MƠ HỒ (VD "thuốc gián 30")!
+    const chemCheck = parseChemicalsStrict(chemsObj);
+    if (!chemCheck.ok) {
+      return {
+        ok: false,
+        needsClarification: true,
+        ambiguousChemicals: chemCheck.ambiguous,
+        unknownChemicals: chemCheck.unknown,
+        error: chemCheck.errorMessage
+      };
+    }
+    const pD = parseStrictDateISO(args.date);
+    if (!pD.ok) return { ok: false, error: pD.error };
+    const cleanD = pD.value || (schedTimer.active ? schedTimer.active.d : getTodayISO());
+    const cleanSite = cleanSchedSiteName(args.site || (schedTimer.active ? schedTimer.active.name : '')) || String(args.site || '').trim();
+    if (!cleanSite) return { ok: false, needsClarification: true, error: 'Chưa rõ tên khách hàng/cơ sở cần chốt điểm.' };
+
+    // Kiểm tra trùng trước khi hỏi xác nhận hoặc ghi
+    const resolvedShift = (args.shift === 'nt' || args.shift === 'T') ? 'T'
+      : ((args.shift === 'dt' || args.shift === 'N') ? 'N'
+      : (args.inTime && parseInt(String(args.inTime).split(':')[0], 10) >= 18 ? 'T' : 'N'));
+    const cPreviewTxt = chemListText(chemCheck.mapped) || 'Không dùng hóa chất';
+    const parkFeeNum = (args.parkingFee === '' || args.parkingFee == null) ? 0 : Math.max(0, Math.round(Number(args.parkingFee) || 0));
+
+    const payloadCv = {
+      site: cleanSite, date: cleanD, shift: args.shift,
+      inTime: args.inTime, outTime: args.outTime, chemicals: chemCheck.mapped,
       parkingFee: args.parkingFee, note: args.note
-    });
+    };
+    if (isVoiceTurn) {
+      const timeStr = (args.inTime || args.outTime) ? `, ${args.inTime || '?'}–${args.outTime || '?'}` : '';
+      const preview = `Chốt Check-in mới: "${cleanSite}" (${fmtDate(cleanD)}, ${resolvedShift === 'T' ? 'Ca tối' : 'Ca ngày'}${timeStr}) • Hóa chất: ${cPreviewTxt}${parkFeeNum > 0 ? ` • Gửi xe: ${fmtVnd(parkFeeNum)}` : ''}`;
+      const cId = createPendingConfirmation(name, args, preview, () => {
+        const undoId = createUndoSnapshot(`Chốt biên bản ${cleanSite}`, ['visits', 'parking', 'schedules']);
+        const r = executeAiAction('COMPLETE_VISIT', payloadCv);
+        if (r.feedback && /Đã chốt|Đã lưu/i.test(r.feedback)) {
+          return { ok: true, undoId, message: r.feedback };
+        }
+        return { ok: false, dupId: r.dupId || null, error: r.feedback || 'Không thể chốt điểm.' };
+      });
+      pushConfirmId(cId);
+      return { ok: true, applied: false, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Lệnh giọng nói cần Vinh kiểm tra lại thông tin & bấm Xác nhận trên thẻ trước khi chốt vào sổ.' };
+    }
+
+    const undoId = createUndoSnapshot(`Chốt biên bản ${cleanSite}`, ['visits', 'parking', 'schedules']);
+    const r = executeAiAction('COMPLETE_VISIT', payloadCv);
     if (r.feedback && /Đã chốt|Đã lưu/i.test(r.feedback)) {
       uiAttachments.undoId = undoId;
       return { ok: true, message: r.feedback };
     }
-    return { ok: false, dupId: r.dupId || null, error: r.feedback || 'Không thể chốt điểm.' };
+    return { ok: false, dupId: r.dupId || null, needsClarification: !!r.needsClarification, error: r.feedback || 'Không thể chốt điểm.' };
   }
 
   if (name === 'edit_visit') {
@@ -14245,13 +14762,26 @@ async function runAiToolCall(name, args, uiAttachments) {
         return { ok: false, error: 'chemicalsJson không hợp lệ.' };
       }
       if (parsedC && typeof parsedC === 'object') {
+        const badItems = [];
         Object.entries(parsedC).forEach(([k, val]) => {
-          const cd = findChemDefFuzzy(k);
-          if (!cd) return;
+          const cRes = resolveChemDefStrict(k);
+          if (cRes.status !== 'exact') {
+            badItems.push(cRes.status === 'ambiguous'
+              ? `"${k}" chưa rõ loại (${(cRes.candidates || []).join(' / ')})`
+              : `"${k}" không có trong danh mục 16 hóa chất/vật tư`);
+            return;
+          }
           const qn = Number(val) || 0;
-          if (qn > 0) nextC[cd.key] = qn;
-          else delete nextC[cd.key];
+          if (qn > 0) nextC[cRes.def.key] = qn;
+          else delete nextC[cRes.def.key];
         });
+        if (badItems.length) {
+          return {
+            ok: false,
+            needsClarification: true,
+            error: `Chưa sửa biên bản vì tên hóa chất chưa rõ: ${badItems.join('; ')}. Hãy hỏi lại Vinh đúng loại hóa chất.`
+          };
+        }
       }
     }
     const oldChemTxt = chemListText(target.c) || 'không';
@@ -14261,6 +14791,7 @@ async function runAiToolCall(name, args, uiAttachments) {
       const idx = state.visits.findIndex(v => v.id === target.id);
       if (idx < 0) return { ok: false, error: `Biên bản #${target.id} không còn tồn tại.` };
       const undoId = createUndoSnapshot(`Sửa biên bản #${target.id}`, ['visits']);
+      markVisitDeletedKeys(state.visits[idx]);
       state.visits[idx] = {
         ...state.visits[idx],
         d: nextD,
@@ -14278,7 +14809,7 @@ async function runAiToolCall(name, args, uiAttachments) {
       queueWriteSync(['visits']);
       return { ok: true, undoId, message: `Đã sửa biên bản #${target.id} (${nextName}, ${nextShift === 'T' ? 'Ca tối' : 'Ca ngày'}, ${newChemTxt}) & đồng bộ lại Sheet/tồn kho.` };
     });
-    uiAttachments.confirmId = cId;
+    pushConfirmId(cId);
     return { ok: true, applied: false, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Đang chờ Vinh bấm Xác nhận sửa biên bản trên thẻ.' };
   }
 
@@ -14292,6 +14823,7 @@ async function runAiToolCall(name, args, uiAttachments) {
       const liveTarget = state.visits.find(v => v.id === target.id);
       if (!liveTarget) return { ok: false, error: `Biên bản #${target.id} không còn tồn tại.` };
       const undoId = createUndoSnapshot(`Xóa biên bản #${target.id} (${liveTarget.n})`, ['visits']);
+      markVisitDeletedKeys(liveTarget);
       state.visits = state.visits.filter(v => v.id !== target.id);
       deleteLocalPdfBlob(target.id);
       saveState();
@@ -14299,60 +14831,119 @@ async function runAiToolCall(name, args, uiAttachments) {
       queueWriteSync(['visits']);
       return { ok: true, undoId, message: `Đã xóa biên bản #${target.id} (${liveTarget.n}, ${cTxt}) & đồng bộ lại Sheet/tồn kho.` };
     });
-    uiAttachments.confirmId = cId;
+    pushConfirmId(cId);
     return { ok: true, applied: false, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Đang chờ Vinh bấm Xác nhận xóa biên bản trên thẻ.' };
   }
 
   if (name === 'add_parking') {
-    const undoId = createUndoSnapshot(`Ghi gửi xe ${args.site || ''} (${fmtVnd(args.fee)})`, ['parking']);
-    const r = executeAiAction('ADD_PARKING', args);
-    if (r.feedback && /Đã ghi/i.test(r.feedback)) {
-      uiAttachments.undoId = undoId;
-      return { ok: true, message: r.feedback };
+    const pD = parseStrictDateISO(args.date);
+    if (!pD.ok) return { ok: false, error: pD.error };
+    const cleanD = pD.value || getTodayISO();
+    const siteStr = String(args.site || '').trim();
+    if (!siteStr) return { ok: false, needsClarification: true, error: 'Thiếu tên địa điểm gửi xe.' };
+    const feeVal = (args.fee === '' || args.fee == null) ? 10000 : Math.max(0, Math.round(Number(args.fee) || 0));
+    const applyPk = () => {
+      const undoId = createUndoSnapshot(`Ghi gửi xe ${siteStr} (${fmtVnd(feeVal)})`, ['parking']);
+      const r = executeAiAction('ADD_PARKING', { ...args, date: cleanD, site: siteStr, fee: feeVal });
+      if (r.feedback && /Đã ghi/i.test(r.feedback)) return { ok: true, undoId, message: r.feedback };
+      return { ok: false, error: r.feedback || 'Không ghi được vé gửi xe.' };
+    };
+    if (isVoiceTurn) {
+      const preview = `Ghi vé gửi xe ngày ${fmtDate(cleanD)}: "${siteStr}" • ${fmtVnd(feeVal)}${args.inTime || args.outTime ? ` (${args.inTime || '?'}–${args.outTime || '?'})` : ''}`;
+      const cId = createPendingConfirmation(name, args, preview, applyPk);
+      pushConfirmId(cId);
+      return { ok: true, applied: false, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ Vinh bấm Xác nhận trên thẻ trước khi lưu gửi xe.' };
     }
-    return { ok: false, error: r.feedback || 'Không ghi được vé gửi xe.' };
+    const rPk = applyPk();
+    if (rPk.ok) { uiAttachments.undoId = rPk.undoId; return { ok: true, message: rPk.message }; }
+    return { ok: false, error: rPk.error };
   }
 
   if (name === 'add_chem_lot') {
-    const undoId = createUndoSnapshot(`Cập nhật lô ${args.code || ''}: ${args.lot || ''}`, ['inventory']);
-    const r = executeAiAction('ADD_CHEM_LOT', args);
-    if (r.feedback && /Đã /i.test(r.feedback)) {
-      uiAttachments.undoId = undoId;
-      return { ok: true, message: r.feedback };
+    const cResLot = resolveChemDefStrict(args.code || args.name || '');
+    if (cResLot.status !== 'exact') {
+      return {
+        ok: false,
+        needsClarification: true,
+        candidates: cResLot.candidates || [],
+        error: cResLot.status === 'ambiguous'
+          ? `Tên "${args.code}" chưa rõ loại: ${(cResLot.candidates || []).join(' / ')}.`
+          : `Không tìm thấy hóa chất "${args.code}".`
+      };
     }
-    return { ok: false, error: r.feedback || 'Không cập nhật được số lô.' };
+    const lotStr = String(args.lot || '').trim();
+    if (!lotStr) return { ok: false, needsClarification: true, error: `Thiếu mã số lô cho ${cResLot.def.short}.` };
+    const applyLot = () => {
+      const undoId = createUndoSnapshot(`Cập nhật lô ${cResLot.def.code}: ${lotStr}`, ['inventory']);
+      const r = executeAiAction('ADD_CHEM_LOT', { ...args, code: cResLot.def.code, lot: lotStr });
+      if (r.feedback && /Đã /i.test(r.feedback)) return { ok: true, undoId, message: r.feedback };
+      return { ok: false, error: r.feedback || 'Không cập nhật được số lô.' };
+    };
+    if (isVoiceTurn) {
+      const preview = `Lưu số lô ${cResLot.def.short} (${cResLot.def.code}): "${lotStr}" (${args.mode === 'replace' ? 'lô đang dùng' : 'lô dự phòng/mới'})`;
+      const cId = createPendingConfirmation(name, args, preview, applyLot);
+      pushConfirmId(cId);
+      return { ok: true, applied: false, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ Vinh bấm Xác nhận trên thẻ.' };
+    }
+    const rLot = applyLot();
+    if (rLot.ok) { uiAttachments.undoId = rLot.undoId; return { ok: true, message: rLot.message }; }
+    return { ok: false, error: rLot.error };
   }
 
   if (name === 'save_contact') {
-    const undoId = createUndoSnapshot(`Lưu liên hệ ${args.site || ''}`, ['contacts']);
-    const r = executeAiAction('SAVE_CONTACT', args);
-    if (r.feedback && /Đã lưu/i.test(r.feedback)) {
-      uiAttachments.undoId = undoId;
-      return { ok: true, message: r.feedback };
+    const applyCt = () => {
+      const undoId = createUndoSnapshot(`Lưu liên hệ ${args.site || ''}`, ['contacts']);
+      const r = executeAiAction('SAVE_CONTACT', args);
+      if (r.feedback && /Đã lưu/i.test(r.feedback)) return { ok: true, undoId, message: r.feedback };
+      return { ok: false, error: r.feedback || 'Không lưu được liên hệ.' };
+    };
+    if (isVoiceTurn) {
+      const preview = `Lưu danh bạ "${args.site || ''}"${args.manager ? ` • QL: ${args.manager}` : ''}${args.phone ? ` • SĐT: ${args.phone}` : ''}`;
+      const cId = createPendingConfirmation(name, args, preview, applyCt);
+      pushConfirmId(cId);
+      return { ok: true, applied: false, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ Vinh bấm Xác nhận trên thẻ.' };
     }
-    return { ok: false, error: r.feedback || 'Không lưu được liên hệ.' };
+    const rCt = applyCt();
+    if (rCt.ok) { uiAttachments.undoId = rCt.undoId; return { ok: true, message: rCt.message }; }
+    return { ok: false, error: rCt.error };
   }
 
   if (name === 'add_rec') {
-    const undoId = createUndoSnapshot(`Thêm khuyến nghị "${args.title || ''}"`, ['recs']);
-    const r = executeAiAction('ADD_REC', args);
-    if (r.recId) uiAttachments.recId = r.recId;
-    if (r.feedback && /Đã thêm/i.test(r.feedback)) {
-      uiAttachments.undoId = undoId;
-      return { ok: true, recId: r.recId, message: r.feedback };
+    const applyRec = () => {
+      const undoId = createUndoSnapshot(`Thêm khuyến nghị "${args.title || ''}"`, ['recs']);
+      const r = executeAiAction('ADD_REC', args);
+      if (r.recId) uiAttachments.recId = r.recId;
+      if (r.feedback && /Đã thêm/i.test(r.feedback)) return { ok: true, undoId, recId: r.recId, message: r.feedback };
+      return { ok: false, error: r.feedback || 'Không thêm được khuyến nghị.' };
+    };
+    if (isVoiceTurn) {
+      const preview = `Thêm khuyến nghị [${args.category || 'Vệ sinh'}]: "${args.title || ''}"`;
+      const cId = createPendingConfirmation(name, args, preview, applyRec);
+      pushConfirmId(cId);
+      return { ok: true, applied: false, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ Vinh bấm Xác nhận trên thẻ.' };
     }
-    return { ok: false, error: r.feedback || 'Không thêm được khuyến nghị.' };
+    const rRec = applyRec();
+    if (rRec.ok) { uiAttachments.undoId = rRec.undoId; return { ok: true, recId: rRec.recId, message: rRec.message }; }
+    return { ok: false, error: rRec.error };
   }
 
   if (name === 'edit_rec') {
-    const undoId = createUndoSnapshot(`Sửa khuyến nghị #${args.id || args.query || ''}`, ['recs']);
-    const r = executeAiAction('EDIT_REC', args);
-    if (r.recId) uiAttachments.recId = r.recId;
-    if (r.feedback && /Đã sửa/i.test(r.feedback)) {
-      uiAttachments.undoId = undoId;
-      return { ok: true, recId: r.recId, message: r.feedback };
+    const applyERec = () => {
+      const undoId = createUndoSnapshot(`Sửa khuyến nghị #${args.id || args.query || ''}`, ['recs']);
+      const r = executeAiAction('EDIT_REC', args);
+      if (r.recId) uiAttachments.recId = r.recId;
+      if (r.feedback && /Đã sửa/i.test(r.feedback)) return { ok: true, undoId, recId: r.recId, message: r.feedback };
+      return { ok: false, error: r.feedback || 'Không tìm thấy khuyến nghị để sửa.' };
+    };
+    if (isVoiceTurn) {
+      const preview = `Sửa khuyến nghị #${args.id || args.query || ''}${args.title ? ` → "${args.title}"` : ''}`;
+      const cId = createPendingConfirmation(name, args, preview, applyERec);
+      pushConfirmId(cId);
+      return { ok: true, applied: false, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ Vinh bấm Xác nhận trên thẻ.' };
     }
-    return { ok: false, error: r.feedback || 'Không tìm thấy khuyến nghị để sửa.' };
+    const rERec = applyERec();
+    if (rERec.ok) { uiAttachments.undoId = rERec.undoId; return { ok: true, recId: rERec.recId, message: rERec.message }; }
+    return { ok: false, error: rERec.error };
   }
 
   if (name === 'plan_route') {
@@ -14640,6 +15231,18 @@ async function runAiToolCall(name, args, uiAttachments) {
   };
   const legacyAct = actionMap[name];
   if (legacyAct) {
+    if (isVoiceTurn && (legacyAct === 'REMEMBER_FACT' || legacyAct === 'FORGET_FACT')) {
+      const preview = legacyAct === 'REMEMBER_FACT'
+        ? `Lưu vào Trí nhớ dài hạn: "${args.text || ''}"`
+        : `Xóa khỏi Trí nhớ dài hạn: "${args.query || ''}"`;
+      const cId = createPendingConfirmation(name, args, preview, () => {
+        const rM = executeAiAction(legacyAct, args);
+        const fbM = String(rM.feedback || '').trim();
+        return /^(Không|Thiếu|Lỗi)/i.test(fbM) ? { ok: false, error: fbM } : { ok: true, message: fbM || 'Đã cập nhật trí nhớ.' };
+      });
+      pushConfirmId(cId);
+      return { ok: true, applied: false, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Chờ Vinh bấm Xác nhận trên thẻ.' };
+    }
     if (legacyAct === 'OPEN_TAB' || (legacyAct === 'STOP_TIMER' && args.openCheckin)) uiAttachments.leftModal = true;
     const r = executeAiAction(legacyAct, args);
     if (r.mapUrl) uiAttachments.mapUrl = r.mapUrl;
@@ -14670,9 +15273,11 @@ function buildCompactAiSystemPrompt() {
     ? '\n=== SHEET PHỤ ĐÃ NẠP ===\n' + extraSheets.map(s => `[${s.name}]\n${s.text.slice(0, 1800)}`).join('\n')
     : '';
 
+  const syncInfo = getSyncFreshnessInfo();
   return [
     'Bạn là Trợ lý AI thông minh của kỹ thuật viên kiểm soát dịch hại Rentokil Nguyễn Huy Vinh tại Hà Nội.',
     `Hôm nay: ${today} (${getVnWeekday(today)}), giờ máy: ${nowHHMM()}. Hôm qua: ${yesterday} (${getVnWeekday(yesterday)}). Ngày mai: ${tomorrow} (${getVnWeekday(tomorrow)}).`,
+    `Mốc đồng bộ dữ liệu: ${syncInfo.note}.`,
     timerLine,
     '',
     'NGUYÊN TẮC CỐT LÕI (BẮT BUỘC TUÂN THỦ):',
@@ -14687,6 +15292,8 @@ function buildCompactAiSystemPrompt() {
     '6. SỬA / CHUYỂN / DỌN TRÙNG LỊCH: TUYỆT ĐỐI KHÔNG gọi lặp `add_schedule` + `remove_schedule` khi Vinh muốn chuyển ca từ đêm sang ngày, sửa cả ngày hoặc dọn điểm trùng! BẮT BUỘC dùng 1 trong 3 lệnh chuyên biệt: `move_schedule_shift` (chuyển điểm/cả ca giữa dt ↔ nt), `replace_schedule_day` (ghi đè sạch cả ngày, tự chống trùng), hoặc `clear_schedule_day` (xóa sạch 1 ca/cả ngày). Lưu ý: Bảng lịch ghi "Sáng đêm" hoặc "Chiều đêm" vẫn xếp các điểm làm việc đó vào **Ca ngày (`dt`)** (chỉ tách vào `nt` khi có bảng "Lịch tối" riêng biệt hẹn 20h–23h).',
     '7. TÁCH RIÊNG TUYẾN CA NGÀY & CA TỐI: Vinh KHÔNG chạy 1 mạch từ sáng đến tối. Khi phân tích lộ trình/đường đi (`plan_route` hoặc `open_route`), LUÔN trình bày tách biệt rõ 2 mục: ☀️ Tuyến Ca ngày (1, 2, 3...) và 🌙 Tuyến Ca tối (1, 2...), kèm km riêng của từng ca — TUYỆT ĐỐI KHÔNG gộp điểm ca tối vào nối tiếp ca ngày.',
     '8. SỬA / XÓA BIÊN BẢN ĐÃ CHỐT (CHỐNG TRÙNG): Khi Vinh muốn sửa tên, giờ, ca, số hóa chất/bẫy chuột của điểm đã chốt HOẶC xóa biên bản bị lặp -> BẮT BUỘC gọi `query_visits` lấy đúng `#id`, rồi gọi `edit_visit` hoặc `delete_visit` (đều có thẻ xác nhận & Hoàn tác). TUYỆT ĐỐI KHÔNG gọi `complete_visit` thêm lần nữa để đè lên bản cũ!',
+    '9. BẮT BUỘC GHI MỐC ĐỒNG BỘ KHI TRẢ LỜI SỐ LIỆU: Mọi câu trả lời có số liệu (tồn kho, số biên bản, tổng giờ, lịch tháng, tiền gửi xe, đối chiếu) PHẢI kèm 1 dòng ngắn ghi rõ mốc đồng bộ theo đúng trường `dataSyncedAsOf` của tool (VD: "(Số liệu tính đến lần đồng bộ từ Sheet lúc 02:15 ngày 29/12/2026)").',
+    '10. TÊN HÓA CHẤT LẠ / MƠ HỒ & LỆNH GIỌNG NÓI: Nếu Vinh nói tên hóa chất chung chung/lạ (VD "thuốc gián 30", "thuốc phun 20", "khay chuột 5", "keo đèn 2") hoặc tool trả `needsClarification: true`, TUYỆT ĐỐI KHÔNG tự đoán hay âm thầm bỏ qua — hãy hỏi lại Vinh chọn đúng tên/mã trong danh sách `candidates`. Với lệnh giọng nói có ghi dữ liệu, app tự tạo thẻ Xác nhận: hãy nhắc Vinh kiểm tra lại thông tin rồi bấm Xác nhận.',
     '',
     '=== TRÍ NHỚ DÀI HẠN CỦA VINH ===',
     memLines,
@@ -14694,7 +15301,77 @@ function buildCompactAiSystemPrompt() {
   ].join('\n');
 }
 
-async function sendAiPrompt(userText, audio) {
+function buildAudioVoiceVocabulary() {
+  const today = getTodayISO();
+  const yest = new Date(Date.now() - 86400000).toLocaleDateString('sv-SE');
+  const tom = new Date(Date.now() + 86400000).toLocaleDateString('sv-SE');
+  const sites = [];
+  const seen = new Set();
+  const addS = (raw) => {
+    const clean = cleanSchedSiteName(raw || '') || String(raw || '').trim();
+    const k = normSearch(clean);
+    if (!k || clean.length < 2 || seen.has(k)) return;
+    seen.add(k);
+    sites.push(clean);
+  };
+  [today, yest, tom].forEach(d => {
+    const sc = state.schedules.find(x => x.d === d);
+    if (!sc) return;
+    splitLocations(sc.dt).forEach(addS);
+    splitLocations(sc.nt).forEach(addS);
+  });
+  Object.keys(getKnownCustomers()).forEach(addS);
+  Object.values(state.contacts || {}).forEach(c => { if (c && c.name) addS(c.name); });
+  const chemList = CHEM_DEFS.map(c => `${c.code}: ${c.short} (${c.name}, ${c.unit})`).join(' | ');
+  return {
+    sitesText: sites.slice(0, 120).join(' | '),
+    chemsText: chemList
+  };
+}
+
+async function transcribeAudioWithGemini(audio, apiUrl) {
+  const wav = await toWav16k(audio);
+  const vocab = buildAudioVoiceVocabulary();
+  const prompt = [
+    'Bạn là hệ thống phiên âm giọng nói tiếng Việt cho kỹ thuật viên kiểm soát côn trùng Rentokil Hà Nội (Nguyễn Huy Vinh).',
+    'Hãy nghe kỹ đoạn ghi âm và chép lại CHÍNH XÁC nguyên văn câu nói tiếng Việt của Vinh.',
+    '',
+    'DANH SÁCH TÊN KHÁCH HÀNG QUEN THUỘC (dùng để viết đúng chính tả khi lời nói khớp rõ):',
+    vocab.sitesText || '(chưa có)',
+    '',
+    'DANH SÁCH 16 MÃ HÓA CHẤT & VẬT TƯ CHUẨN:',
+    vocab.chemsText,
+    '',
+    'QUY TẮC BẮT BUỘC:',
+    '1. Chỉ đối chiếu tên khách / hóa chất trong danh sách khi âm thanh thực sự khớp rõ ràng (VD nghe "bi tho 20" -> "Bithor 20", "tê pê băng" -> "TPBank", "tráp côn" -> "Trapcoll").',
+    '2. NẾU người nói dùng từ chung chung hoặc tên lạ không có trong danh sách (VD "thuốc gián 30", "thuốc phun 20", "khay chuột 8"), PHẢI giữ nguyên đúng từ họ nói — TUYỆT ĐỐI KHÔNG tự đoán sang 1 mã cụ thể!',
+    '3. Nếu đoạn ghi âm hoàn toàn im lặng hoặc chỉ có tạp âm không có lời nói, trả transcript="".',
+    '4. Trả về DUY NHẤT JSON thuần: {"transcript":"..."}'
+  ].join('\n');
+
+  const res = await fetchGeminiWithTimeout(apiUrl, {
+    contents: [{ role: 'user', parts: [{ inlineData: wav }, { text: prompt }] }],
+    generationConfig: { responseMimeType: 'application/json', temperature: 0.05, maxOutputTokens: 2048 }
+  }, AI_FETCH_TIMEOUT_MS);
+  if (!res || !res.ok) {
+    const errTxt = res ? (await res.text()).slice(0, 160) : 'không phản hồi';
+    throw new Error(`Lỗi nhận giọng nói (${res ? res.status : 'net'}): ${errTxt}`);
+  }
+  const j = await res.json();
+  if (j && j.candidates && j.candidates[0] && j.candidates[0].finishReason === 'MAX_TOKENS') throw new Error('Phiên âm bị cắt giữa chừng nên app chưa làm gì. Anh nói lại ngắn hơn giúp em.');
+  const parts = (j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+  const raw = parts.filter(p => p && p.text && !p.thought).map(p => p.text).join('').trim();
+  try {
+    const sIdx = raw.indexOf('{'), eIdx = raw.lastIndexOf('}');
+    const obj = JSON.parse(sIdx !== -1 && eIdx !== -1 ? raw.slice(sIdx, eIdx + 1) : raw);
+    return String(obj.transcript || '').trim();
+  } catch (_) {
+    if (raw.startsWith('{')) return '';
+    return raw.replace(/^["'`]+|["'`]+$/g, '').trim();
+  }
+}
+
+async function sendAiPrompt(userText, audio, opts) {
   if (aiAgent.busy) {
     showToast('AI đang xử lý câu trước — bấm ⏹ Hủy nếu mạng chậm');
     return;
@@ -14711,20 +15388,53 @@ async function sendAiPrompt(userText, audio) {
     return renderAiAgentModal();
   }
   const isOpen = () => document.getElementById('modalBackdrop').classList.contains('open');
+  const isVoiceTurn = !!(audio || (opts && opts.isVoice));
 
   aiAgent.busy = true;
-  aiAgent.busyStatus = 'Đang kết nối AI...';
+  aiAgent.busyStatus = audio ? 'Đang nghe & chuyển giọng nói bằng Gemini...' : 'Đang kết nối AI...';
   aiAgent.abortCtrl = new AbortController();
   stopAiSpeech();
 
-  const userMsg = { role: 'user', text: userText || '🎙️ (Tin nhắn thoại)', ts: nowHHMM(), dateIso: getTodayISO() };
+  const initUserDisplay = audio
+    ? '🎙️ Đang nghe & nhận diện lời nói...'
+    : (isVoiceTurn ? `🎙️ Tôi nghe: ${userText}` : userText);
+  const userMsg = {
+    role: 'user',
+    text: initUserDisplay,
+    transcript: isVoiceTurn && !audio ? String(userText || '') : '',
+    isVoice: isVoiceTurn,
+    ts: nowHHMM(),
+    dateIso: getTodayISO()
+  };
   aiAgent.messages.push(userMsg);
   renderAiAgentModal();
 
   try {
     if (!navigator.onLine) throw new Error('Đang mất mạng — vui lòng bật 4G/Wi-Fi rồi thử lại.');
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
 
-    const wantsSheet = typeof userText === 'string' && /(google\s*sheet|sheet|bảng\s*tính|đồng\s*bộ|mới\s*nhất)/i.test(userText);
+    let effectiveText = String(userText || '').trim();
+    if (audio) {
+      const heard = await transcribeAudioWithGemini(audio, apiUrl);
+      if (!heard) {
+        userMsg.text = '🎙️ Tôi nghe: (không nghe rõ lời nói)';
+        aiAgent.messages.push({
+          role: 'bot',
+          text: '⚠️ Em chưa nghe rõ lời anh nói (âm thanh quá nhỏ hoặc im lặng). Anh bấm 🎙️ nói lại giúp em nhé.',
+          ts: nowHHMM(),
+          dateIso: getTodayISO()
+        });
+        saveAiChatHistory();
+        return;
+      }
+      effectiveText = heard;
+      userMsg.text = `🎙️ Tôi nghe: ${heard}`;
+      userMsg.transcript = heard;
+      saveAiChatHistory();
+      if (isOpen()) renderAiAgentModal();
+    }
+
+    const wantsSheet = typeof effectiveText === 'string' && /(google\s*sheet|sheet|bảng\s*tính|đồng\s*bộ|mới\s*nhất)/i.test(effectiveText);
     const hasExtraNotLoaded = !!getExtraSheetsRaw().trim() && !getExtraSheetsCache().length;
     if (wantsSheet || hasExtraNotLoaded) {
       aiAgent.busyStatus = 'Đang đồng bộ dữ liệu mới nhất...';
@@ -14740,7 +15450,8 @@ async function sendAiPrompt(userText, audio) {
     const history = [];
     aiAgent.messages.slice(0, -1).filter(m => !m.isWelcome && m.text).slice(-16).forEach(m => {
       if (m.role === 'user') {
-        history.push({ role: 'user', parts: [{ text: m.text }] });
+        const cleanHistTxt = m.transcript ? `🎙️ Tôi nghe: ${m.transcript}` : m.text;
+        history.push({ role: 'user', parts: [{ text: cleanHistTxt }] });
       } else if (m.role === 'bot') {
         const suffix = m.toolLog ? `\n[Kết quả thực tế hệ thống: ${m.toolLog}]` : '';
         history.push({ role: 'model', parts: [{ text: m.text + suffix }] });
@@ -14749,15 +15460,13 @@ async function sendAiPrompt(userText, audio) {
       }
     });
 
-    const userParts = audio
-      ? [{ inlineData: await toWav16k(audio) }, { text: 'Nghe kỹ yêu cầu bằng tiếng Việt của tôi và dùng các công cụ phù hợp để tra cứu hoặc thực hiện.' }]
-      : [{ text: userText }];
-
-    const loopContents = [...history, { role: 'user', parts: userParts }];
+    const userPromptForModel = isVoiceTurn
+      ? `[Lệnh bằng giọng nói — mọi thao tác ghi dữ liệu sẽ hiện thẻ Xác nhận] ${effectiveText}`
+      : effectiveText;
+    const loopContents = [...history, { role: 'user', parts: [{ text: userPromptForModel }] }];
     const systemText = buildCompactAiSystemPrompt();
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`;
 
-    const uiAttachments = { mapUrl: '', routeLinks: [], pdfVisitId: null, recId: null, confirmId: '', undoId: '', customerSite: '', leftModal: false };
+    const uiAttachments = { mapUrl: '', routeLinks: [], pdfVisitId: null, recId: null, confirmId: '', confirmIds: [], undoId: '', customerSite: '', leftModal: false };
     const executedToolsLog = [];
     const executedActionNames = [];
     let finalReply = '';
@@ -14816,7 +15525,7 @@ async function sendAiPrompt(userText, audio) {
 
         let toolResult;
         try {
-          toolResult = await runAiToolCall(tName, tArgs, uiAttachments);
+          toolResult = await runAiToolCall(tName, tArgs, uiAttachments, { isVoice: isVoiceTurn, heardText: effectiveText });
         } catch (toolErr) {
           toolResult = { ok: false, error: String(toolErr && toolErr.message ? toolErr.message : toolErr) };
         }
@@ -14853,6 +15562,7 @@ async function sendAiPrompt(userText, audio) {
       pdfVisitId: uiAttachments.pdfVisitId || null,
       recId: uiAttachments.recId || null,
       confirmId: uiAttachments.confirmId || '',
+      confirmIds: Array.isArray(uiAttachments.confirmIds) ? uiAttachments.confirmIds : [],
       undoId: uiAttachments.undoId || '',
       customerSite: uiAttachments.customerSite || '',
       toolLog: executedToolsLog.join(' | '),
@@ -14860,7 +15570,7 @@ async function sendAiPrompt(userText, audio) {
       dateIso: getTodayISO()
     };
     aiAgent.messages.push(botMsg);
-    recordAiHabit(String(userText || ''), executedActionNames);
+    recordAiHabit(String(effectiveText || userText || ''), executedActionNames);
     saveAiChatHistory();
 
     aiAgent.busy = false;
