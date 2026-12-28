@@ -1765,7 +1765,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v86</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v87</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -5191,7 +5191,8 @@ function buildScheduleHtml(A) {
     <div class="card" style="padding:10px 12px">
       <div class="btn-row" style="margin-bottom:8px">
         <button type="button" class="btn btn-teal btn-sm" style="flex:1" id="scanSchedImgBtn" onclick="triggerScanScheduleImagesFromUi('')">🖼️ Quét &amp; đổi tên ảnh mới</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="openScheduleImagesModal(false)">👁️ Xem ảnh lịch</button>
+        <button type="button" class="btn btn-outline btn-sm" onclick="openScheduleImagesModal(false)">👁️ Xem ảnh</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="pushSchedulesToGoogleCalendarViaExec('', true)" title="Đẩy toàn bộ lịch trên App từ hôm nay trở đi lên Google Sheets &amp; xóa sạch điểm thừa trên Google Calendar">📅 Đẩy Lịch GG</button>
       </div>
       <div class="btn-row" style="justify-content:space-between">
         <button class="btn btn-primary btn-sm" onclick="openShiftCalcModal()">Chia giờ ca 8h (6h+2h)</button>
@@ -9545,13 +9546,71 @@ async function pushAllToGoogleSheets() {
     openSheetsConfigModal();
     return;
   }
-  if (!confirm('Đẩy toàn bộ dữ liệu trên máy lên Google Sheets? (Các ô sửa tay trực tiếp trên Sheet chưa kéo về máy sẽ bị ghi đè theo bản trên máy)')) return;
+  if (!confirm('Đẩy toàn bộ dữ liệu trên máy lên Google Sheets & Google Calendar? (Các ô sửa tay trực tiếp trên Sheet chưa kéo về máy sẽ bị ghi đè theo bản trên máy)')) return;
   state._localRestoreHold = false;
   saveState();
   queueFullInventorySync();
   queueFullScheduleSync();
   saveOutbox(['parking', 'visits', 'schedules', 'inventory', 'recs', 'contacts']);
   await flushWriteQueue(true);
+  try { await pushSchedulesToGoogleCalendarViaExec('', false); } catch (_) {}
+}
+
+async function pushSchedulesToGoogleCalendarViaExec(targetDateIso, showAlerts) {
+  const cfg = loadSheetsCfg();
+  const url = normWriteUrl(cfg.writeUrl);
+  if (!url) {
+    if (showAlerts) openSheetsConfigModal();
+    return { ok: false, error: 'Chưa gắn link Apps Script (/exec).' };
+  }
+  if (!navigator.onLine) {
+    return { ok: false, error: 'Đang mất mạng — chưa thể đồng bộ lên Google Calendar.' };
+  }
+  const dFilter = (targetDateIso && /^\d{4}-\d{2}-\d{2}$/.test(normDateISO(targetDateIso))) ? normDateISO(targetDateIso) : '';
+  const todayIso = getTodayISO();
+  const listToSend = state.schedules
+    .filter(s => s && s.d && (dFilter ? s.d === dFilter : s.d >= todayIso))
+    .map(s => ({
+      d: s.d, wd: s.wd || getVnWeekday(s.d), t: s.t || 'Lịch ngày (Full ngày)',
+      dt: s.dt || 'Không có', nt: s.nt || 'Không có', no: s.no || '', manualEdit: true
+    }));
+
+  if (showAlerts) showToast('Đang đẩy lịch lên Google Sheets & Google Calendar...');
+  const payload = withExecAuth({
+    action: 'sync_calendar',
+    date: dFilter,
+    schedulesMode: 'patch',
+    forceCalendar: true,
+    syncCalendar: true,
+    schedules: listToSend,
+    sentAt: new Date().toISOString()
+  });
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    redirect: 'follow'
+  });
+  const text = await res.text();
+  let jsonRes = null;
+  try { jsonRes = JSON.parse(text); } catch (_) {}
+  if (!res.ok || !jsonRes || jsonRes.ok !== true) {
+    const err = (jsonRes && jsonRes.error) || ('HTTP ' + res.status);
+    if (showAlerts) showToast('Lỗi đồng bộ Calendar: ' + err);
+    return { ok: false, error: err };
+  }
+  // Kiểm tra xem Apps Script đã lên v77 chưa (nếu chưa có field calDays thì là bản cũ)
+  if (typeof jsonRes.calDays === 'undefined') {
+    // Dự phòng: đẩy qua sync_sections với forceCalendar=true
+    const msgOld = 'Apps Script hiện tại chưa có lệnh sync_calendar (cần cập nhật Code.gs lên bản v77 để đồng bộ ép Google Calendar).';
+    if (showAlerts) showToast(msgOld);
+    return { ok: false, error: msgOld };
+  }
+  const msg = jsonRes.summary || `Đã đồng bộ lại ${jsonRes.calDays} ngày (${jsonRes.calEvents || 0} sự kiện) lên Google Calendar.`;
+  if (showAlerts) showToast('✅ ' + msg);
+  setSyncBar('ok', `Đã đẩy lịch lên Google Calendar • ${nowHHMM()}`);
+  return { ok: true, calDays: jsonRes.calDays, calEvents: jsonRes.calEvents || 0, message: msg };
 }
 
 window.addEventListener('online', () => {
@@ -13122,7 +13181,17 @@ const AI_TOOL_DECLARATIONS = [
   },
   {
     name: 'sync_sheets',
-    description: 'Đồng bộ dữ liệu 2 chiều ngay với Google Sheets.'
+    description: 'Kéo dữ liệu mới nhất từ Google Sheets về App (CHỈ dùng để tải dữ liệu từ Sheet về; KHÔNG dùng khi người dùng muốn đẩy lịch từ App lên Google Calendar).'
+  },
+  {
+    name: 'sync_calendar',
+    description: 'Đẩy toàn bộ lịch làm việc trên App (từ hôm nay trở đi hoặc 1 ngày cụ thể) lên Google Sheets và ghi đè sạch lại Google Calendar (xóa các sự kiện cũ thừa trên Lịch Google). BẮT BUỘC dùng khi Vinh nói "đồng bộ lịch trên app lên toàn bộ", "đẩy lịch lên Google Calendar / lịch Google", "cập nhật lại lịch Google".',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        date: { type: 'STRING', description: 'Ngày YYYY-MM-DD cụ thể nếu chỉ đồng bộ 1 ngày (để trống để đồng bộ toàn bộ từ hôm nay trở đi)' }
+      }
+    }
   },
   {
     name: 'check_mail',
@@ -13826,6 +13895,13 @@ async function runAiToolCall(name, args, uiAttachments) {
     };
   }
 
+  if (name === 'sync_calendar') {
+    const d = (args.date && /^\d{4}-\d{2}-\d{2}$/.test(normDateISO(args.date))) ? normDateISO(args.date) : '';
+    const r = await pushSchedulesToGoogleCalendarViaExec(d, false);
+    if (r.ok) return { ok: true, calDays: r.calDays, calEvents: r.calEvents, message: r.message };
+    return { ok: false, error: r.error || 'Không thể đồng bộ lên Google Calendar.' };
+  }
+
   if (name === 'open_customer_profile') {
     const d = buildCustomerDossierData(args.site || '');
     if (!d) return { ok: false, error: 'Không tìm thấy cơ sở.' };
@@ -13895,7 +13971,7 @@ function buildCompactAiSystemPrompt() {
     '   - Nếu tool trả `status: "AWAITING_USER_CONFIRMATION"`: nói rõ app đang hiện thẻ xác nhận bên dưới để Vinh bấm Xác nhận (TUYỆT ĐỐI KHÔNG nói "Đã xóa xong" hay "Đã đổi xong" trước khi Vinh bấm).',
     '   - Nếu người dùng muốn xóa 1 khuyến nghị theo mô tả mà chưa rõ #id, hãy gọi `query_recs` trước rồi mới gọi `delete_rec` với đúng #id.',
     '3. NGẮN GỌN, TỰ NHIÊN, ĐỌC ĐƯỢC BẰNG GIỌNG NÓI: Trả lời tiếng Việt ngắn gọn, rõ số liệu (chính xác theo số code tính trả về). KHÔNG in JSON thô. Liều pha hóa chất phải bám sát nhãn sản phẩm.',
-    '4. CẬP NHẬT DRIVE: Khi Vinh nói "đã tải ảnh và PDF", "đổi tên đồng bộ" -> gọi `sync_rename_drive`; "quét ảnh lịch" / "cập nhật lịch ảnh mới nhất" -> gọi `scan_schedule_images`; "quét PDF mới" -> gọi `scan_pdfs`.',
+    '4. CẬP NHẬT DRIVE & LỊCH GOOGLE: Khi Vinh nói "đã tải ảnh và PDF", "đổi tên đồng bộ" -> gọi `sync_rename_drive`; "quét ảnh lịch" / "cập nhật lịch ảnh mới nhất" -> gọi `scan_schedule_images`; "quét PDF mới" -> gọi `scan_pdfs`; "đồng bộ lịch trên app lên toàn bộ" / "đẩy lịch lên Google Calendar / lịch Google" -> BẮT BUỘC gọi `sync_calendar` (để ép dọn sạch và ghi đè lại đúng sự kiện trên Google Calendar).',
     '5. TÁCH RIÊNG TUYẾN CA NGÀY & CA TỐI: Vinh KHÔNG chạy 1 mạch từ sáng đến tối. Khi phân tích lộ trình/đường đi (`plan_route` hoặc `open_route`), LUÔN trình bày tách biệt rõ 2 mục: ☀️ Tuyến Ca ngày (1, 2, 3...) và 🌙 Tuyến Ca tối (1, 2...), kèm km riêng của từng ca — TUYỆT ĐỐI KHÔNG gộp điểm ca tối vào nối tiếp ca ngày.',
     '',
     '=== TRÍ NHỚ DÀI HẠN CỦA VINH ===',
