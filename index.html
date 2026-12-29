@@ -2133,6 +2133,136 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   background: #0B2E26;
   border-color: #10B981;
 }
+/* === v101: HEADER WEATHER+TRAFFIC STRIP, 1-LINE CONTACTS + INTEGRATED CALL === */
+.topbar-env {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255,255,255,0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.topbar-date-line {
+  font-size: 11.5px;
+  color: #E2E8F0;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.topbar-live-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.env-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2.5px 7px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.13);
+  border: 1px solid rgba(255,255,255,0.22);
+  color: #F8FAFC;
+  font-size: 10.8px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+  line-height: 1.25;
+}
+.env-pill:active { opacity: 0.8; }
+.env-pill.weather { flex: 0 1 auto; }
+.env-pill.traffic { flex: 1 1 auto; }
+.env-pill.tr-clear { background: rgba(16, 185, 129, 0.24); border-color: rgba(110, 231, 183, 0.48); }
+.env-pill.tr-mod { background: rgba(245, 158, 11, 0.26); border-color: rgba(252, 211, 77, 0.50); }
+.env-pill.tr-busy { background: rgba(249, 115, 22, 0.30); border-color: rgba(253, 186, 116, 0.55); }
+.env-pill.tr-jam { background: rgba(220, 38, 38, 0.34); border-color: rgba(252, 165, 165, 0.58); }
+
+.ct-card-compact {
+  padding: 8px 10px;
+}
+.ct-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.ct-site-btn-1line {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--navy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font-family: inherit;
+  cursor: pointer;
+  line-height: 1.3;
+}
+.ct-site-btn-1line:active { color: var(--steel); text-decoration: underline; }
+.ct-person-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  margin-top: 5px;
+  font-size: 11.5px;
+}
+.ct-p-name-1line {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  color: var(--navy);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ct-tel-call-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 23px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--teal);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: none;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ct-tel-call-pill:active { opacity: 0.85; }
+.env-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--border);
+  font-size: 12.5px;
+}
+.env-detail-row:last-child { border-bottom: none; padding-bottom: 0; }
+[data-theme="dark"] .ct-site-btn-1line { color: #F1F5F9; }
+[data-theme="dark"] .ct-p-name-1line { color: #E2E8F0; }
+
 </style>
 <script>try{var _tm=localStorage.getItem('rentokil_vinh_theme_mode_v1')||'auto';var _hr=new Date().getHours();if(_tm==='dark'||(_tm==='auto'&&(_hr>=19||_hr<6)))document.documentElement.setAttribute('data-theme','dark');}catch(_e){}</script>
 </head>
@@ -2141,13 +2271,16 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v100</span></h1>
-        <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v101</span></h1>
       </div>
       <div class="topbar-right">
         <button type="button" class="theme-btn" id="themeToggleBtn" onclick="cycleThemeMode()" title="Đổi giao diện Sáng / Tối / Tự động ca đêm">🌙</button>
         <button type="button" class="status-pill sync-pill" id="headerPill" onclick="onHeaderSyncPillClick()" title="Bấm để đồng bộ Google Sheets">↻ Đồng bộ</button>
       </div>
+    </div>
+    <div class="topbar-env">
+      <div class="topbar-date-line" id="headerSub">Hôm nay là ...</div>
+      <div class="topbar-live-row" id="headerEnvBar"></div>
     </div>
   </header>
 
@@ -2602,6 +2735,8 @@ function toggleSiteTimer(d, field, idx, autoCheckinOnStop) {
     showToast(`▶ Bắt đầu tính giờ • ${cleanSchedSiteName(name) || name}`);
   }
   renderCurrent();
+  if (!ui.openSchedDays) ui.openSchedDays = {};
+  ui.openSchedDays[d] = true;
   const cardEl = document.getElementById('sc-' + d);
   if (cardEl) cardEl.classList.add('open');
 }
@@ -2616,6 +2751,8 @@ function stopDayTimer(d) {
   saveSchedTimer();
   showToast(`Đã dừng đồng hồ (${fmtHMS(elapsed)})`);
   renderCurrent();
+  if (!ui.openSchedDays) ui.openSchedDays = {};
+  ui.openSchedDays[d] = true;
   const cardEl = document.getElementById('sc-' + d);
   if (cardEl) cardEl.classList.add('open');
 }
@@ -2629,6 +2766,8 @@ function resetDayTimer(d) {
   saveSchedTimer();
   showToast(`Đã reset đồng hồ ngày ${fmtDate(d)}`);
   renderCurrent();
+  if (!ui.openSchedDays) ui.openSchedDays = {};
+  ui.openSchedDays[d] = true;
   const cardEl = document.getElementById('sc-' + d);
   if (cardEl) cardEl.classList.add('open');
 }
@@ -2646,6 +2785,8 @@ function resetSiteTimer(d, field, idx) {
   saveSchedTimer();
   showToast('Đã reset giờ của điểm này');
   renderCurrent();
+  if (!ui.openSchedDays) ui.openSchedDays = {};
+  ui.openSchedDays[d] = true;
   const cardEl = document.getElementById('sc-' + d);
   if (cardEl) cardEl.classList.add('open');
 }
@@ -2861,7 +3002,7 @@ async function syncDrivePdfMapViaExec() {
     if (j && j.ok && Array.isArray(j.files) && j.files.length) {
       indexDrivePdfFiles(j.files);
       saveState();
-      if (!isUserEditingForm()) renderCurrent();
+      if (!isUserEditingForm()) renderCurrent(true);
       return true;
     }
   } catch (e) {}
@@ -3130,6 +3271,7 @@ let ui = {
   prefillVisit: null,
   schedFilter: 'all',
   schedDateFilter: '',
+  openSchedDays: {},
   schedDesc: true,
   ciSearch: '',
   ciDateFilter: '',
@@ -3686,13 +3828,343 @@ function chemListText(cObj) {
   return parts.join(' • ');
 }
 
+const ENV_WEATHER_CACHE_KEY = 'rentokil_vinh_live_weather_v1';
+let _liveWeatherData = null;
+let _isFetchingWeather = false;
+
+function loadCachedLiveWeather() {
+  try {
+    const raw = localStorage.getItem(ENV_WEATHER_CACHE_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    if (obj && obj.fetchedAt && (Date.now() - obj.fetchedAt < 3 * 3600000)) return obj;
+  } catch (_) {}
+  return null;
+}
+
+function wmoWeatherInfo(code, isNight) {
+  const c = Number(code);
+  if (c === 0) return { icon: isNight ? '🌙' : '☀️', label: isNight ? 'Trời quang' : 'Nắng quang', isRain: false };
+  if (c === 1) return { icon: isNight ? '🌙' : '🌤️', label: 'Ít mây', isRain: false };
+  if (c === 2) return { icon: isNight ? '☁️' : '⛅', label: 'Có mây', isRain: false };
+  if (c === 3) return { icon: '☁️', label: 'Nhiều mây', isRain: false };
+  if (c === 45 || c === 48) return { icon: '🌫️', label: 'Sương mù', isRain: false };
+  if (c >= 51 && c <= 57) return { icon: '🌦️', label: 'Mưa phùn', isRain: true };
+  if (c >= 61 && c <= 67) return { icon: '🌧️', label: c >= 65 ? 'Mưa to' : 'Có mưa', isRain: true };
+  if (c >= 80 && c <= 82) return { icon: '🌧️', label: c === 82 ? 'Mưa rào to' : 'Mưa rào', isRain: true };
+  if (c >= 95) return { icon: '⛈️', label: 'Mưa dông', isRain: true };
+  return { icon: isNight ? '☁️' : '⛅', label: 'Ổn định', isRain: false };
+}
+
+function getTodayRouteGeoCenter() {
+  const tIso = getTodayISO();
+  const s = state.schedules.find(x => x.d === tIso);
+  const home = getHomeCfg();
+  const coords = [];
+  if (s) {
+    const h = new Date().getHours();
+    const rawList = (h >= 18 || h < 5)
+      ? (splitLocations(s.nt).length ? splitLocations(s.nt) : splitLocations(s.dt))
+      : (splitLocations(s.dt).length ? splitLocations(s.dt) : splitLocations(s.nt));
+    rawList.forEach(raw => {
+      const addr = findSiteAddressFromPdf(raw);
+      const c = estimateSiteCoord(raw, addr);
+      if (c) coords.push(c);
+    });
+  }
+  if (!coords.length) return home.coord || [21.0285, 105.8542];
+  const avgLat = coords.reduce((a, b) => a + b[0], 0) / coords.length;
+  const avgLng = coords.reduce((a, b) => a + b[1], 0) / coords.length;
+  return [Math.round(avgLat * 10000) / 10000, Math.round(avgLng * 10000) / 10000];
+}
+
+async function fetchLiveHeaderWeather(forceRefresh) {
+  if (!_liveWeatherData) _liveWeatherData = loadCachedLiveWeather();
+  if (!forceRefresh && _liveWeatherData && (Date.now() - _liveWeatherData.fetchedAt < 12 * 60000)) {
+    renderHeaderEnvBar();
+    return;
+  }
+  if (!navigator.onLine || _isFetchingWeather) {
+    renderHeaderEnvBar();
+    return;
+  }
+  _isFetchingWeather = true;
+  try {
+    const [lat, lng] = getTodayRouteGeoCenter();
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,apparent_temperature,weather_code,precipitation,wind_speed_10m&hourly=temperature_2m,precipitation_probability,weather_code&forecast_days=1&timezone=Asia%2FBangkok`;
+    const ctrl = new AbortController();
+    const tm = setTimeout(() => ctrl.abort(), 5000);
+    const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+    clearTimeout(tm);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.current) {
+      const curH = new Date().getHours();
+      const hTimes = (data.hourly && Array.isArray(data.hourly.time)) ? data.hourly.time : [];
+      const hTemps = (data.hourly && Array.isArray(data.hourly.temperature_2m)) ? data.hourly.temperature_2m : [];
+      const hRainP = (data.hourly && Array.isArray(data.hourly.precipitation_probability)) ? data.hourly.precipitation_probability : [];
+      const hCodes = (data.hourly && Array.isArray(data.hourly.weather_code)) ? data.hourly.weather_code : [];
+      const nextHours = [];
+      for (let idx = 0; idx < hTimes.length; idx++) {
+        const hh = parseInt(String(hTimes[idx]).slice(11, 13), 10);
+        if (hh >= curH && nextHours.length < 5) {
+          nextHours.push({
+            hh,
+            temp: Math.round(Number(hTemps[idx]) || 0),
+            rainProb: Math.round(Number(hRainP[idx]) || 0),
+            code: Number(hCodes[idx]) || 0
+          });
+        }
+      }
+      _liveWeatherData = {
+        temp: Math.round(Number(data.current.temperature_2m) || 0),
+        feels: Math.round(Number(data.current.apparent_temperature) || 0),
+        code: Number(data.current.weather_code) || 0,
+        precip: Number(data.current.precipitation) || 0,
+        wind: Math.round(Number(data.current.wind_speed_10m) || 0),
+        rainProb: nextHours.length ? nextHours[0].rainProb : 0,
+        nextHours,
+        fetchedAt: Date.now()
+      };
+      try { localStorage.setItem(ENV_WEATHER_CACHE_KEY, JSON.stringify(_liveWeatherData)); } catch (_) {}
+    }
+  } catch (_) {
+  } finally {
+    _isFetchingWeather = false;
+    renderHeaderEnvBar();
+  }
+}
+
+const HN_TRAFFIC_CORRIDORS = [
+  { id: 'hoankiem', name: 'Hoàn Kiếm / Phố cổ', kws: ['hang bai', 'hang be', 'hang thung', 'hang dau', 'hang bac', 'hang phen', 'hang khay', 'lo su', 'nguyen huu huan', 'dinh tien hoang', 'trang tien', 'ly dao thanh', 'phan chu trinh', 'tran hung dao', 'ly thuong kiet', 'hai ba trung', 'quang trung', 'quan su', 'tho nhuom', 'ho guom'], peakBoost: 10, walkingStreet: true },
+  { id: 'hbt_ring1', name: 'Kim Ngưu – Minh Khai – Trần Khát Chân', kws: ['kim nguu', 'lac trung', 'minh khai', 'times city', 'time city', 'duong van be', 'vinh tuy', 'tran khat chan', 'lo duc', 'thanh nhan', 'vo thi sau', 'mai dong', 'tam trinh', 'linh nam'], peakBoost: 12 },
+  { id: 'phohue_bt', name: 'Phố Huế – Bà Triệu – Đại Cồ Việt', kws: ['pho hue', 'ba trieu', 'dai co viet', 'bach mai', 'le thanh nghi', 'ta quang buu', 'bui thi xuan', 'mai hac de', 'to hien thanh', 'ngo thi nham', 'tran xuan soan', 'le dai hanh', 'thai phien', 'doan tran nghiep'], peakBoost: 10 },
+  { id: 'dongda_tx', name: 'Xã Đàn – Tây Sơn – Nguyễn Trãi', kws: ['xa dan', 'thai ha', 'chua boc', 'tay son', 'nguyen trai', 'royal city', 'lang ha', 'kham thien', 'ton duc thang', 'giai phong', 'truong dinh', 'dao duy anh'], peakBoost: 15 },
+  { id: 'caugiay_md', name: 'Cầu Giấy – Kim Mã – Mỹ Đình', kws: ['cau giay', 'xuan thuy', 'nguyen khanh toan', 'tran duy hung', 'nguyen chi thanh', 'chua lang', 'kim ma', 'lieu giai', 'le van luong', 'keangnam', 'my dinh'], peakBoost: 14 },
+  { id: 'longbien', name: 'Long Biên – Cầu Chương Dương', kws: ['long bien', 'nguyen van cu', 'co linh', 'sai dong', 'duc giang', 'ocean park'], peakBoost: 11 }
+];
+
+function computeTodayRouteTraffic() {
+  const now = new Date();
+  const h = now.getHours();
+  const m = now.getMinutes();
+  const hm = h + m / 60;
+  const dow = now.getDay(); // 0=CN, 6=T7
+  const isWeekend = (dow === 0 || dow === 6);
+  const tIso = getTodayISO();
+  const s = state.schedules.find(x => x.d === tIso);
+
+  const dayLocs = s ? splitLocations(s.dt).filter(cleanSchedSiteName) : [];
+  const nightLocs = s ? splitLocations(s.nt).filter(cleanSchedSiteName) : [];
+  let activeField = 'dt';
+  let activeLocs = dayLocs;
+  let shiftLabel = 'Ca ngày';
+  if ((h >= 18 || h < 5) && nightLocs.length) {
+    activeField = 'nt'; activeLocs = nightLocs; shiftLabel = 'Ca tối';
+  } else if (!dayLocs.length && nightLocs.length) {
+    activeField = 'nt'; activeLocs = nightLocs; shiftLabel = 'Ca tối';
+  } else if (dayLocs.length && nightLocs.length) {
+    shiftLabel = (h >= 18 || h < 5) ? 'Ca tối' : 'Ca ngày';
+  }
+
+  const hayParts = [];
+  const stopNames = [];
+  activeLocs.forEach(raw => {
+    const cn = cleanSchedSiteName(raw);
+    const addr = findSiteAddressFromPdf(raw);
+    if (cn) stopNames.push(cn);
+    hayParts.push(normSearch(raw + ' ' + addr));
+  });
+  const home = getHomeCfg();
+  if (home && home.addr) hayParts.push(normSearch(home.addr));
+  const combinedHay = hayParts.join(' ');
+
+  const matchedCorridors = [];
+  HN_TRAFFIC_CORRIDORS.forEach(cor => {
+    if (cor.kws.some(kw => combinedHay.includes(kw))) matchedCorridors.push(cor);
+  });
+
+  // Base Hanoi traffic score (0..100) by exact entry hour & weekday/weekend
+  let base = 18;
+  let phaseNote = 'Khung giờ thấp điểm';
+  if (hm < 6.0 || hm >= 22.0) {
+    base = 14;
+    phaseNote = 'Khung giờ đêm/sáng sớm';
+  } else if (hm >= 6.0 && hm < 7.0) {
+    base = isWeekend ? 20 : 34;
+    phaseNote = 'Đầu giờ sáng';
+  } else if (hm >= 7.0 && hm < 9.15) {
+    base = isWeekend ? 36 : 74;
+    phaseNote = isWeekend ? 'Sáng cuối tuần' : 'Cao điểm sáng đi làm';
+  } else if (hm >= 9.15 && hm < 11.5) {
+    base = isWeekend ? 44 : 46;
+    phaseNote = 'Giờ hành chính sáng';
+  } else if (hm >= 11.5 && hm < 13.25) {
+    base = isWeekend ? 48 : 56;
+    phaseNote = 'Giờ nghỉ trưa';
+  } else if (hm >= 13.25 && hm < 16.5) {
+    base = isWeekend ? 46 : 48;
+    phaseNote = 'Giờ hành chính chiều';
+  } else if (hm >= 16.5 && hm < 19.25) {
+    base = isWeekend ? 54 : 80;
+    phaseNote = isWeekend ? 'Chiều cuối tuần' : 'Cao điểm chiều tan tầm';
+  } else if (hm >= 19.25 && hm < 21.0) {
+    base = isWeekend ? 56 : 46;
+    phaseNote = 'Buổi tối (giảm dần sau 20h)';
+  } else {
+    base = isWeekend ? 32 : 24;
+    phaseNote = 'Tối muộn';
+  }
+
+  const isWalkingStreetTime = (dow === 5 && hm >= 19.0) || dow === 6 || dow === 0;
+  const hasHoanKiem = matchedCorridors.some(c => c.walkingStreet);
+  const wInfo = _liveWeatherData ? wmoWeatherInfo(_liveWeatherData.code, h >= 19 || h < 6) : null;
+  const isRainingNow = !!(_liveWeatherData && ((_liveWeatherData.precip || 0) >= 0.2 || (wInfo && wInfo.isRain)));
+
+  let maxBoost = 0;
+  const corridorDetails = (matchedCorridors.length ? matchedCorridors : [HN_TRAFFIC_CORRIDORS[1], HN_TRAFFIC_CORRIDORS[0]]).map(cor => {
+    let sc = base;
+    if (base >= 50) sc += Math.round(cor.peakBoost * 0.85);
+    else if (base >= 35) sc += Math.round(cor.peakBoost * 0.4);
+    let note = '';
+    if (cor.walkingStreet && isWalkingStreetTime) {
+      sc += 12;
+      note = 'Lưu ý phố đi bộ Hồ Gươm cấm xe';
+    }
+    if (isRainingNow) sc += 14;
+    sc = Math.max(5, Math.min(98, sc));
+    if (sc - base > maxBoost) maxBoost = sc - base;
+    return { name: cor.name, score: sc, note };
+  });
+
+  const finalScore = Math.max(5, Math.min(98, base + (matchedCorridors.length ? Math.round(maxBoost * 0.7) : (isRainingNow ? 14 : 0))));
+  let level = 'Thoáng', dot = '🟢', cls = 'tr-clear';
+  if (finalScore >= 78) { level = 'Ùn tắc cao'; dot = '🔴'; cls = 'tr-jam'; }
+  else if (finalScore >= 58) { level = 'Đông xe'; dot = '🟠'; cls = 'tr-busy'; }
+  else if (finalScore >= 36) { level = 'Đông vừa'; dot = '🟡'; cls = 'tr-mod'; }
+
+  const shortArea = matchedCorridors.length
+    ? matchedCorridors[0].name.split('–')[0].split('/')[0].trim()
+    : 'Nội thành HN';
+
+  return {
+    timeStr: nowHHMM(),
+    score: finalScore,
+    level, dot, cls,
+    phaseNote,
+    shiftLabel,
+    activeField,
+    stopCount: activeLocs.length,
+    stopNames,
+    shortArea,
+    corridorDetails,
+    hasWalkingStreetWarn: hasHoanKiem && isWalkingStreetTime,
+    isRainingNow
+  };
+}
+
+function renderHeaderEnvBar() {
+  const bar = document.getElementById('headerEnvBar');
+  if (!bar) return;
+  const h = new Date().getHours();
+  const isNight = h >= 19 || h < 6;
+  const tr = computeTodayRouteTraffic();
+
+  let wHtml = `<button type="button" class="env-pill weather" onclick="openEnvDetailModal()" title="Xem chi tiết thời tiết & giao thông tuyến hôm nay">🌤️ Hà Nội ...</button>`;
+  if (_liveWeatherData) {
+    const wi = wmoWeatherInfo(_liveWeatherData.code, isNight);
+    const rainTag = _liveWeatherData.rainProb >= 30 ? ` • 💧${_liveWeatherData.rainProb}%` : '';
+    wHtml = `<button type="button" class="env-pill weather" onclick="openEnvDetailModal()" title="Thời tiết thực tế Hà Nội — bấm xem chi tiết">${wi.icon} ${_liveWeatherData.temp}°C ${esc(wi.label)}${rainTag}</button>`;
+  } else if (!navigator.onLine) {
+    wHtml = `<button type="button" class="env-pill weather" onclick="openEnvDetailModal()">☁️ Offline</button>`;
+  }
+
+  const routeHint = tr.stopCount > 0 ? `${tr.shortArea}` : 'Chưa có lịch';
+  const rainWarn = tr.isRainingNow ? ' (mưa)' : '';
+  const tHtml = `<button type="button" class="env-pill traffic ${tr.cls}" onclick="openEnvDetailModal()" title="Mật độ giao thông tuyến hôm nay lúc ${tr.timeStr} — bấm xem chi tiết">${tr.dot} ${tr.timeStr} ${esc(tr.level)}${rainWarn} • ${esc(routeHint)}</button>`;
+  bar.innerHTML = wHtml + tHtml;
+}
+
+function openEnvDetailModal() {
+  const tIso = getTodayISO();
+  const h = new Date().getHours();
+  const isNight = h >= 19 || h < 6;
+  const tr = computeTodayRouteTraffic();
+  const w = _liveWeatherData;
+  const wi = w ? wmoWeatherInfo(w.code, isNight) : null;
+  const isAndDirect = /Android/i.test(navigator.userAgent || '') && !isAndroidWebView();
+  const [lat, lng] = getTodayRouteGeoCenter();
+  const liveTrafficMapUrl = `https://www.google.com/maps/@${lat},${lng},14z/data=!5m1!1e1`;
+
+  const wCardHtml = w ? `
+    <div class="chem-spec-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <strong style="font-size:14px;color:var(--navy)">${wi.icon} ${w.temp}°C — ${esc(wi.label)}</strong>
+        <span class="badge b-blue">Cảm giác ${w.feels}°C • Gió ${w.wind} km/h</span>
+      </div>
+      <div class="muted" style="margin-bottom:6px">Khả năng mưa hiện tại: <strong>${w.rainProb}%</strong>${w.precip > 0 ? ` • Lượng mưa: ${w.precip} mm` : ''}</div>
+      ${(w.nextHours && w.nextHours.length) ? `
+        <div style="display:grid;grid-template-columns:repeat(${w.nextHours.length},1fr);gap:4px;margin-top:6px">
+          ${w.nextHours.map(nh => {
+            const nw = wmoWeatherInfo(nh.code, nh.hh >= 19 || nh.hh < 6);
+            return `<div style="text-align:center;background:rgba(148,163,184,0.12);border-radius:7px;padding:4px 2px;font-size:11px">
+              <div style="font-weight:700">${String(nh.hh).padStart(2,'0')}h</div>
+              <div style="font-size:14px">${nw.icon}</div>
+              <div style="font-weight:700">${nh.temp}°</div>
+              <div class="muted" style="font-size:10px">💧${nh.rainProb}%</div>
+            </div>`;
+          }).join('')}
+        </div>
+      ` : ''}
+    </div>
+  ` : `<div class="chem-spec-card muted">Chưa tải được thời tiết (kiểm tra mạng rồi bấm <strong>↻ Cập nhật</strong>).</div>`;
+
+  const corHtml = tr.corridorDetails.map(c => {
+    const dot = c.score >= 78 ? '🔴' : (c.score >= 58 ? '🟠' : (c.score >= 36 ? '🟡' : '🟢'));
+    const lbl = c.score >= 78 ? 'Ùn tắc cao' : (c.score >= 58 ? 'Đông xe' : (c.score >= 36 ? 'Đông vừa' : 'Thông thoáng'));
+    return `<div class="env-detail-row">
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;color:var(--navy)">${esc(c.name)}</div>
+        ${c.note ? `<div style="font-size:11px;color:#B45309;font-weight:700">⚠️ ${esc(c.note)}</div>` : ''}
+      </div>
+      <span style="font-weight:700;white-space:nowrap">${dot} ${lbl}</span>
+    </div>`;
+  }).join('');
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 style="margin:0;color:var(--navy);font-size:15px">🌤️ Thời tiết &amp; Giao thông (${tr.timeStr})</h3>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px">Hôm nay là <strong>${getVnWeekday(tIso)}, ${fmtDate(tIso)}</strong> • ${esc(tr.phaseNote)}</div>
+    ${wCardHtml}
+    <div class="rec-day-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <strong style="color:var(--navy);font-size:12.5px">🛵 Mật độ tuyến ${esc(tr.shiftLabel)} (${tr.stopCount} điểm)</strong>
+        <span class="badge ${tr.score >= 78 ? 'b-red' : (tr.score >= 58 ? 'b-amber' : 'b-green')}">${tr.dot} ${esc(tr.level)}</span>
+      </div>
+      ${tr.stopNames.length ? `<div class="muted" style="margin-bottom:6px;font-size:11.5px">Điểm hôm nay: ${esc(tr.stopNames.join(' → '))}</div>` : ''}
+      ${tr.isRainingNow ? `<div style="font-size:11.5px;color:#B45309;font-weight:700;margin-bottom:5px">🌧️ Trời đang mưa — tốc độ di chuyển thực tế thường chậm hơn 20–30%.</div>` : ''}
+      ${corHtml}
+    </div>
+    <div class="btn-row" style="margin-bottom:8px">
+      <a class="btn btn-teal btn-sm" style="flex:1;text-decoration:none" href="${esc(liveTrafficMapUrl)}" target="_blank" rel="noopener">🗺️ Xem lớp giao thông trực tiếp Maps</a>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="fetchLiveHeaderWeather(true).then(()=>{openEnvDetailModal();showToast('Đã cập nhật thời tiết & giao thông mới nhất');})">↻ Cập nhật lại</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+  `);
+}
+
 function updateHeaderSub() {
   const el = document.getElementById('headerSub');
   if (!el) return;
   const tIso = getTodayISO();
   const s = state.schedules.find(x => x.d === tIso);
-  const tag = s ? ` (${s.t})` : '';
-  el.textContent = `KTV Rentokil Hà Nội • ${getVnWeekday(tIso)}, ${fmtDate(tIso)}${tag}`;
+  const tag = s ? ` • ${s.t}` : '';
+  el.textContent = `Hôm nay là ${getVnWeekday(tIso)}, ${fmtDate(tIso)}${tag}`;
+  renderHeaderEnvBar();
 }
 
 const MAIN_TAB_ORDER = ['overview', 'work', 'chem', 'recs', 'more'];
@@ -3746,7 +4218,8 @@ function switchTab(tab, opts) {
   ensureBackGuardEntry();
 }
 
-function renderCurrent() {
+function renderCurrent(preserveScroll) {
+  const savedY = preserveScroll ? (window.scrollY || 0) : null;
   updateHeaderSub();
   const A = computeAnalytics();
   if (ui.tab === 'overview') renderOverview(A);
@@ -3754,6 +4227,9 @@ function renderCurrent() {
   else if (ui.tab === 'chem') renderChem(A);
   else if (ui.tab === 'recs') renderRecs();
   else if (ui.tab === 'more') renderMore(A);
+  if (savedY !== null && Math.abs((window.scrollY || 0) - savedY) > 4) {
+    window.scrollTo({ top: savedY, behavior: 'instant' });
+  }
 }
 
 // ------------------------------------------------------------------
@@ -4804,7 +5280,7 @@ function renderOverview(A) {
 
   let todayStopsHtml = '';
   if (totalStopsToday === 0) {
-    todayStopsHtml = `<div class="muted" style="padding:4px 0">Hôm nay (${fmtDate(todayIso)}) chưa có điểm làm việc nào trong lịch.</div>`;
+    todayStopsHtml = `<div class="muted" style="padding:4px 0">Hôm nay chưa có điểm làm việc nào trong lịch.</div>`;
   } else {
     if (dayPlan.items.length) {
       const dayKmTxt = dayPlan.totalKm > 0 ? ` • ~${fmtNum(dayPlan.totalKm, 1)} km (~${dayPlan.totalTravelMin}p)` : '';
@@ -4834,7 +5310,7 @@ function renderOverview(A) {
   document.getElementById('tab-overview').innerHTML = `
     <div class="card today-card">
       <div class="card-title">
-        <span>Hôm nay đi điểm nào (${fmtDate(todayIso)})</span>
+        <span>Hôm nay đi điểm nào</span>
         <span class="badge ${shiftBadgeClass(todayObj.type)}">${esc(todayObj.type)}</span>
       </div>
       ${routeSubHtml}
@@ -5826,35 +6302,26 @@ function buildContactsItemsHtml(A) {
     });
   }
 
-  const isAndDirect = /Android/i.test(navigator.userAgent || '') && !isAndroidWebView();
   return items.map(it => {
     const rec = findContactRecord(it.name);
     const officialName = (rec && rec.name) ? rec.name : it.name;
     const people = getContactPeople(rec);
     const addr = (rec && rec.addr) ? rec.addr : (it.addr || findSiteAddressFromPdf(officialName) || '');
-    const mapUrl = buildGoogleMapsUrl(addr, officialName);
     const hasInfo = people.length > 0;
 
     const peopleListHtml = people.length
       ? people.map(p => {
           const telHref = p.phone ? ('tel:' + p.phone.replace(/[^\d+]/g, '')) : '';
           return `<div class="ct-person-compact">
-            <div class="ct-person-inline">
-              ${p.name ? `<span class="ct-p-lbl">${esc(p.name)}</span>` : ''}
-              ${p.name && p.phone ? `<span class="ct-p-sep">•</span>` : ''}
-              ${p.phone ? `<a class="ct-p-tel" href="${esc(telHref)}">${esc(p.phone)}</a>` : ''}
-            </div>
-            ${p.phone ? `<a class="ct-call-mini" href="${esc(telHref)}">📞 Gọi</a>` : ''}
+            <span class="ct-p-name-1line">${esc(p.name || 'Quản lý')}</span>
+            ${p.phone ? `<a class="ct-tel-call-pill" href="${esc(telHref)}" title="Chạm để gọi ngay">📞 ${esc(p.phone)}</a>` : ''}
           </div>`;
         }).join('')
-      : `<div class="muted" style="font-size:11.5px;margin-top:4px">Chưa lưu SĐT</div>`;
+      : `<div class="muted" style="font-size:11px;margin-top:4px">Chưa lưu SĐT</div>`;
 
     return `<div class="visit-item ct-card-compact" style="${hasInfo ? 'border-left:4px solid #059669' : 'border-left:4px solid #CBD5E1'}">
       <div class="ct-card-head">
-        <div class="ct-site-head-left">
-          <span class="ct-site-title">${esc(officialName)}</span>
-          ${mapUrl ? `<a class="ct-map-mini" data-native-map="${isAndDirect ? '1' : '0'}" href="${esc(getDirectMapHref(mapUrl))}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'} title="Chỉ đường Google Maps">📍 Map</a>` : ''}
-        </div>
+        <button type="button" class="ct-site-btn-1line" data-cn="${esc(officialName)}" onclick="openCustomerProfileModal(this.dataset.cn)" title="${esc(officialName)} — bấm xem hồ sơ">${esc(officialName)}</button>
         <button type="button" class="ct-edit-mini" data-cname="${esc(officialName)}" data-caddr="${esc(addr)}" onclick="openContactModal(this.dataset.cname, this.dataset.caddr, false)" title="Sửa hoặc thêm người liên hệ">✏️ Sửa</button>
       </div>
       ${peopleListHtml}
@@ -6044,7 +6511,8 @@ function buildScheduleHtml(A) {
     const pct = Math.min(100, (d.validMin / 330) * 100);
     const barClr = d.st55.key === 'pass' ? '#059669' : (d.st55.key === 'near' ? '#D97706' : (d.st55.key === 'weekend' ? '#EA580C' : '#DC2626'));
     const cardCls = d.type === 'Lịch ngày (Full ngày)' ? 'full' : (d.type === 'Cuối tuần (T7/CN)' ? 'weekend' : (d.type === 'Nghỉ' ? 'rest' : 'night-shift'));
-    return `<div class="sched-card ${cardCls}${ui.schedDateFilter ? ' open' : ''}" id="sc-${d.d}">
+    const isDayOpen = !!(ui.schedDateFilter || (ui.openSchedDays && ui.openSchedDays[d.d]));
+    return `<div class="sched-card ${cardCls}${isDayOpen ? ' open' : ''}" id="sc-${d.d}">
       <div class="sched-top">
         <div onclick="toggleSchedCard('${d.d}')" style="cursor:pointer;flex:1">
           <div class="sched-date">${fmtDate(d.d)} • ${esc(d.wd)}</div>
@@ -6101,7 +6569,6 @@ function buildScheduleHtml(A) {
                 return `<div class="today-loc-row">
                   <div style="flex:1;min-width:0">
                     <div>• ${esc(t)}</div>
-                    ${pdfAddr ? `<div class="loc-addr-sub">📍 ${esc(pdfAddr)}</div>` : ''}
                     ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-dt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)} <button type="button" class="loc-reset-btn" onclick="resetSiteTimer('${d.d}','dt',${idx})">↺ Reset</button></div>` : '')}
                   </div>
                   <div class="loc-act-wrap">
@@ -6134,7 +6601,6 @@ function buildScheduleHtml(A) {
                 return `<div class="today-loc-row">
                   <div style="flex:1;min-width:0">
                     <div>• ${esc(t)}</div>
-                    ${pdfAddr ? `<div class="loc-addr-sub">📍 ${esc(pdfAddr)}</div>` : ''}
                     ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-nt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)} <button type="button" class="loc-reset-btn" onclick="resetSiteTimer('${d.d}','nt',${idx})">↺ Reset</button></div>` : '')}
                   </div>
                   <div class="loc-act-wrap">
@@ -6180,8 +6646,12 @@ function buildScheduleHtml(A) {
 }
 
 function toggleSchedCard(d) {
+  if (!ui.openSchedDays || typeof ui.openSchedDays !== 'object') ui.openSchedDays = {};
   const el = document.getElementById('sc-' + d);
-  if (el) el.classList.toggle('open');
+  const nextOpen = el ? !el.classList.contains('open') : !ui.openSchedDays[d];
+  if (nextOpen) ui.openSchedDays[d] = true;
+  else delete ui.openSchedDays[d];
+  if (el) el.classList.toggle('open', nextOpen);
 }
 function changeShiftType(d, newType) {
   const s = state.schedules.find(x => x.d === d);
@@ -6269,6 +6739,8 @@ function confirmRemoveScheduleItem(d, field, itemIdx) {
   closeModal();
   showToast('Đã xóa điểm & đang đồng bộ...');
   renderCurrent();
+  if (!ui.openSchedDays) ui.openSchedDays = {};
+  ui.openSchedDays[d] = true;
   const cardEl = document.getElementById('sc-' + d);
   if (cardEl) cardEl.classList.add('open');
   queueScheduleDateSync(d, false);
@@ -6673,7 +7145,6 @@ function buildCheckinListHtml(A) {
           <div class="visit-top">
             <div style="flex:1">
               <button type="button" class="cust-link-btn visit-name" data-cn="${esc(v.n)}" onclick="openCustomerProfileModal(this.dataset.cn)" title="Xem hồ sơ khách hàng">${esc(v.n)} <span style="font-size:11px;opacity:0.7">📋</span></button>
-              <div class="visit-meta">${esc(v.a || '')}${v.a ? ` <a href="${esc(buildGoogleMapsUrl(v.a, v.n))}" onclick="return openMapSmart(this.href)" style="color:var(--steel);font-weight:700;text-decoration:none;white-space:nowrap">📍 Map</a>` : ''}</div>
             </div>
             <span class="badge ${v.s==='T'?'b-indigo':'b-blue'}">${v.s==='T'?'Ca tối':'Ca ngày'}</span>
           </div>
@@ -7867,9 +8338,6 @@ function renderChem(A) {
       Chạm vào tên sản phẩm để xem 3D &amp; cách pha; chạm <strong>+ 📷</strong> để quét số lô, bấm <strong>✓ Hết chai</strong> khi đổi chai mới.
     </div>
     ${cards}
-    <div class="btn-row" style="margin-bottom:8px">
-      <button type="button" class="btn btn-teal btn-block" onclick="triggerSyncNhvFromUi('chem')">📊 Đồng bộ Hóa chất → File công ty NGUYỄN HUY VINH</button>
-    </div>
     <button class="btn btn-primary btn-block" onclick="copyChemSummary()">Copy báo cáo Tồn kho Hóa chất &amp; Vật tư</button>
   `;
 }
@@ -9134,6 +9602,11 @@ function renderMore(A) {
               <input type="file" accept=".json" style="display:none" onchange="importJSON(event)">
             </label>
           </div>
+          <div class="btn-row" style="margin-bottom:8px">
+            <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="triggerSyncNhvFromUi('chem')">🧪 Đồng bộ Hóa chất → File NHV</button>
+            <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="triggerSyncNhvFromUi('parking')">🛵 Đồng bộ Gửi xe → File NHV</button>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm btn-block" style="margin-bottom:8px" onclick="triggerSyncNhvFromUi('all')">📊 Đồng bộ cả Hóa chất &amp; Gửi xe → File công ty NGUYỄN HUY VINH</button>
           <button class="btn btn-primary btn-sm btn-block" style="margin-bottom:8px" onclick="openSheetsConfigModal()">🔗 Cài đặt đồng bộ 2 chiều Google Sheets</button>
           <button class="btn btn-gold btn-sm btn-block" style="margin-bottom:8px" onclick="pushAllToGoogleSheets()">⬆ Đẩy toàn bộ dữ liệu trên máy lên Sheet</button>
           <button class="btn btn-danger btn-sm btn-block" onclick="resetOriginalData()">🗑️ Xóa bộ nhớ đệm máy &amp; tải lại từ Sheet</button>
@@ -9431,6 +9904,25 @@ function initSwipeAndBackGuards() {
       ensureBackGuardEntry();
       return;
     }
+    // Đang mở xem chi tiết ngày trong Lịch ca -> bấm/vuốt Back chỉ đóng ngày đang xem (không thoát ra ngoài!)
+    if (ui.tab === 'work' && ui.workSubTab === 'schedule') {
+      const openKeys = Object.keys(ui.openSchedDays || {}).filter(k => ui.openSchedDays[k]);
+      if (openKeys.length > 0) {
+        ui.openSchedDays = {};
+        openKeys.forEach(k => {
+          const el = document.getElementById('sc-' + k);
+          if (el) el.classList.remove('open');
+        });
+        ensureBackGuardEntry();
+        showToast('Đã thu gọn lịch ngày (bấm Back nữa để quay lại)');
+        return;
+      }
+      if (ui.schedDateFilter) {
+        setSchedDateFilter('');
+        ensureBackGuardEntry();
+        return;
+      }
+    }
     // Đang ở subtab phụ -> quay về subtab đầu tiên của trang đó
     if (ui.tab === 'work' && ui.workSubTab !== 'schedule') {
       ui.workSubTab = 'schedule';
@@ -9499,7 +9991,9 @@ function initSwipeAndBackGuards() {
     const t = e.touches[0];
     const vw = window.innerWidth || 360;
     // Bỏ qua sát mép 18px (cử chỉ Back hệ thống — đã được popstate guard xử lý riêng)
-    if (t.clientX < 18 || t.clientX > vw - 18) return;
+    if (t.clientX < 24 || t.clientX > vw - 24) return;
+    // Đang xem chi tiết lịch công việc của một ngày -> khóa vuốt ngang chuyển tab để không bị nhảy thoát ra ngoài
+    if (ui.tab === 'work' && ui.workSubTab === 'schedule' && e.target && e.target.closest && e.target.closest('.sched-card.open')) return;
     if (isScrollableHorizAncestor(e.target)) return;
     sx = t.clientX;
     sy = t.clientY;
@@ -9517,8 +10011,8 @@ function initSwipeAndBackGuards() {
     const dy = t.clientY - sy;
     const dt = Date.now() - st;
     if (dt > 650) return;
-    if (Math.abs(dx) < 58) return;
-    if (Math.abs(dy) > 78 || Math.abs(dx) < Math.abs(dy) * 1.55) return;
+    if (Math.abs(dx) < 76) return;
+    if (Math.abs(dy) > 52 || Math.abs(dx) < Math.abs(dy) * 2.1) return;
 
     const curIdx = MAIN_TAB_ORDER.indexOf(ui.tab);
     if (curIdx < 0) return;
@@ -10497,7 +10991,7 @@ async function syncFromGoogleSheets(isManual) {
     const now = new Date();
     const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
     saveState();
-    if (isManual || !isUserEditingForm()) renderCurrent();
+    if (isManual || !isUserEditingForm()) renderCurrent(true);
     if (updatedParts.length) {
       _lastSheetsSyncMs = Date.now();
       saveLastSyncMeta('pull');
@@ -10523,6 +11017,7 @@ function triggerResumeAutoSync() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
+    try { updateHeaderSub(); fetchLiveHeaderWeather(false); } catch (_) {}
     setTimeout(triggerResumeAutoSync, 350);
   }
 });
@@ -16967,8 +17462,10 @@ window.addEventListener('scroll', () => {
 try { applyTheme(); } catch (e) { console.error(e); }
 try { renderHeaderSyncPill(); } catch (e) { console.error(e); }
 try { restoreCheckinTimer(); } catch (e) { console.error(e); }
-setInterval(() => { if (getThemeMode() === 'auto') applyTheme(); }, 300000);
+setInterval(() => { if (getThemeMode() === 'auto') applyTheme(); try { updateHeaderSub(); fetchLiveHeaderWeather(false); } catch (_) {} }, 300000);
+try { _liveWeatherData = loadCachedLiveWeather(); } catch (_) {}
 try { renderCurrent(); } catch (e) { console.error('Initial render error:', e); }
+setTimeout(() => { try { fetchLiveHeaderWeather(false); } catch (_) {} }, 120);
 try { initSwipeAndBackGuards(); } catch (e) { console.error('Swipe/Back guard error:', e); }
 
 // Tải khóa dữ liệu offline & đồng bộ Google Sheets ngay sau frame đầu tiên
