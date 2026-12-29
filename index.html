@@ -1757,6 +1757,106 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
 [data-theme="dark"] .ai-confirm-card { background: #3A2506; border-color: #D97706; color: #FDE68A; }
 [data-theme="dark"] .ai-confirm-card.done { background: #064E3B; border-color: #10B981; color: #A7F3D0; }
 [data-theme="dark"] .ai-confirm-card.cancelled { background: #1E293B; border-color: #334155; color: #94A3B8; }
+/* === v96: HEADER SYNC PILL, MULTI-PERSON CONTACTS, SITE PDF SWITCHER === */
+.status-pill.sync-pill {
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: transform 0.08s ease, opacity 0.15s ease, background 0.18s ease;
+}
+.status-pill.sync-pill:active { transform: scale(0.96); opacity: 0.85; }
+.status-pill.sync-pill:disabled { opacity: 0.72; cursor: wait; }
+.status-pill.sync-pill.ok { background: rgba(16, 185, 129, 0.34); border-color: rgba(110, 231, 183, 0.55); }
+.status-pill.sync-pill.syncing { background: rgba(56, 189, 248, 0.34); border-color: rgba(125, 211, 252, 0.55); }
+.status-pill.sync-pill.pending { background: rgba(245, 158, 11, 0.36); border-color: rgba(252, 211, 77, 0.55); }
+.status-pill.sync-pill.err { background: rgba(220, 38, 38, 0.38); border-color: rgba(252, 165, 165, 0.55); }
+.ct-person-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  margin-bottom: 5px;
+  font-size: 12.5px;
+}
+.ct-person-row:last-child { margin-bottom: 0; }
+.ct-edit-person-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.ct-edit-person-row input {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 13px;
+  font-family: inherit;
+  background: #fff;
+  color: var(--text);
+}
+.pdf-site-list-box {
+  background: #F8FAFC;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+.pdf-site-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 8px;
+  border: 1px solid #E2E8F0;
+  background: #fff;
+  margin-bottom: 5px;
+  font-size: 12px;
+}
+.pdf-site-item:last-child { margin-bottom: 0; }
+.pdf-site-item.current {
+  background: #ECFDF5;
+  border-color: #10B981;
+}
+.ci-date-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.ci-date-filter-row input[type="date"] {
+  flex: 1;
+  min-width: 132px;
+  min-height: 34px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--navy);
+  background: #fff;
+  font-family: inherit;
+}
+[data-theme="dark"] .ct-person-row,
+[data-theme="dark"] .pdf-site-list-box { background: #0F1A2C; border-color: #243249; }
+[data-theme="dark"] .pdf-site-item { background: #131F33; border-color: #243249; }
+[data-theme="dark"] .pdf-site-item.current { background: #064E3B; border-color: #10B981; }
+[data-theme="dark"] .ct-edit-person-row input,
+[data-theme="dark"] .ci-date-filter-row input[type="date"] {
+  background: #0B1220 !important;
+  color: #F1F5F9 !important;
+  border-color: #334155 !important;
+}
 </style>
 <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 </head>
@@ -1765,21 +1865,17 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v95</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v96</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
         <button type="button" class="theme-btn" id="themeToggleBtn" onclick="cycleThemeMode()" title="Đổi giao diện Sáng / Tối / Tự động ca đêm">🌙</button>
-        <div class="status-pill" id="headerPill">Lưu trên máy</div>
+        <button type="button" class="status-pill sync-pill" id="headerPill" onclick="onHeaderSyncPillClick()" title="Bấm để đồng bộ Google Sheets">↻ Đồng bộ</button>
       </div>
     </div>
   </header>
 
   <main>
-    <div id="syncBar" class="sync-bar">
-      <span id="syncStatusText">Đang dùng dữ liệu lưu trên máy</span>
-      <button class="sync-btn" id="syncBtn" onclick="syncFromGoogleSheets(true)">↻ Đồng bộ</button>
-    </div>
     <div id="installBanner" class="install-banner">
       <div class="ib-txt"><strong>Cài app lên màn hình chính</strong><br>Mở nhanh toàn màn hình, dùng mượt khi mất mạng</div>
       <button class="btn btn-gold btn-sm" id="installBtn" onclick="triggerInstall()">Cài đặt</button>
@@ -2536,24 +2632,54 @@ function base64ToBlob(b64, mimeType) {
 }
 
 let _lastOpenPdfBlobUrl = null;
-function showPdfBlobInModal(v, blob, stdName, driveUrl, sourceNote) {
+function showPdfBlobInModal(v, blob, stdName, driveUrl, sourceNote, extraSiteName) {
   if (_lastOpenPdfBlobUrl) {
     try { URL.revokeObjectURL(_lastOpenPdfBlobUrl); } catch (_) {}
   }
   _lastOpenPdfBlobUrl = URL.createObjectURL(blob);
   const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  const siteForAll = (v && v.n) || extraSiteName || (parseDrivePdfFilenameMeta(stdName || '').site) || '';
+  const allSitePdfs = siteForAll ? getAllSitePdfs(siteForAll) : [];
+  const curNameNorm = normSearch(stdName || '');
+  const sitePdfSwitcherHtml = allSitePdfs.length > 0 ? `
+    <details class="pdf-site-list-box" ${allSitePdfs.length > 1 ? 'open' : ''}>
+      <summary style="font-size:12.5px;color:var(--navy)">📁 Toàn bộ file PDF của cơ sở này (${allSitePdfs.length} file)</summary>
+      <div style="max-height:165px;overflow-y:auto;margin-top:6px">
+        ${allSitePdfs.map(pf => {
+          const isCur = (v && pf.visitId && pf.visitId === v.id) || (curNameNorm && normSearch(pf.fileName) === curNameNorm);
+          const dLbl = pf.dateIso ? fmtDate(pf.dateIso) : 'Không rõ ngày';
+          const tLbl = (pf.inTime || pf.outTime) ? ` (${pf.inTime || '?'}–${pf.outTime || '?'})` : '';
+          const actBtn = isCur
+            ? `<span class="badge b-green" style="font-size:10px">Đang xem</span>`
+            : (pf.kind === 'visit' && pf.visitId
+                ? `<button type="button" class="btn btn-teal btn-sm" style="min-height:24px;padding:1px 8px;font-size:11px" onclick="openVisitPdf(${pf.visitId})">Mở</button>`
+                : `<button type="button" class="btn btn-teal btn-sm" style="min-height:24px;padding:1px 8px;font-size:11px" data-fid="${esc(pf.driveId)}" data-fn="${esc(pf.fileName)}" data-sn="${esc(pf.site)}" onclick="openDrivePdfDirect(this.dataset.fid,this.dataset.fn,this.dataset.sn)">Mở</button>`);
+          return `<div class="pdf-site-item ${isCur ? 'current' : ''}">
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:700;color:var(--navy)">${esc(dLbl)}${esc(tLbl)}</div>
+              <div class="muted" style="font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(pf.fileName)}</div>
+            </div>
+            ${actBtn}
+          </div>`;
+        }).join('')}
+      </div>
+    </details>
+  ` : '';
+
   openModal(`
     <h3 style="margin:0 0 4px;color:var(--navy);font-size:14.5px">📄 ${esc(v ? v.n : stdName)}</h3>
     <div class="muted" style="margin-bottom:8px">${v ? `${fmtDate(v.d)} • ${v.i || '?'}–${v.o || '?'} • ` : ''}${esc(sourceNote || 'Sẵn sàng xem offline')}</div>
     <iframe class="pdf-viewer-frame" src="${_lastOpenPdfBlobUrl}" title="${esc(stdName)}"></iframe>
     ${isIOS ? `<div class="muted" style="margin-bottom:8px;font-size:11.5px">Mẹo iPhone: nếu khung xem chỉ hiện trang 1, bấm <strong>Mở toàn màn hình</strong> để cuộn đủ mọi trang PDF.</div>` : ''}
+    ${sitePdfSwitcherHtml}
     <div class="btn-row" style="margin-bottom:8px">
       <a class="btn btn-teal btn-sm" style="flex:1;text-decoration:none" href="${_lastOpenPdfBlobUrl}" target="_blank" rel="noopener">🔍 Mở toàn màn hình</a>
       <a class="btn btn-primary btn-sm" style="flex:1;text-decoration:none" href="${_lastOpenPdfBlobUrl}" download="${esc(stdName || 'Bien_Ban.pdf')}">⬇ Tải PDF</a>
     </div>
     <div class="btn-row">
-      ${driveUrl ? `<a class="btn btn-outline btn-sm" style="flex:1;text-decoration:none" href="${esc(driveUrl)}" target="_blank" rel="noopener">☁️ Mở trên Drive</a>` : ''}
-      <button type="button" class="btn btn-outline btn-sm" style="flex:1" onclick="closeModal()">Đóng</button>
+      ${siteForAll ? `<button type="button" class="btn btn-outline btn-sm" style="flex:1" data-cn="${esc(siteForAll)}" onclick="openCustomerAllPdfsModal(this.dataset.cn)">📁 Tất cả PDF (${allSitePdfs.length})</button>` : ''}
+      ${driveUrl ? `<a class="btn btn-outline btn-sm" style="flex:1;text-decoration:none" href="${esc(driveUrl)}" target="_blank" rel="noopener">☁️ Drive</a>` : ''}
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Đóng</button>
     </div>
   `);
 }
@@ -2729,6 +2855,7 @@ let ui = {
   schedFilter: 'all',
   schedDesc: true,
   ciSearch: '',
+  ciDateFilter: '',
   ciShift: 'all',
   ciDesc: true,
   ciFormOpen: false,
@@ -3593,6 +3720,129 @@ function applyLastChemToForm(visitId) {
   showToast(`Đã điền sẵn ${filled} hóa chất/vật tư từ lần ghé ${fmtDate(v.d)}!`);
 }
 
+function getAllSitePdfs(siteQuery) {
+  const clean = cleanSchedSiteName(siteQuery || '') || String(siteQuery || '').trim();
+  if (!clean) return [];
+  const items = [];
+  const seenDriveIds = new Set();
+  const seenNames = new Set();
+
+  // 1. Lấy tất cả biên bản Check-in / PDF của cơ sở này (từ mới nhất đến cũ nhất)
+  const matchedVisits = state.visits
+    .filter(v => strictSiteNameMatches(clean, v.n, v.a))
+    .sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')) || (Number(b.id) - Number(a.id)));
+
+  matchedVisits.forEach(v => {
+    const isLocal = _localPdfIds.has(String(v.id));
+    const fid = resolveDrivePdfId(v);
+    const dUrl = getVisitPdfDriveUrl(v);
+    if (!isLocal && !fid && !dUrl) return;
+    const stdName = getStdPdfName(v) || v.f || 'Bien_Ban.pdf';
+    if (fid) seenDriveIds.add(String(fid));
+    if (stdName) seenNames.add(normSearch(stdName));
+    if (v.f) seenNames.add(normSearch(v.f));
+    items.push({
+      kind: 'visit',
+      visitId: v.id,
+      driveId: fid || '',
+      dateIso: v.d || '',
+      shift: v.s === 'T' ? 'T' : 'N',
+      inTime: v.i || '',
+      outTime: v.o || '',
+      mins: v._mins != null ? v._mins : calcMinutes(v.i, v.o),
+      site: v.n || clean,
+      fileName: stdName,
+      chemSummary: chemListText(v.c) || '',
+      isLocal
+    });
+  });
+
+  // 2. Bổ sung TOÀN BỘ file PDF còn lại trên Google Drive của cơ sở này (kể cả tháng cũ chưa nằm trong bảng CheckIn!)
+  const driveList = getDrivePdfsForSite(clean);
+  driveList.forEach(pf => {
+    if (!pf || !pf.id) return;
+    if (seenDriveIds.has(String(pf.id))) return;
+    const nKey = normSearch(pf.name || '');
+    if (nKey && seenNames.has(nKey)) return;
+    seenDriveIds.add(String(pf.id));
+    if (nKey) seenNames.add(nKey);
+    items.push({
+      kind: 'drive',
+      visitId: null,
+      driveId: pf.id,
+      dateIso: pf.dateIso || '',
+      shift: pf.isNight ? 'T' : 'N',
+      inTime: '',
+      outTime: '',
+      mins: 0,
+      site: pf.site || clean,
+      fileName: pf.name,
+      chemSummary: '',
+      isLocal: _localPdfIds.has('drv_' + String(pf.id))
+    });
+  });
+
+  items.sort((a, b) =>
+    String(b.dateIso || '').localeCompare(String(a.dateIso || '')) ||
+    String(b.inTime || '').localeCompare(String(a.inTime || '')) ||
+    ((Number(b.visitId) || 0) - (Number(a.visitId) || 0))
+  );
+  return items;
+}
+
+async function refreshSitePdfsAndReopen(siteName, mode) {
+  if (!navigator.onLine) return showToast('Đang mất mạng — dùng danh sách PDF đang có trên máy');
+  showToast('Đang tải toàn bộ danh sách file PDF từ Drive...');
+  await syncDrivePdfMapViaExec();
+  if (mode === 'allPdfs') openCustomerAllPdfsModal(siteName);
+  else openCustomerProfileModal(siteName);
+}
+
+function openCustomerAllPdfsModal(siteName) {
+  const clean = cleanSchedSiteName(siteName || '') || String(siteName || '').trim();
+  if (!clean) return showToast('Chưa rõ tên cơ sở');
+  const allPdfs = getAllSitePdfs(clean);
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
+      <div style="flex:1;min-width:0">
+        <h3 style="margin:0;color:var(--navy);font-size:15px">📁 Toàn bộ PDF: ${esc(clean)}</h3>
+        <div class="muted" style="margin-top:2px">Tìm thấy <strong>${allPdfs.length}</strong> file PDF (từ mới nhất đến cũ nhất)</div>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+    </div>
+
+    <div class="btn-row" style="margin-bottom:10px">
+      <button type="button" class="btn btn-outline btn-sm" style="flex:1" data-cn="${esc(clean)}" onclick="refreshSitePdfsAndReopen(this.dataset.cn,'allPdfs')">↻ Cập nhật thêm từ Drive</button>
+      <button type="button" class="btn btn-outline btn-sm" data-cn="${esc(clean)}" onclick="openCustomerProfileModal(this.dataset.cn)">📋 Về Hồ sơ</button>
+    </div>
+
+    <div style="max-height:56vh;overflow-y:auto;margin-bottom:10px">
+      ${allPdfs.length ? allPdfs.map((pf, idx) => {
+        const metaLine = [
+          pf.dateIso ? fmtDate(pf.dateIso) : '',
+          (pf.inTime || pf.outTime) ? `${pf.inTime || '?'}–${pf.outTime || '?'}` : '',
+          pf.shift === 'T' ? 'Ca tối' : 'Ca ngày'
+        ].filter(Boolean).join(' • ');
+        const openBtn = pf.kind === 'visit' && pf.visitId
+          ? `<button type="button" class="btn btn-teal btn-sm" style="min-height:28px;padding:3px 10px;font-size:11.5px" onclick="openVisitPdf(${pf.visitId})">📄 Xem PDF</button>`
+          : `<button type="button" class="btn btn-teal btn-sm" style="min-height:28px;padding:3px 10px;font-size:11.5px" data-fid="${esc(pf.driveId)}" data-fn="${esc(pf.fileName)}" data-sn="${esc(pf.site)}" onclick="openDrivePdfDirect(this.dataset.fid,this.dataset.fn,this.dataset.sn)">📄 Xem PDF</button>`;
+        return `<div class="visit-item ${pf.shift === 'T' ? 'night' : ''}" style="padding:8px 10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:700;font-size:13px;color:var(--navy)">${idx + 1}. ${esc(metaLine || pf.fileName)}</div>
+              <div class="muted" style="font-size:11.5px;word-break:break-word;margin-top:2px">📄 ${esc(pf.fileName)}${pf.isLocal ? ' • Offline' : ''}</div>
+              ${pf.chemSummary ? `<div class="visit-chems" style="margin-top:4px">${esc(pf.chemSummary)}</div>` : ''}
+            </div>
+            <div style="flex-shrink:0">${openBtn}</div>
+          </div>
+        </div>`;
+      }).join('') : '<div class="muted" style="padding:12px 0;text-align:center">Chưa có file PDF nào khớp cơ sở này. Bấm <strong>↻ Cập nhật thêm từ Drive</strong> để tải danh sách mới nhất.</div>'}
+    </div>
+    <button type="button" class="btn btn-outline btn-block" onclick="closeModal()">Đóng</button>
+  `);
+}
+
 function buildCustomerDossierData(siteQuery) {
   const clean = cleanSchedSiteName(siteQuery || '') || String(siteQuery || '').trim();
   if (!clean) return null;
@@ -3647,12 +3897,25 @@ function buildCustomerDossierData(siteQuery) {
 function openCustomerProfileModal(siteName) {
   const d = buildCustomerDossierData(siteName);
   if (!d) return showToast('Không xác định được tên cơ sở');
-  const mgr = d.contact && d.contact.manager ? d.contact.manager : '';
-  const phone = d.contact && d.contact.phone ? d.contact.phone : '';
+  const people = getContactPeople(d.contact);
   const note = d.contact && d.contact.note ? d.contact.note : '';
-  const telHref = phone ? ('tel:' + phone.replace(/[^\d+]/g, '')) : '';
   const mapUrl = buildGoogleMapsUrl(d.addr, d.name);
   const lastChemStr = d.lastChemVisit ? chemListText(d.lastChemVisit.c) : '';
+  const allPdfs = getAllSitePdfs(d.name);
+  const extraDrivePdfs = allPdfs.filter(pf => pf.kind === 'drive');
+  const isAndDirect = /Android/i.test(navigator.userAgent || '') && !isAndroidWebView();
+
+  const peopleHtml = people.length
+    ? people.map(p => {
+        const th = p.phone ? ('tel:' + p.phone.replace(/[^\d+]/g, '')) : '';
+        return `<div class="ct-person-row">
+          <div style="flex:1;min-width:0">
+            <strong>${esc(p.name || 'Liên hệ')}</strong>${p.phone ? ` • <a href="${esc(th)}" style="color:var(--steel);font-weight:700;text-decoration:none">${esc(p.phone)}</a>` : ''}
+          </div>
+          ${p.phone ? `<a class="btn btn-teal btn-sm" style="min-height:24px;padding:1px 8px;font-size:11px;text-decoration:none" href="${esc(th)}">📞 Gọi</a>` : ''}
+        </div>`;
+      }).join('')
+    : '<div class="muted" style="margin-bottom:4px">Chưa lưu người liên hệ / SĐT</div>';
 
   openModal(`
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
@@ -3665,8 +3928,8 @@ function openCustomerProfileModal(siteName) {
 
     <div class="cust-kpi-row">
       <div class="cust-kpi-box">
-        <div class="cust-kpi-num">${d.visitCount}</div>
-        <div class="cust-kpi-lbl">Lần ghé PDF</div>
+        <div class="cust-kpi-num">${allPdfs.length || d.visitCount}</div>
+        <div class="cust-kpi-lbl">Tổng file PDF</div>
       </div>
       <div class="cust-kpi-box">
         <div class="cust-kpi-num">${d.avgMin ? (d.avgMin + 'p') : '—'}</div>
@@ -3679,12 +3942,13 @@ function openCustomerProfileModal(siteName) {
     </div>
 
     <div class="chem-spec-card">
-      <div><strong>Quản lý:</strong> ${mgr ? esc(mgr) : '<span class="muted">Chưa lưu</span>'} ${phone ? `• <a href="${esc(telHref)}" style="color:var(--steel);font-weight:700;text-decoration:none">${esc(phone)}</a>` : ''}</div>
-      ${note ? `<div><strong>Ghi chú cơ sở:</strong> ${esc(note)}</div>` : ''}
+      <div style="font-weight:700;margin-bottom:5px;color:var(--navy)">👤 Người liên hệ (${people.length}):</div>
+      ${peopleHtml}
+      ${note ? `<div style="margin-top:5px"><strong>Ghi chú cơ sở:</strong> ${esc(note)}</div>` : ''}
       <div class="btn-row" style="margin-top:7px">
-        ${phone ? `<a class="btn btn-teal btn-sm" style="text-decoration:none" href="${esc(telHref)}">📞 Gọi</a>` : ''}
-        ${mapUrl ? `<a class="btn btn-outline btn-sm" data-native-map="${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '1' : '0'}" style="text-decoration:none" href="${esc(getDirectMapHref(mapUrl))}" ${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '' : 'onclick="return openMapSmart(this.href)"'}>📍 Mở Maps</a>` : ''}
-        <button type="button" class="btn btn-outline btn-sm" data-cn="${esc(d.name)}" data-ca="${esc(d.addr)}" onclick="closeModal();openContactModal(this.dataset.cn,this.dataset.ca)">✏️ Sửa liên hệ</button>
+        ${mapUrl ? `<a class="btn btn-outline btn-sm" data-native-map="${isAndDirect ? '1' : '0'}" style="text-decoration:none" href="${esc(getDirectMapHref(mapUrl))}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'}>📍 Mở Maps</a>` : ''}
+        <button type="button" class="btn btn-outline btn-sm" data-cn="${esc(d.name)}" data-ca="${esc(d.addr)}" onclick="closeModal();openContactModal(this.dataset.cn,this.dataset.ca,true)">+ Thêm người</button>
+        <button type="button" class="btn btn-outline btn-sm" data-cn="${esc(d.name)}" data-ca="${esc(d.addr)}" onclick="closeModal();openContactModal(this.dataset.cn,this.dataset.ca,false)">✏️ Sửa</button>
       </div>
     </div>
 
@@ -3694,11 +3958,8 @@ function openCustomerProfileModal(siteName) {
           <strong>🧪 Hóa chất dùng lần gần nhất (${fmtDate(d.lastChemVisit.d)}):</strong>
           <div style="margin-top:2px">${esc(lastChemStr)}</div>
         </div>
-        <button type="button" class="btn btn-teal btn-sm btn-block" data-cn="${esc(d.name)}" data-ca="${esc(d.addr)}" onclick="closeModal();openCheckinPrefilled({name:this.dataset.cn,addr:this.dataset.ca,applyLastChem:true})">+ Tạo Check-in (điền sẵn hóa chất lần trước)</button>
       </div>
-    ` : `
-      <button type="button" class="btn btn-primary btn-sm btn-block" style="margin-bottom:10px" data-cn="${esc(d.name)}" data-ca="${esc(d.addr)}" onclick="closeModal();openCheckinPrefilled({name:this.dataset.cn,addr:this.dataset.ca})">+ Tạo Check-in cho cơ sở này</button>
-    `}
+    ` : ''}
 
     ${d.chemSummaryList.length ? `
       <div class="rec-day-box">
@@ -3709,9 +3970,15 @@ function openCustomerProfileModal(siteName) {
       </div>
     ` : ''}
 
-    <div style="font-weight:700;font-size:12.5px;color:var(--navy);margin:6px 0">📄 Lịch sử các lần ghé (${d.visits.length} biên bản):</div>
-    <div style="max-height:210px;overflow-y:auto;margin-bottom:10px">
-      ${d.visits.length ? d.visits.map(v => {
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin:8px 0 6px;flex-wrap:wrap">
+      <div style="font-weight:700;font-size:12.5px;color:var(--navy)">📁 Toàn bộ lịch sử &amp; PDF (${d.visits.length + extraDrivePdfs.length} mục):</div>
+      <div style="display:flex;gap:5px">
+        ${allPdfs.length ? `<button type="button" class="btn btn-teal btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" data-cn="${esc(d.name)}" onclick="openCustomerAllPdfsModal(this.dataset.cn)">📂 Xem toàn bộ PDF (${allPdfs.length})</button>` : ''}
+        <button type="button" class="btn btn-outline btn-sm" style="min-height:26px;padding:2px 7px;font-size:11px" data-cn="${esc(d.name)}" onclick="refreshSitePdfsAndReopen(this.dataset.cn,'profile')" title="Tải thêm PDF từ Drive">↻ Drive</button>
+      </div>
+    </div>
+    <div style="max-height:300px;overflow-y:auto;margin-bottom:10px">
+      ${d.visits.map(v => {
         const hasPdf = _localPdfIds.has(String(v.id)) || !!getVisitPdfDriveUrl(v);
         const cTxt = chemListText(v.c);
         return `<div class="visit-item ${v._err ? 'err' : (v.s === 'T' ? 'night' : '')}" style="padding:8px 10px">
@@ -3725,15 +3992,17 @@ function openCustomerProfileModal(siteName) {
             <button type="button" class="btn btn-outline btn-sm" onclick="closeModal();switchTab('work');startEditVisit(${v.id})">Sửa</button>
           </div>
         </div>`;
-      }).join('') : (d.drivePdfs && d.drivePdfs.length ? d.drivePdfs.map(pf => `
-        <div class="visit-item" style="padding:8px 10px">
+      }).join('')}
+      ${extraDrivePdfs.map(pf => `
+        <div class="visit-item ${pf.shift === 'T' ? 'night' : ''}" style="padding:8px 10px">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-            <strong>${pf.dateIso ? fmtDate(pf.dateIso) + ' • ' : ''}${esc(pf.site || pf.name)}</strong>
-            <button type="button" class="btn btn-teal btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" data-fid="${esc(pf.id)}" data-fn="${esc(pf.name)}" onclick="openDrivePdfDirect(this.dataset.fid,this.dataset.fn)">📄 Xem PDF</button>
+            <strong>${pf.dateIso ? fmtDate(pf.dateIso) + ' • ' : ''}${esc(pf.site || pf.fileName)}</strong>
+            <button type="button" class="btn btn-teal btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" data-fid="${esc(pf.driveId)}" data-fn="${esc(pf.fileName)}" data-sn="${esc(d.name)}" onclick="openDrivePdfDirect(this.dataset.fid,this.dataset.fn,this.dataset.sn)">📄 Xem PDF</button>
           </div>
-          <div class="muted" style="margin-top:2px">${esc(pf.name)}</div>
+          <div class="muted" style="margin-top:2px">☁️ Drive: ${esc(pf.fileName)}</div>
         </div>
-      `).join('') : '<div class="muted">Chưa có biên bản PDF nào đúng tên khách hàng này.</div>')}
+      `).join('')}
+      ${(!d.visits.length && !extraDrivePdfs.length) ? '<div class="muted">Chưa có biên bản PDF nào đúng tên khách hàng này.</div>' : ''}
     </div>
     <button type="button" class="btn btn-outline btn-block" onclick="closeModal()">Đóng</button>
   `);
@@ -4187,7 +4456,6 @@ function renderOverview(A) {
             ${dossierBtn}
           </div>
           ${(timeTag || kmTag || doneTag) ? `<div class="ov-stop-meta">${timeTag}${kmTag}${doneTag}</div>` : ''}
-          ${it.addr ? `<div class="loc-addr-sub">${esc(it.addr)}</div>` : ''}
         </div>
       </div>`;
     }).join('');
@@ -4369,12 +4637,12 @@ function renderWork(A) {
   const months = getAvailableWorkMonths(A);
   const schedInMonth = curM === 'all' ? A.daySummaries : A.daySummaries.filter(x => (x.d || '').startsWith(curM));
   const visitsInMonth = curM === 'all' ? state.visits : state.visits.filter(v => (v.d || '').startsWith(curM));
-  const savedCnt = Object.values(state.contacts || {}).filter(c => c && (c.manager || c.phone)).length;
+  const savedCnt = Object.values(state.contacts || {}).filter(c => c && contactHasAnyPerson(c)).length;
 
   const monthBarHtml = ui.workSubTab !== 'contacts' ? `
     <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
       <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc tháng / năm:</span>
-      <select aria-label="Lọc theo tháng năm" onchange="ui.workMonth=this.value;renderWork(computeAnalytics())" class="month-select">
+      <select aria-label="Lọc theo tháng năm" onchange="ui.workMonth=this.value;ui.ciDateFilter='';renderWork(computeAnalytics())" class="month-select">
         ${months.map(m => `<option value="${m}" ${curM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
         <option value="all" ${curM==='all'?'selected':''}>Tất cả các tháng</option>
       </select>
@@ -4384,7 +4652,7 @@ function renderWork(A) {
   const subHtml = `
     <div class="subtabs three">
       <button class="subtab ${ui.workSubTab==='schedule'?'active':''}" onclick="ui.workSubTab='schedule';renderWork(computeAnalytics())">Lịch ca (${schedInMonth.length})</button>
-      <button class="subtab ${ui.workSubTab==='checkin'?'active':''}" onclick="ui.workSubTab='checkin';renderWork(computeAnalytics())">Check-in (${visitsInMonth.length})</button>
+      <button class="subtab ${ui.workSubTab==='checkin'?'active':''}" onclick="ui.workSubTab='checkin';renderWork(computeAnalytics())">Lịch sử PDF (${visitsInMonth.length})</button>
       <button class="subtab ${ui.workSubTab==='contacts'?'active':''}" onclick="ui.workSubTab='contacts';renderWork(computeAnalytics())">Liên hệ (${savedCnt})</button>
     </div>
   `;
@@ -5090,6 +5358,78 @@ document.addEventListener('click', e => {
   openMapSmart(rawHref);
 }, true);
 
+function parseContactPeopleFromFields(mgrRaw, phoneRaw) {
+  const mStr = String(mgrRaw || '').trim();
+  const pStr = String(phoneRaw || '').trim();
+  if (!mStr && !pStr) return [];
+  const hasPipe = mStr.includes('|') || pStr.includes('|');
+  if (hasPipe) {
+    const ms = mStr ? mStr.split('|').map(x => x.trim()) : [];
+    const ps = pStr ? pStr.split('|').map(x => x.trim()) : [];
+    const len = Math.max(ms.length, ps.length);
+    const out = [];
+    for (let i = 0; i < len; i++) {
+      const nm = ms[i] || '';
+      const ph = ps[i] || '';
+      if (nm || ph) out.push({ name: nm, phone: ph });
+    }
+    return out;
+  }
+  return [{ name: mStr, phone: pStr }];
+}
+
+function getContactPeople(rec) {
+  if (!rec || typeof rec !== 'object') return [];
+  if (Array.isArray(rec.people) && rec.people.length) {
+    const cleaned = rec.people
+      .filter(p => p && (String(p.name || '').trim() || String(p.phone || '').trim()))
+      .map(p => ({ name: String(p.name || '').trim(), phone: String(p.phone || '').trim() }));
+    if (cleaned.length) return cleaned;
+  }
+  return parseContactPeopleFromFields(rec.manager, rec.phone);
+}
+
+function packContactPeople(peopleArr) {
+  const cleaned = (Array.isArray(peopleArr) ? peopleArr : [])
+    .filter(p => p && (String(p.name || '').trim() || String(p.phone || '').trim()))
+    .map(p => ({ name: String(p.name || '').trim(), phone: String(p.phone || '').trim() }));
+  return {
+    people: cleaned,
+    manager: cleaned.map(p => p.name).join(' | '),
+    phone: cleaned.map(p => p.phone).join(' | ')
+  };
+}
+
+function contactHasAnyPerson(rec) {
+  return getContactPeople(rec).length > 0;
+}
+
+function openQuickCallModal(companyName) {
+  const rec = findContactRecord(companyName);
+  const people = getContactPeople(rec).filter(p => p.phone);
+  if (!people.length) return showToast('Cơ sở này chưa có SĐT liên hệ');
+  if (people.length === 1) {
+    window.location.href = 'tel:' + people[0].phone.replace(/[^\d+]/g, '');
+    return;
+  }
+  openModal(`
+    <h3 style="margin:0 0 8px;color:var(--navy)">📞 Chọn người gọi — ${esc(rec ? rec.name : companyName)}</h3>
+    <div style="margin-bottom:10px">
+      ${people.map(p => {
+        const th = 'tel:' + p.phone.replace(/[^\d+]/g, '');
+        return `<div class="ct-person-row">
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:700;color:var(--navy)">${esc(p.name || 'Liên hệ')}</div>
+            <div class="muted">${esc(p.phone)}</div>
+          </div>
+          <a class="btn btn-teal btn-sm" style="text-decoration:none" href="${esc(th)}">📞 Gọi</a>
+        </div>`;
+      }).join('')}
+    </div>
+    <button type="button" class="btn btn-outline btn-block" onclick="closeModal()">Đóng</button>
+  `);
+}
+
 function findContactRecord(companyName) {
   const contacts = state.contacts || {};
   const key = normSearch(companyName);
@@ -5146,38 +5486,56 @@ function buildContactsItemsHtml(A) {
   if (q) {
     items = items.filter(it => {
       const rec = findContactRecord(it.name);
-      const hay = normSearch(it.name + ' ' + (it.addr || '') + ' ' + (rec ? ((rec.manager || '') + ' ' + (rec.phone || '') + ' ' + (rec.note || '')) : ''));
+      const pplTxt = getContactPeople(rec).map(p => (p.name || '') + ' ' + (p.phone || '')).join(' ');
+      const hay = normSearch(it.name + ' ' + (it.addr || '') + ' ' + pplTxt + ' ' + (rec ? (rec.note || '') : ''));
       return hay.includes(q);
     });
   }
 
+  const isAndDirect = /Android/i.test(navigator.userAgent || '') && !isAndroidWebView();
   return items.map(it => {
     const rec = findContactRecord(it.name);
-    const mgr = rec && rec.manager ? rec.manager : '';
-    const phone = rec && rec.phone ? rec.phone : '';
+    const people = getContactPeople(rec);
     const note = rec && rec.note ? rec.note : '';
-    const addr = (rec && rec.addr) ? rec.addr : (it.addr || '');
-    const telHref = phone ? ('tel:' + phone.replace(/[^\d+]/g, '')) : '';
-    const hasInfo = !!(mgr || phone);
+    const addr = (rec && rec.addr) ? rec.addr : (it.addr || findSiteAddressFromPdf(it.name) || '');
+    const mapUrl = buildGoogleMapsUrl(addr, it.name);
+    const hasInfo = people.length > 0;
+
+    const peopleListHtml = people.length
+      ? people.map(p => {
+          const telHref = p.phone ? ('tel:' + p.phone.replace(/[^\d+]/g, '')) : '';
+          return `<div class="ct-person-row">
+            <div style="flex:1;min-width:0">
+              ${p.name ? `<div style="font-weight:700;color:var(--navy)">👤 ${esc(p.name)}</div>` : ''}
+              ${p.phone ? `<div><a href="${esc(telHref)}" style="color:var(--steel);font-weight:700;text-decoration:none">${esc(p.phone)}</a></div>` : ''}
+            </div>
+            <div style="display:flex;gap:4px;flex-shrink:0">
+              ${p.phone ? `<a class="btn btn-teal btn-sm" style="min-height:26px;padding:2px 8px;font-size:11.5px;text-decoration:none" href="${esc(telHref)}">📞 Gọi</a>` : ''}
+              ${p.phone ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:26px;padding:2px 7px;font-size:11px" data-phone="${esc(p.phone)}" onclick="copyText(this.dataset.phone)" title="Copy SĐT">📋</button>` : ''}
+            </div>
+          </div>`;
+        }).join('')
+      : `<div class="muted">Chưa lưu người liên hệ &amp; số điện thoại</div>`;
+
     return `<div class="visit-item" style="${hasInfo ? 'border-left:4px solid #059669' : 'border-left:4px solid #CBD5E1'}">
       <div class="visit-top">
-        <div style="flex:1">
-          <div class="visit-name">${esc(it.name)}</div>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <button type="button" class="cust-link-btn visit-name" data-cname="${esc(it.name)}" onclick="openCustomerProfileModal(this.dataset.cname)" title="Xem hồ sơ &amp; PDF cơ sở">${esc(it.name)}</button>
+            ${mapUrl ? `<a class="loc-map-btn" style="height:22px;font-size:11px;padding:0 6px" data-native-map="${isAndDirect ? '1' : '0'}" href="${esc(getDirectMapHref(mapUrl))}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'} title="Mở Google Maps chỉ đường">📍 Map</a>` : ''}
+          </div>
           ${addr ? `<div class="visit-meta">${esc(addr)}</div>` : ''}
         </div>
         ${it.shiftLbl ? `<span class="badge ${it.shiftLbl==='Ca tối'?'b-indigo':'b-blue'}">${esc(it.shiftLbl)}</span>` : ''}
       </div>
-      <div style="margin-top:6px;font-size:13px">
-        ${mgr ? `<div><strong>Quản lý:</strong> ${esc(mgr)}</div>` : ''}
-        ${phone ? `<div><strong>SĐT:</strong> <a href="${esc(telHref)}" style="color:var(--steel);font-weight:700;text-decoration:none">${esc(phone)}</a></div>` : ''}
-        ${note ? `<div class="muted" style="margin-top:2px">${esc(note)}</div>` : ''}
-        ${!hasInfo ? `<div class="muted">Chưa lưu tên quản lý &amp; số điện thoại</div>` : ''}
+      <div style="margin-top:6px">
+        ${peopleListHtml}
+        ${note ? `<div class="muted" style="margin-top:4px">📝 ${esc(note)}</div>` : ''}
       </div>
-      <div class="visit-actions">
-        ${phone ? `<a class="btn btn-teal btn-sm" style="text-decoration:none" href="${esc(telHref)}">📞 Gọi ngay</a>` : ''}
-        ${phone ? `<button class="btn btn-outline btn-sm" data-phone="${esc(phone)}" onclick="copyText(this.dataset.phone)">Copy SĐT</button>` : ''}
-        <button class="btn btn-outline btn-sm" data-cname="${esc(it.name)}" onclick="openCustomerProfileModal(this.dataset.cname)">📋 Hồ sơ</button>
-        <button class="btn ${hasInfo ? 'btn-outline' : 'btn-primary'} btn-sm" data-cname="${esc(it.name)}" data-caddr="${esc(addr)}" onclick="openContactModal(this.dataset.cname, this.dataset.caddr)">${hasInfo ? 'Sửa liên hệ' : '+ Điền quản lý / SĐT'}</button>
+      <div class="visit-actions" style="flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" data-cname="${esc(it.name)}" data-caddr="${esc(addr)}" onclick="openContactModal(this.dataset.cname, this.dataset.caddr, true)">+ Thêm người</button>
+        ${hasInfo ? `<button class="btn btn-outline btn-sm" data-cname="${esc(it.name)}" data-caddr="${esc(addr)}" onclick="openContactModal(this.dataset.cname, this.dataset.caddr, false)">✏️ Sửa</button>` : ''}
+        <button class="btn btn-outline btn-sm" data-cname="${esc(it.name)}" onclick="openCustomerProfileModal(this.dataset.cname)">📋 Hồ sơ &amp; PDF</button>
       </div>
     </div>`;
   }).join('') || '<div class="card muted">Không có cơ sở nào khớp. Chuyển sang <strong>Tất cả cơ sở</strong> hoặc bấm <strong>+ Thêm mới</strong>.</div>';
@@ -5194,7 +5552,7 @@ function buildContactsHtml(A) {
       <div class="btn-row" style="margin-bottom:8px">
         <button class="chip ${ui.contactMode==='day'?'active':''}" onclick="ui.contactMode='day';renderWork(computeAnalytics())">Cơ sở trong ngày</button>
         <button class="chip ${ui.contactMode==='all'?'active':''}" onclick="ui.contactMode='all';renderWork(computeAnalytics())">Tất cả cơ sở</button>
-        <button class="btn btn-teal btn-sm" style="margin-left:auto" onclick="openContactModal('', '')">+ Thêm mới</button>
+        <button class="btn btn-teal btn-sm" style="margin-left:auto" onclick="openContactModal('', '', false)">+ Thêm mới</button>
       </div>
       ${ui.contactMode === 'day' ? `
         <div class="field" style="margin-bottom:8px">
@@ -5221,11 +5579,42 @@ function onContactSearch(val) {
   }, 120);
 }
 
-function openContactModal(companyName, addrHint) {
+function buildContactPersonRowHtml(nameVal, phoneVal) {
+  return `<div class="ct-edit-person-row">
+    <input type="text" class="ct-p-name" value="${esc(nameVal || '')}" placeholder="Tên / chức vụ (VD: Anh Nam)">
+    <input type="tel" class="ct-p-phone" value="${esc(phoneVal || '')}" placeholder="Số điện thoại">
+    <button type="button" class="loc-del-btn" title="Xóa người này" onclick="removeContactPersonRow(this)">×</button>
+  </div>`;
+}
+
+function addContactPersonRow() {
+  const listEl = document.getElementById('ct-people-list');
+  if (!listEl) return;
+  const wrap = document.createElement('div');
+  wrap.innerHTML = buildContactPersonRowHtml('', '');
+  const row = wrap.firstElementChild;
+  listEl.appendChild(row);
+  const inp = row.querySelector('.ct-p-name');
+  if (inp) inp.focus();
+}
+
+function removeContactPersonRow(btn) {
+  const listEl = document.getElementById('ct-people-list');
+  const row = btn && btn.closest('.ct-edit-person-row');
+  if (!listEl || !row) return;
+  if (listEl.querySelectorAll('.ct-edit-person-row').length <= 1) {
+    row.querySelectorAll('input').forEach(i => { i.value = ''; });
+    return;
+  }
+  row.remove();
+}
+
+function openContactModal(companyName, addrHint, autoAddPerson) {
   const rec = companyName ? findContactRecord(companyName) : null;
   const displayName = (rec && rec.name) ? rec.name : (companyName || '');
-  const mgr = (rec && rec.manager) ? rec.manager : '';
-  const phone = (rec && rec.phone) ? rec.phone : '';
+  const people = getContactPeople(rec);
+  const rowsData = people.length ? people.slice() : [{ name: '', phone: '' }];
+  if (autoAddPerson && people.length > 0) rowsData.push({ name: '', phone: '' });
   const addr = (rec && rec.addr) ? rec.addr : (addrHint || '');
   const note = (rec && rec.note) ? rec.note : '';
   const editKey = rec ? rec.key : '';
@@ -5234,8 +5623,15 @@ function openContactModal(companyName, addrHint) {
     <h3 style="margin:0 0 10px;color:var(--navy)">${displayName ? 'Liên hệ cơ sở' : 'Thêm liên hệ cơ sở mới'}</h3>
     <input type="hidden" id="ct-old-key" value="${esc(editKey)}">
     <div class="field"><label>Tên công ty / Cơ sở</label><input type="text" id="ct-name" value="${esc(displayName)}" placeholder="VD: Mvillage Hồ Gươm"></div>
-    <div class="field"><label>Tên người quản lý / Liên hệ</label><input type="text" id="ct-mgr" value="${esc(mgr)}" placeholder="VD: Anh Nam (Quản lý bếp)"></div>
-    <div class="field"><label>Số điện thoại</label><input type="tel" id="ct-phone" value="${esc(phone)}" placeholder="VD: 0912345678"></div>
+    <div class="field">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+        <label style="margin:0">Danh sách người liên hệ &amp; SĐT</label>
+        <button type="button" class="btn btn-teal btn-sm" style="min-height:26px;padding:2px 9px;font-size:11.5px" onclick="addContactPersonRow()">+ Thêm người</button>
+      </div>
+      <div id="ct-people-list">
+        ${rowsData.map(p => buildContactPersonRowHtml(p.name, p.phone)).join('')}
+      </div>
+    </div>
     <div class="field"><label>Địa chỉ (tùy chọn)</label><input type="text" id="ct-addr" value="${esc(addr)}" placeholder="Số nhà, đường..."></div>
     <div class="field"><label>Ghi chú cho lần sau (tùy chọn)</label><input type="text" id="ct-note" value="${esc(note)}" placeholder="VD: Gửi xe hầm B1, gọi trước 15 phút..."></div>
     <div class="btn-row">
@@ -5244,16 +5640,27 @@ function openContactModal(companyName, addrHint) {
       <button class="btn btn-outline" onclick="closeModal()">Hủy</button>
     </div>
   `);
+  if (autoAddPerson && people.length > 0) {
+    const allNameInputs = document.querySelectorAll('#ct-people-list .ct-p-name');
+    if (allNameInputs.length) allNameInputs[allNameInputs.length - 1].focus();
+  }
 }
 
 function saveContact() {
   const oldKey = (document.getElementById('ct-old-key').value || '').trim();
   const name = (document.getElementById('ct-name').value || '').trim();
-  const manager = (document.getElementById('ct-mgr').value || '').trim();
-  const phone = (document.getElementById('ct-phone').value || '').trim();
   const addr = (document.getElementById('ct-addr').value || '').trim();
   const note = (document.getElementById('ct-note').value || '').trim();
   if (!name) return showToast('Vui lòng nhập tên công ty / cơ sở');
+
+  const rawPeople = [];
+  document.querySelectorAll('#ct-people-list .ct-edit-person-row').forEach(row => {
+    const pName = (row.querySelector('.ct-p-name') ? row.querySelector('.ct-p-name').value : '').trim();
+    const pPhone = (row.querySelector('.ct-p-phone') ? row.querySelector('.ct-p-phone').value : '').trim();
+    if (pName || pPhone) rawPeople.push({ name: pName, phone: pPhone });
+  });
+  const packed = packContactPeople(rawPeople);
+
   if (!state.contacts || typeof state.contacts !== 'object') state.contacts = {};
   if (!state.contactTombstones || typeof state.contactTombstones !== 'object') state.contactTombstones = {};
   const newKey = normSearch(name);
@@ -5262,12 +5669,20 @@ function saveContact() {
     state.contactTombstones[oldKey] = Date.now();
   }
   delete state.contactTombstones[newKey];
-  state.contacts[newKey] = { name, manager, phone, addr, note, _updatedAt: Date.now() };
+  state.contacts[newKey] = {
+    name,
+    people: packed.people,
+    manager: packed.manager,
+    phone: packed.phone,
+    addr,
+    note,
+    _updatedAt: Date.now()
+  };
   state._contactsDirtyAt = Date.now();
   saveState();
   closeModal();
-  showToast('Đã lưu liên hệ ' + name);
-  renderWork(computeAnalytics());
+  showToast(`Đã lưu liên hệ ${name} (${packed.people.length} người)`);
+  renderCurrent();
   queueWriteSync(['contacts']);
 }
 
@@ -5280,7 +5695,7 @@ function deleteContact(key) {
   saveState();
   closeModal();
   showToast('Đã xóa liên hệ');
-  renderWork(computeAnalytics());
+  renderCurrent();
   queueWriteSync(['contacts']);
 }
 
@@ -5358,7 +5773,8 @@ function buildScheduleHtml(A) {
                 const pdfAddr = findSiteAddressFromPdf(t);
                 const mapUrl = cn ? buildGoogleMapsUrl(pdfAddr, t) : '';
                 const cRec = cn ? findContactRecord(cn) : null;
-                const telHref = (cRec && cRec.phone) ? ('tel:' + cRec.phone.replace(/[^\d+]/g, '')) : '';
+                const cPhones = getContactPeople(cRec).filter(p => p.phone);
+                const telHref = cPhones.length === 1 ? ('tel:' + cPhones[0].phone.replace(/[^\d+]/g, '')) : '';
                 return `<div class="today-loc-row">
                   <div style="flex:1;min-width:0">
                     <div>• ${esc(t)}</div>
@@ -5366,7 +5782,7 @@ function buildScheduleHtml(A) {
                     ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-dt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)} <button type="button" class="loc-reset-btn" onclick="resetSiteTimer('${d.d}','dt',${idx})">↺ Reset</button></div>` : '')}
                   </div>
                   <div class="loc-act-wrap">
-                    ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(cRec.manager || cn)}">📞</a>` : ''}
+                    ${cPhones.length === 1 ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(cPhones[0].name || cn)}">📞</a>` : (cPhones.length > 1 ? `<button type="button" class="loc-call-btn" data-cn="${esc(cn)}" onclick="openQuickCallModal(this.dataset.cn)" title="Chọn trong ${cPhones.length} người để gọi">📞${cPhones.length}</button>` : '')}
                     ${mapUrl ? `<a class="loc-map-btn" data-native-map="${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '1' : '0'}" href="${esc(getDirectMapHref(mapUrl))}" ${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '' : 'onclick="return openMapSmart(this.href)"'} title="Dẫn đường xe máy">📍 Map</a>` : ''}
                     <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','dt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
                     <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','dt',${idx})">×</button>
@@ -5390,7 +5806,8 @@ function buildScheduleHtml(A) {
                 const pdfAddr = findSiteAddressFromPdf(t);
                 const mapUrl = cn ? buildGoogleMapsUrl(pdfAddr, t) : '';
                 const cRec = cn ? findContactRecord(cn) : null;
-                const telHref = (cRec && cRec.phone) ? ('tel:' + cRec.phone.replace(/[^\d+]/g, '')) : '';
+                const cPhones = getContactPeople(cRec).filter(p => p.phone);
+                const telHref = cPhones.length === 1 ? ('tel:' + cPhones[0].phone.replace(/[^\d+]/g, '')) : '';
                 return `<div class="today-loc-row">
                   <div style="flex:1;min-width:0">
                     <div>• ${esc(t)}</div>
@@ -5398,7 +5815,7 @@ function buildScheduleHtml(A) {
                     ${isAct ? `<div class="loc-elapsed" id="pt-el-${d.d}-nt-${idx}">⏱ Đang chạy: ${fmtHMS(elNow)} (từ ${schedTimer.active.startHHMM})</div>` : (doneS > 0 ? `<div class="loc-done-tag">✓ Đã bấm giờ: ${fmtHMS(doneS)} <button type="button" class="loc-reset-btn" onclick="resetSiteTimer('${d.d}','nt',${idx})">↺ Reset</button></div>` : '')}
                   </div>
                   <div class="loc-act-wrap">
-                    ${telHref ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(cRec.manager || cn)}">📞</a>` : ''}
+                    ${cPhones.length === 1 ? `<a class="loc-call-btn" href="${esc(telHref)}" title="Gọi ${esc(cPhones[0].name || cn)}">📞</a>` : (cPhones.length > 1 ? `<button type="button" class="loc-call-btn" data-cn="${esc(cn)}" onclick="openQuickCallModal(this.dataset.cn)" title="Chọn trong ${cPhones.length} người để gọi">📞${cPhones.length}</button>` : '')}
                     ${mapUrl ? `<a class="loc-map-btn" data-native-map="${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '1' : '0'}" href="${esc(getDirectMapHref(mapUrl))}" ${(/Android/i.test(navigator.userAgent || '') && !isAndroidWebView()) ? '' : 'onclick="return openMapSmart(this.href)"'} title="Dẫn đường xe máy">📍 Map</a>` : ''}
                     <button type="button" class="loc-timer-btn ${isAct ? 'stop' : 'start'}" onclick="toggleSiteTimer('${d.d}','nt',${idx})">${isAct ? '⏹ Kết thúc' : '▶ Bắt đầu'}</button>
                     <button type="button" class="loc-del-btn" title="Xóa điểm này" onclick="removeScheduleItem('${d.d}','nt',${idx})">×</button>
@@ -5789,7 +6206,7 @@ function hasExactReportOrPdfForSite(rawSite) {
   return false;
 }
 
-async function openDrivePdfDirect(fileId, fileName) {
+async function openDrivePdfDirect(fileId, fileName, siteHint) {
   if (!fileId) return showToast('Không tìm thấy mã file PDF');
   const dUrl = buildDriveFileViewUrl(fileId);
   const cfg = loadSheetsCfg();
@@ -5801,7 +6218,7 @@ async function openDrivePdfDirect(fileId, fileName) {
     try {
       const rec = await getLocalPdfRecord(localKey);
       if (rec && rec.blob) {
-        showPdfBlobInModal(null, rec.blob, rec.name || stdName, dUrl, 'Đã lưu Offline trên máy');
+        showPdfBlobInModal(null, rec.blob, rec.name || stdName, dUrl, 'Đã lưu Offline trên máy', siteHint);
         return;
       }
     } catch (e) {}
@@ -5827,7 +6244,7 @@ async function openDrivePdfDirect(fileId, fileName) {
       if (j && j.ok && j.dataBase64) {
         const blob = base64ToBlob(j.dataBase64, 'application/pdf');
         try { await saveLocalPdfBlob(localKey, blob, j.name || stdName); } catch (_) {}
-        showPdfBlobInModal(null, blob, j.name || stdName, j.viewUrl || dUrl, 'Đồng bộ trực tiếp từ Drive & lưu Offline');
+        showPdfBlobInModal(null, blob, j.name || stdName, j.viewUrl || dUrl, 'Đồng bộ trực tiếp từ Drive & lưu Offline', siteHint);
         return;
       }
     } catch (e) {}
@@ -5894,7 +6311,9 @@ function clearCiDateFilter() {
 
 function buildCheckinListHtml(A) {
   const curM = ui.workMonth || getTodayISO().slice(0, 7);
-  const monthVisits = curM === 'all' ? state.visits : state.visits.filter(v => (v.d || '').startsWith(curM));
+  const monthVisits = ui.ciDateFilter
+    ? state.visits.filter(v => v.d === ui.ciDateFilter)
+    : (curM === 'all' ? state.visits : state.visits.filter(v => (v.d || '').startsWith(curM)));
   const rawQ = (ui.ciSearch || '').trim();
   const filtered = monthVisits.filter(v => {
     if (ui.ciShift !== 'all' && v.s !== ui.ciShift) return false;
@@ -5963,51 +6382,54 @@ function buildCheckinListHtml(A) {
   }).join('') || '<div class="card muted">Không tìm thấy biên bản nào.</div>');
 }
 
+function setCiDateFilter(dVal) {
+  const clean = String(dVal || '').trim();
+  ui.ciDateFilter = /^\d{4}-\d{2}-\d{2}$/.test(clean) ? clean : '';
+  if (ui.ciDateFilter && ui.workMonth !== 'all' && ui.workMonth !== ui.ciDateFilter.slice(0, 7)) {
+    ui.workMonth = ui.ciDateFilter.slice(0, 7);
+  }
+  renderWork(computeAnalytics());
+}
+
 function buildCheckinHtml(A) {
   const custMap = getKnownCustomers();
   const editV = ui.editVisitId ? state.visits.find(v => v.id === ui.editVisitId) : null;
-  const pf = (!editV && ui.prefillVisit) ? ui.prefillVisit : null;
-  const defaultDate = editV ? editV.d : (pf ? pf.d : getTodayISO());
-  const defaultShift = editV ? editV.s : (pf ? pf.s : 'N');
-  const defaultName = editV ? editV.n : (pf ? pf.n : '');
-  const defaultAddr = editV ? editV.a : (pf ? pf.a : '');
-  const defaultIn = editV ? editV.i : (pf ? pf.i : (ui.timerInStr || ''));
-  const defaultOut = editV ? editV.o : (pf ? pf.o : '');
-  const defaultSv = editV ? editV.sv : (pf ? pf.sv : 'GP, RT');
-  const defaultNt = editV ? editV.nt : (pf ? pf.nt : '');
-  const pkHint = (!editV && defaultName) ? getSmartParkingHint(defaultName) : null;
-
-  const chemInputsHtml = CHEM_DEFS.map(cd => `
-    <div class="chem-mini">
-      <label>${esc(cd.short)} (${cd.unit})</label>
-      <input type="number" step="any" min="0" id="ci-c-${cd.key}" value="${editV && editV.c && editV.c[cd.key] ? editV.c[cd.key] : ''}" placeholder="0">
-    </div>
-  `).join('');
+  const pf = (!editV && ui.prefillVisit && ui.ciFormOpen) ? ui.prefillVisit : null;
+  const showFormCard = !!(editV || pf);
 
   const curM = ui.workMonth || getTodayISO().slice(0, 7);
-  const monthVisits = curM === 'all' ? state.visits : state.visits.filter(v => (v.d || '').startsWith(curM));
-  const monthValidMin = monthVisits.filter(v => !v._err).reduce((a, b) => a + (b._mins || 0), 0);
+  const baseVisits = ui.ciDateFilter
+    ? state.visits.filter(v => v.d === ui.ciDateFilter)
+    : (curM === 'all' ? state.visits : state.visits.filter(v => (v.d || '').startsWith(curM)));
+  const scopeValidMin = baseVisits.filter(v => !v._err).reduce((a, b) => a + (b._mins || 0), 0);
+  const scopeLabel = ui.ciDateFilter
+    ? `NGÀY ${fmtDate(ui.ciDateFilter)}`
+    : (curM === 'all' ? 'TỔNG TẤT CẢ' : 'TỔNG ' + fmtMonthVN(curM).toUpperCase());
 
-  return `
-    <div class="timer-box">
-      <div>
-        <div style="font-size:11px;color:#CBD5E1;font-weight:700">ĐỒNG HỒ BẤM GIỜ TẠI ĐIỂM</div>
-        <div class="timer-val" id="timerDisplay">${ui.timerDisplay}</div>
-        <div style="font-size:11px;color:#A7F3D0">${ui.timerStart ? 'Bắt đầu lúc ' + ui.timerInStr : 'Chưa bắt đầu ca tại điểm'}</div>
+  let editFormCardHtml = '';
+  if (showFormCard) {
+    const defaultDate = editV ? editV.d : pf.d;
+    const defaultShift = editV ? editV.s : pf.s;
+    const defaultName = editV ? editV.n : pf.n;
+    const defaultAddr = editV ? editV.a : pf.a;
+    const defaultIn = editV ? editV.i : pf.i;
+    const defaultOut = editV ? editV.o : pf.o;
+    const defaultSv = editV ? editV.sv : pf.sv;
+    const defaultNt = editV ? editV.nt : pf.nt;
+    const pkHint = (!editV && defaultName) ? getSmartParkingHint(defaultName) : null;
+    const chemInputsHtml = CHEM_DEFS.map(cd => `
+      <div class="chem-mini">
+        <label>${esc(cd.short)} (${cd.unit})</label>
+        <input type="number" step="any" min="0" id="ci-c-${cd.key}" value="${editV && editV.c && editV.c[cd.key] ? editV.c[cd.key] : ''}" placeholder="0">
       </div>
-      <div style="display:flex;gap:6px;align-items:center">
-        ${ui.timerStart
-          ? `<button class="btn btn-gold btn-sm" onclick="stopTimer()">⏹ Kết thúc</button><button class="btn btn-danger btn-sm" onclick="resetCheckinTimer()" title="Hủy &amp; Reset về 00:00:00">↺</button>`
-          : `<button class="btn btn-outline btn-sm" onclick="startTimer()">▶ Bắt đầu</button>${ui.timerDisplay !== '00:00:00' ? `<button class="btn btn-outline btn-sm" onclick="resetCheckinTimer()" title="Reset về 00:00:00">↺</button>` : ''}`}
-      </div>
-    </div>
+    `).join('');
 
-    <div class="card">
-      <div class="card-title" style="margin-bottom:${ui.ciFormOpen?'10px':'0'}">
-        <span>${editV ? 'Sửa biên bản #' + editV.id : (pf ? '⚡ Chốt Check-in từ Lịch ca' : 'Thêm biên bản check-in mới')}</span>
-        <button class="btn ${ui.ciFormOpen?'btn-outline':'btn-primary'} btn-sm" onclick="toggleCiForm()">${ui.ciFormOpen?'Thu gọn':'+ Mở form'}</button>
-      </div>
-      ${ui.ciFormOpen ? `
+    editFormCardHtml = `
+      <div class="card">
+        <div class="card-title">
+          <span>${editV ? '✏️ Sửa biên bản #' + editV.id : '⚡ Chốt biên bản mới'}</span>
+          <button class="btn btn-outline btn-sm" onclick="ui.editVisitId=null;ui.prefillVisit=null;ui.ciFormOpen=false;renderWork(computeAnalytics())">Đóng</button>
+        </div>
         <datalist id="cust-datalist">
           ${Object.keys(custMap).map(n => `<option value="${esc(n)}"></option>`).join('')}
         </datalist>
@@ -6039,7 +6461,7 @@ function buildCheckinHtml(A) {
           <input type="file" id="ci-pdf-file" accept="application/pdf,.pdf" style="padding:6px 8px">
         </div>
         <div id="ci-last-chem-box">${!editV && defaultName ? buildLastChemBannerHtml(defaultName) : ''}</div>
-        <details id="ci-chem-details" style="margin-bottom:10px" ${editV || pf ? 'open' : ''}>
+        <details id="ci-chem-details" style="margin-bottom:10px" open>
           <summary>Chọn hóa chất &amp; vật tư đã dùng (16 loại)</summary>
           <div class="grid-3" style="margin-top:8px">${chemInputsHtml}</div>
         </details>
@@ -6056,22 +6478,39 @@ function buildCheckinHtml(A) {
         ` : ''}
         <div class="btn-row" style="margin-top:6px">
           <button class="btn btn-primary" style="flex:1" onclick="saveVisit()">${editV?'Lưu thay đổi':'Lưu biên bản'}</button>
-          ${(editV || pf) ? `<button class="btn btn-outline" onclick="ui.editVisitId=null;ui.prefillVisit=null;ui.ciFormOpen=false;renderWork(computeAnalytics())">Hủy</button>` : ''}
+          <button class="btn btn-outline" onclick="ui.editVisitId=null;ui.prefillVisit=null;ui.ciFormOpen=false;renderWork(computeAnalytics())">Hủy</button>
         </div>
-      ` : ''}
-    </div>
+      </div>
+    `;
+  }
+
+  const todayIso = getTodayISO();
+  const yestIso = new Date(Date.now() - 86400000).toLocaleDateString('sv-SE');
+
+  return `
+    ${editFormCardHtml}
 
     <div class="month-total-bar">
-      <span>${curM === 'all' ? 'TỔNG TẤT CẢ' : 'TỔNG ' + fmtMonthVN(curM).toUpperCase()}: ${monthVisits.length} biên bản</span>
-      <span>${fmtNum(monthValidMin)}p (${fmtNum(monthValidMin/60,2)}h)</span>
+      <span>${scopeLabel}: ${baseVisits.length} biên bản</span>
+      <span>${fmtNum(scopeValidMin)}p (${fmtNum(scopeValidMin/60,2)}h)</span>
     </div>
 
     <div class="card" style="padding:10px 12px">
       <div class="btn-row" style="margin-bottom:8px">
         <button type="button" class="btn btn-teal btn-sm" style="flex:1" id="scanPdfDriveBtn" onclick="triggerScanPdfsFromUi()">📄 Quét &amp; đổi tên PDF mới</button>
       </div>
+      <div class="ci-date-filter-row">
+        <span style="font-size:12px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc ngày:</span>
+        <input type="date" id="ci-date-filter" aria-label="Lọc lịch sử PDF theo ngày" value="${esc(ui.ciDateFilter || '')}" onchange="setCiDateFilter(this.value)">
+        ${ui.ciDateFilter ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:32px;padding:2px 9px" onclick="setCiDateFilter('')" title="Bỏ lọc ngày">✕</button>` : ''}
+      </div>
+      <div class="btn-row" style="margin-bottom:8px">
+        <button type="button" class="chip ${!ui.ciDateFilter ? 'active' : ''}" onclick="setCiDateFilter('')">Cả tháng</button>
+        <button type="button" class="chip ${ui.ciDateFilter === todayIso ? 'active' : ''}" onclick="setCiDateFilter('${todayIso}')">Hôm nay</button>
+        <button type="button" class="chip ${ui.ciDateFilter === yestIso ? 'active' : ''}" onclick="setCiDateFilter('${yestIso}')">Hôm qua</button>
+      </div>
       <div class="field" style="margin-bottom:8px">
-        <input type="search" id="ci-search" placeholder="Tìm khách hàng, địa chỉ, ngày..." value="${esc(ui.ciSearch)}" oninput="onCiSearch(this.value)">
+        <input type="search" id="ci-search" placeholder="Tìm tên cơ sở, địa chỉ, ngày..." value="${esc(ui.ciSearch)}" oninput="onCiSearch(this.value)">
       </div>
       <div class="btn-row" style="justify-content:space-between">
         <div style="display:flex;gap:6px">
@@ -6091,7 +6530,6 @@ function toggleCiForm() { ui.ciFormOpen = !ui.ciFormOpen; if (!ui.ciFormOpen) { 
 let _ciSearchTimer = null;
 function onCiSearch(val) {
   ui.ciSearch = val;
-  if (!val) ui.ciDateFilter = '';
   clearTimeout(_ciSearchTimer);
   _ciSearchTimer = setTimeout(() => {
     const box = document.getElementById('ci-results');
@@ -8508,22 +8946,70 @@ function onQrSearch(val) {
 // ------------------------------------------------------------------
 let deferredInstallPrompt = null;
 
-function updateHeaderStatus() {
+let _syncUiState = { cls: 'idle', detail: '' };
+
+function renderHeaderSyncPill() {
   const pill = document.getElementById('headerPill');
   if (!pill) return;
+  const pendingCnt = typeof loadOutbox === 'function' ? loadOutbox().length : 0;
+  const cls = _syncUiState.cls || 'idle';
+  const detail = _syncUiState.detail || '';
+  const meta = typeof loadLastSyncMeta === 'function' ? loadLastSyncMeta() : {};
+
+  let stateCls = '';
+  let label = '↻ Đồng bộ';
+  let busy = false;
+
+  if (typeof _isSyncingSheets !== 'undefined' && _isSyncingSheets) {
+    stateCls = 'syncing';
+    label = '↻ Đang đồng bộ';
+    busy = true;
+  } else if (typeof _writeFlushing !== 'undefined' && _writeFlushing) {
+    stateCls = 'syncing';
+    label = '↻ Đang lưu...';
+    busy = true;
+  } else if (!navigator.onLine) {
+    stateCls = 'pending';
+    label = pendingCnt > 0 ? `⚡ Ngoại tuyến (${pendingCnt})` : '⚡ Ngoại tuyến';
+  } else if (state && state._localRestoreHold) {
+    stateCls = 'pending';
+    label = '📦 Bản JSON';
+  } else if (cls === 'err') {
+    stateCls = 'err';
+    label = '⚠️ Lỗi đồng bộ';
+  } else if (cls === 'pending' || pendingCnt > 0) {
+    stateCls = 'pending';
+    label = pendingCnt > 0 ? `⏳ Chờ đồng bộ (${pendingCnt})` : '⚙️ Chưa đồng bộ';
+  } else if (cls === 'ok' || meta.lastAtStr) {
+    stateCls = 'ok';
+    label = '✓ Đã đồng bộ';
+  } else if (location.protocol === 'content:' || location.protocol === 'file:') {
+    stateCls = 'pending';
+    label = '↻ Đồng bộ';
+  }
+
+  pill.className = 'status-pill sync-pill' + (stateCls ? ' ' + stateCls : '');
+  pill.style.background = '';
+  pill.textContent = label;
+  pill.disabled = busy;
+  const tipParts = [];
+  if (detail) tipParts.push(detail);
+  else if (meta.lastAtStr) tipParts.push('Đồng bộ gần nhất lúc ' + meta.lastAtStr);
+  tipParts.push('Bấm để đồng bộ ngay');
+  pill.title = tipParts.join(' • ');
+}
+
+function onHeaderSyncPillClick() {
   if (!navigator.onLine) {
-    pill.textContent = 'Đang ngoại tuyến';
-    pill.style.background = 'rgba(217, 119, 6, 0.35)';
+    const meta = typeof loadLastSyncMeta === 'function' ? loadLastSyncMeta() : {};
+    showToast(meta.lastAtStr ? ('Đang mất mạng • Đồng bộ gần nhất: ' + meta.lastAtStr) : 'Đang mất mạng • Dùng dữ liệu trên máy');
     return;
   }
-  const proto = location.protocol;
-  if (proto === 'content:' || proto === 'file:') {
-    pill.textContent = 'Mở tạm (File)';
-    pill.style.background = 'rgba(220, 38, 38, 0.32)';
-  } else {
-    pill.textContent = window._swReady ? 'Đã cài Offline' : 'Lưu trên máy';
-    pill.style.background = window._swReady ? 'rgba(16, 185, 129, 0.32)' : 'rgba(255,255,255,0.16)';
-  }
+  syncFromGoogleSheets(true);
+}
+
+function updateHeaderStatus() {
+  renderHeaderSyncPill();
 }
 
 window.addEventListener('online', updateHeaderStatus);
@@ -8784,10 +9270,8 @@ function parseVnNum(s) {
   return isNaN(n) ? 0 : n;
 }
 function setSyncBar(cls, text) {
-  const bar = document.getElementById('syncBar');
-  const txt = document.getElementById('syncStatusText');
-  if (bar) bar.className = 'sync-bar' + (cls ? ' ' + cls : '');
-  if (txt) txt.textContent = text;
+  _syncUiState = { cls: cls || '', detail: String(text || '') };
+  renderHeaderSyncPill();
 }
 async function fetchCSV(url) {
   const sep = url.includes('?') ? '&' : '?';
@@ -8866,8 +9350,7 @@ async function syncFromGoogleSheets(isManual) {
     return;
   }
   _isSyncingSheets = true;
-  const btn = document.getElementById('syncBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Đang đồng bộ...'; }
+  renderHeaderSyncPill();
 
   if (_writeFlushPromise || (loadOutbox().length > 0 && hasWrite)) {
     const pendingCnt = loadOutbox().length;
@@ -8876,8 +9359,8 @@ async function syncFromGoogleSheets(isManual) {
     if (!pushedOk) {
       const remCnt = loadOutbox().length;
       setSyncBar('err', `Chưa đẩy được ${remCnt} mục lên Sheet (giữ nguyên dữ liệu máy)`);
-      if (btn) { btn.disabled = false; btn.textContent = '↻ Đồng bộ'; }
       _isSyncingSheets = false;
+      renderHeaderSyncPill();
       if (isManual) showToast('Lỗi đẩy dữ liệu lên Sheet — kiểm tra link /exec & Token');
       return;
     }
@@ -9312,7 +9795,8 @@ async function syncFromGoogleSheets(isManual) {
           if (name && (manager || phone || addr || note)) {
             const k = normSearch(name);
             if (k && !tomb[k]) {
-              sheetMap[k] = { name, manager, phone, addr, note };
+              const ppl = parseContactPeopleFromFields(manager, phone);
+              sheetMap[k] = { name, people: ppl, manager, phone, addr, note };
               ctAdded++;
             }
           }
@@ -9359,7 +9843,7 @@ async function syncFromGoogleSheets(isManual) {
     }
   } finally {
     _isSyncingSheets = false;
-    if (btn) { btn.disabled = false; btn.textContent = '↻ Đồng bộ'; }
+    renderHeaderSyncPill();
   }
 }
 
@@ -9799,11 +10283,14 @@ function buildWritePayload(sections, invPatchSnap, schedPatchSnap, delVisitSnap)
   }
   if (sections.includes('contacts')) {
     payload.contacts = Object.values(state.contacts || {})
-      .filter(c => c && c.name && (c.manager || c.phone || c.addr || c.note))
+      .filter(c => c && c.name && (contactHasAnyPerson(c) || c.addr || c.note))
       .sort((a, b) => String(a.name).localeCompare(String(b.name), 'vi'))
-      .map((c, idx) => ({
-        stt: idx + 1, name: c.name, manager: c.manager || '', phone: c.phone || '', addr: c.addr || '', note: c.note || ''
-      }));
+      .map((c, idx) => {
+        const packed = packContactPeople(getContactPeople(c));
+        return {
+          stt: idx + 1, name: c.name, manager: packed.manager || '', phone: packed.phone || '', addr: c.addr || '', note: c.note || ''
+        };
+      });
   }
   if (sections.includes('ai_memory')) {
     payload.aiMemory = loadAiMemory();
@@ -10006,6 +10493,7 @@ async function flushWriteQueue(isManual) {
     } finally {
       _writeFlushing = false;
       _writeFlushPromise = null;
+      renderHeaderSyncPill();
     }
   };
 
@@ -13079,15 +13567,31 @@ function executeAiAction(action, data) {
     const prev = findContactRecord(site);
     const key = prev ? prev.key : normSearch(site);
     const name = (prev && prev.name) ? prev.name : site;
-    const manager = String(data.manager || (prev ? prev.manager : '') || '').trim();
-    const phone = String(data.phone || (prev ? prev.phone : '') || '').trim();
+    const people = getContactPeople(prev).slice();
+    const newMgr = String(data.manager || '').trim();
+    const newPhone = String(data.phone || '').trim();
+    if (newMgr || newPhone) {
+      const cleanNewPh = newPhone.replace(/[^\d+]/g, '');
+      const existIdx = people.findIndex(p =>
+        (cleanNewPh && p.phone && p.phone.replace(/[^\d+]/g, '') === cleanNewPh) ||
+        (newMgr && p.name && normSearch(p.name) === normSearch(newMgr))
+      );
+      if (existIdx >= 0) {
+        if (newMgr) people[existIdx].name = newMgr;
+        if (newPhone) people[existIdx].phone = newPhone;
+      } else {
+        people.push({ name: newMgr, phone: newPhone });
+      }
+    }
+    const packed = packContactPeople(people);
     const addr = String(data.addr || data.address || (prev ? prev.addr : '') || findSiteAddressFromPdf(site) || '').trim();
     const note = String(data.note || (prev ? prev.note : '') || '').trim();
-    state.contacts[key] = { name, manager, phone, addr, note };
+    state.contacts[key] = { name, people: packed.people, manager: packed.manager, phone: packed.phone, addr, note, _updatedAt: Date.now() };
+    state._contactsDirtyAt = Date.now();
     saveState();
     renderCurrent();
     queueWriteSync(['contacts']);
-    return { feedback: `Đã lưu liên hệ ${name}${manager ? ' (' + manager + ')' : ''}${phone ? ' - ' + phone : ''} & đang đồng bộ Sheet.`, mapUrl: '' };
+    return { feedback: `Đã lưu liên hệ ${name}${newMgr ? ' (' + newMgr + ')' : ''}${newPhone ? ' - ' + newPhone : ''} (tổng ${packed.people.length} người) & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
   if (action === 'ADD_REC') {
@@ -14246,7 +14750,7 @@ async function runAiToolCall(name, args, uiAttachments, callMeta) {
       const hay = normSiteTokensForMatch((c.name || '') + ' ' + (c.manager || '') + ' ' + (c.phone || '') + ' ' + (c.addr || ''));
       if (!qn || hay.includes(qn)) {
         seen.add(normSearch(c.name));
-        results.push({ name: c.name, manager: c.manager || '', phone: c.phone || '', addr: c.addr || '', note: c.note || '' });
+        results.push({ name: c.name, people: getContactPeople(c), manager: c.manager || '', phone: c.phone || '', addr: c.addr || '', note: c.note || '' });
       }
     });
     if (results.length < 15) {
@@ -15614,6 +16118,7 @@ window.addEventListener('scroll', () => {
 
 // Init
 applyTheme();
+renderHeaderSyncPill();
 restoreCheckinTimer();
 setInterval(() => { if (getThemeMode() === 'auto') applyTheme(); }, 300000);
 renderCurrent();
