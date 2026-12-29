@@ -1858,14 +1858,14 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   border-color: #334155 !important;
 }
 </style>
-<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+<script>try{var _tm=localStorage.getItem('rentokil_vinh_theme_mode_v1')||'auto';var _hr=new Date().getHours();if(_tm==='dark'||(_tm==='auto'&&(_hr>=19||_hr<6)))document.documentElement.setAttribute('data-theme','dark');}catch(_e){}</script>
 </head>
 <body>
 <div class="app-shell">
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v96</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v97</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -7344,6 +7344,28 @@ function resetChem3dCamera() {
   }
 }
 
+let _mvLoadPromise = null;
+function ensureModelViewerLoaded() {
+  if (typeof customElements !== 'undefined' && customElements.get('model-viewer')) {
+    return Promise.resolve(true);
+  }
+  if (_mvLoadPromise) return _mvLoadPromise;
+  _mvLoadPromise = new Promise((resolve) => {
+    try {
+      const s = document.createElement('script');
+      s.type = 'module';
+      s.src = 'https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js';
+      s.onload = () => resolve(true);
+      s.onerror = () => { _mvLoadPromise = null; resolve(false); };
+      document.head.appendChild(s);
+    } catch (e) {
+      _mvLoadPromise = null;
+      resolve(false);
+    }
+  });
+  return _mvLoadPromise;
+}
+
 async function openChem3dModal(chemKey) {
   const cd = CHEM_DEFS.find(c => c.key === chemKey);
   if (!cd) return;
@@ -7391,6 +7413,7 @@ async function openChem3dModal(chemKey) {
   `;
 
   if (modelSrc) {
+    ensureModelViewerLoaded();
     openModal(`
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px">
         <div>
@@ -8947,56 +8970,69 @@ function onQrSearch(val) {
 let deferredInstallPrompt = null;
 
 let _syncUiState = { cls: 'idle', detail: '' };
+let _isSyncingSheets = false;
+let _lastSheetsSyncMs = 0;
+let _lastServerAuthEnabled = null;
+let _lastServerNhvConfigured = null;
+let _writeSeq = 0;
+let _writeFlushing = false;
+let _writeFlushPromise = null;
 
 function renderHeaderSyncPill() {
-  const pill = document.getElementById('headerPill');
-  if (!pill) return;
-  const pendingCnt = typeof loadOutbox === 'function' ? loadOutbox().length : 0;
-  const cls = _syncUiState.cls || 'idle';
-  const detail = _syncUiState.detail || '';
-  const meta = typeof loadLastSyncMeta === 'function' ? loadLastSyncMeta() : {};
+  try {
+    const pill = document.getElementById('headerPill');
+    if (!pill) return;
+    let pendingCnt = 0;
+    try { pendingCnt = typeof loadOutbox === 'function' ? loadOutbox().length : 0; } catch (_) {}
+    const cls = (_syncUiState && _syncUiState.cls) || 'idle';
+    const detail = (_syncUiState && _syncUiState.detail) || '';
+    let meta = {};
+    try { meta = typeof loadLastSyncMeta === 'function' ? loadLastSyncMeta() : {}; } catch (_) {}
 
-  let stateCls = '';
-  let label = '↻ Đồng bộ';
-  let busy = false;
+    let stateCls = '';
+    let label = '↻ Đồng bộ';
+    let busy = false;
 
-  if (typeof _isSyncingSheets !== 'undefined' && _isSyncingSheets) {
-    stateCls = 'syncing';
-    label = '↻ Đang đồng bộ';
-    busy = true;
-  } else if (typeof _writeFlushing !== 'undefined' && _writeFlushing) {
-    stateCls = 'syncing';
-    label = '↻ Đang lưu...';
-    busy = true;
-  } else if (!navigator.onLine) {
-    stateCls = 'pending';
-    label = pendingCnt > 0 ? `⚡ Ngoại tuyến (${pendingCnt})` : '⚡ Ngoại tuyến';
-  } else if (state && state._localRestoreHold) {
-    stateCls = 'pending';
-    label = '📦 Bản JSON';
-  } else if (cls === 'err') {
-    stateCls = 'err';
-    label = '⚠️ Lỗi đồng bộ';
-  } else if (cls === 'pending' || pendingCnt > 0) {
-    stateCls = 'pending';
-    label = pendingCnt > 0 ? `⏳ Chờ đồng bộ (${pendingCnt})` : '⚙️ Chưa đồng bộ';
-  } else if (cls === 'ok' || meta.lastAtStr) {
-    stateCls = 'ok';
-    label = '✓ Đã đồng bộ';
-  } else if (location.protocol === 'content:' || location.protocol === 'file:') {
-    stateCls = 'pending';
-    label = '↻ Đồng bộ';
+    if (_isSyncingSheets) {
+      stateCls = 'syncing';
+      label = '↻ Đang đồng bộ';
+      busy = true;
+    } else if (_writeFlushing) {
+      stateCls = 'syncing';
+      label = '↻ Đang lưu...';
+      busy = true;
+    } else if (!navigator.onLine) {
+      stateCls = 'pending';
+      label = pendingCnt > 0 ? `⚡ Ngoại tuyến (${pendingCnt})` : '⚡ Ngoại tuyến';
+    } else if (state && state._localRestoreHold) {
+      stateCls = 'pending';
+      label = '📦 Bản JSON';
+    } else if (cls === 'err') {
+      stateCls = 'err';
+      label = '⚠️ Lỗi đồng bộ';
+    } else if (cls === 'pending' || pendingCnt > 0) {
+      stateCls = 'pending';
+      label = pendingCnt > 0 ? `⏳ Chờ đồng bộ (${pendingCnt})` : '⚙️ Chưa đồng bộ';
+    } else if (cls === 'ok' || meta.lastAtStr) {
+      stateCls = 'ok';
+      label = '✓ Đã đồng bộ';
+    } else if (location.protocol === 'content:' || location.protocol === 'file:') {
+      stateCls = 'pending';
+      label = '↻ Đồng bộ';
+    }
+
+    pill.className = 'status-pill sync-pill' + (stateCls ? ' ' + stateCls : '');
+    pill.style.background = '';
+    pill.textContent = label;
+    pill.disabled = busy;
+    const tipParts = [];
+    if (detail) tipParts.push(detail);
+    else if (meta.lastAtStr) tipParts.push('Đồng bộ gần nhất lúc ' + meta.lastAtStr);
+    tipParts.push('Bấm để đồng bộ ngay');
+    pill.title = tipParts.join(' • ');
+  } catch (e) {
+    console.error('renderHeaderSyncPill error:', e);
   }
-
-  pill.className = 'status-pill sync-pill' + (stateCls ? ' ' + stateCls : '');
-  pill.style.background = '';
-  pill.textContent = label;
-  pill.disabled = busy;
-  const tipParts = [];
-  if (detail) tipParts.push(detail);
-  else if (meta.lastAtStr) tipParts.push('Đồng bộ gần nhất lúc ' + meta.lastAtStr);
-  tipParts.push('Bấm để đồng bộ ngay');
-  pill.title = tipParts.join(' • ');
 }
 
 function onHeaderSyncPillClick() {
@@ -9046,7 +9082,6 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
       .catch(() => { updateHeaderStatus(); });
   });
 }
-updateHeaderStatus();
 
 // ------------------------------------------------------------------
 // GOOGLE SHEETS LIVE CSV SYNC (TỪ Tong_Hop_Cong_Viec_Rentokil_T12_2026_Nguyen_Huy_Vinh)
@@ -9280,10 +9315,7 @@ async function fetchCSV(url) {
   return parseCSVText(await res.text());
 }
 
-let _isSyncingSheets = false;
-let _lastSheetsSyncMs = 0;
-let _lastServerAuthEnabled = null;
-let _lastServerNhvConfigured = null;
+// (sync state flags hoisted above renderHeaderSyncPill in v97)
 
 function isUserEditingForm() {
   if (ui.ciFormOpen || ui.recFormOpen || ui.editParkId) return true;
@@ -9297,7 +9329,17 @@ async function fetchAllSheetsPrivateViaExec(cfg) {
   if (!url) return null;
   const sep = url.includes('?') ? '&' : '?';
   const reqUrl = appendExecToken(`${url}${sep}action=read_all&_ts=${Date.now()}`);
-  const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow', cache: 'no-store' });
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), 22000) : null;
+  let res;
+  try {
+    res = await fetch(reqUrl, { method: 'GET', redirect: 'follow', cache: 'no-store', signal: ctrl ? ctrl.signal : undefined });
+  } catch (fe) {
+    if (fe && fe.name === 'AbortError') throw new Error('Quá thời gian phản hồi từ Google Sheets (22s) — bấm đồng bộ lại');
+    throw fe;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
   const text = await res.text();
   let j = null;
   try { j = JSON.parse(text); } catch (_) {}
@@ -10025,9 +10067,7 @@ async function saveSheetsConfigFromModal() {
   syncFromGoogleSheets(true);
 }
 
-let _writeSeq = 0;
-let _writeFlushing = false;
-let _writeFlushPromise = null;
+// (write queue flags hoisted above renderHeaderSyncPill in v97)
 
 function getExecApiToken() {
   try { return String((loadSheetsCfg().apiToken) || '').trim(); } catch (e) { return ''; }
@@ -16116,25 +16156,28 @@ window.addEventListener('scroll', () => {
   _lastScrollY = y;
 }, { passive: true });
 
-// Init
-applyTheme();
-renderHeaderSyncPill();
-restoreCheckinTimer();
+// Init (v97: hiển thị tức thì, đồng bộ ngay không bị chậm bởi window.load hay model-viewer)
+try { applyTheme(); } catch (e) { console.error(e); }
+try { renderHeaderSyncPill(); } catch (e) { console.error(e); }
+try { restoreCheckinTimer(); } catch (e) { console.error(e); }
 setInterval(() => { if (getThemeMode() === 'auto') applyTheme(); }, 300000);
-renderCurrent();
-loadLocalPdfKeys();
-loadLocalPkPhotoKeys();
-loadLocalLotPhotoKeys();
-loadLocalGlbKeys();
+try { renderCurrent(); } catch (e) { console.error('Initial render error:', e); }
 
-window.addEventListener('load', () => {
-  setTimeout(() => {
-    syncFromGoogleSheets(false);
-    syncQrCatalog(false).then(() => refreshQrOfflineCount());
-    discoverRepo3dModels();
-    if (getExtraSheetsRaw().trim()) fetchExtraSheetsForAi(false);
-  }, 350);
-});
+// Tải khóa dữ liệu offline & đồng bộ Google Sheets ngay sau frame đầu tiên
+setTimeout(() => {
+  try { loadLocalPdfKeys(); } catch (_) {}
+  try { loadLocalPkPhotoKeys(); } catch (_) {}
+  try { loadLocalLotPhotoKeys(); } catch (_) {}
+  try { loadLocalGlbKeys(); } catch (_) {}
+  syncFromGoogleSheets(false);
+}, 50);
+
+// Tác vụ nền nhẹ (QR, 3D GitHub, Sheet phụ) chạy sau để không tranh băng thông lúc mở app
+setTimeout(() => {
+  try { syncQrCatalog(false).then(() => refreshQrOfflineCount()); } catch (_) {}
+  try { discoverRepo3dModels(); } catch (_) {}
+  try { if (getExtraSheetsRaw().trim()) fetchExtraSheetsForAi(false); } catch (_) {}
+}, 1400);
 
 </script>
 </body>
