@@ -1874,6 +1874,138 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   from { opacity: 0.45; transform: translateX(-22px); }
   to { opacity: 1; transform: translateX(0); }
 }
+/* === v99: UNIFIED PDF FILTER & COMPACT CONTACTS === */
+.pdf-unified-filter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pdf-unified-filter input[type="search"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid #CBD5E1;
+  border-radius: 9px;
+  padding: 5px 9px;
+  font-size: 13px;
+  font-family: inherit;
+  background: #fff;
+  color: var(--text);
+}
+.pdf-unified-filter input[type="date"] {
+  width: 124px;
+  flex-shrink: 0;
+  min-height: 36px;
+  border: 1px solid #CBD5E1;
+  border-radius: 9px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--navy);
+  background: #fff;
+  font-family: inherit;
+}
+.ct-card-compact {
+  padding: 9px 11px;
+}
+.ct-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ct-site-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--navy);
+  line-height: 1.3;
+}
+.ct-edit-mini {
+  flex-shrink: 0;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: var(--navy);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.ct-edit-mini:active { background: #E2E8F0; }
+.ct-person-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  margin-top: 5px;
+  font-size: 12px;
+}
+.ct-person-inline {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ct-p-lbl {
+  font-weight: 700;
+  color: var(--navy);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ct-p-sep { color: var(--muted); flex-shrink: 0; }
+.ct-p-tel {
+  color: var(--steel);
+  font-weight: 700;
+  text-decoration: none;
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ct-call-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 23px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--teal);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.ct-call-mini:active { opacity: 0.85; }
+[data-theme="dark"] .pdf-unified-filter input[type="search"],
+[data-theme="dark"] .pdf-unified-filter input[type="date"] {
+  background: #0B1220 !important;
+  color: #F1F5F9 !important;
+  border-color: #334155 !important;
+}
+[data-theme="dark"] .ct-edit-mini {
+  background: #131F33;
+  border-color: #334155;
+  color: #E2E8F0;
+}
+[data-theme="dark"] .ct-person-compact {
+  background: #0F1A2C;
+  border-color: #243249;
+}
 </style>
 <script>try{var _tm=localStorage.getItem('rentokil_vinh_theme_mode_v1')||'auto';var _hr=new Date().getHours();if(_tm==='dark'||(_tm==='auto'&&(_hr>=19||_hr<6)))document.documentElement.setAttribute('data-theme','dark');}catch(_e){}</script>
 </head>
@@ -1882,7 +2014,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v98</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v99</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -4692,11 +4824,8 @@ function fmtMonthVN(ym) {
 function renderWork(A) {
   const curM = ui.workMonth || getTodayISO().slice(0, 7);
   const months = getAvailableWorkMonths(A);
-  const schedInMonth = curM === 'all' ? A.daySummaries : A.daySummaries.filter(x => (x.d || '').startsWith(curM));
-  const visitsInMonth = curM === 'all' ? state.visits : state.visits.filter(v => (v.d || '').startsWith(curM));
-  const savedCnt = Object.values(state.contacts || {}).filter(c => c && contactHasAnyPerson(c)).length;
 
-  const monthBarHtml = ui.workSubTab !== 'contacts' ? `
+  const monthBarHtml = ui.workSubTab === 'schedule' ? `
     <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
       <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc tháng / năm:</span>
       <select aria-label="Lọc theo tháng năm" onchange="ui.workMonth=this.value;ui.ciDateFilter='';renderWork(computeAnalytics())" class="month-select">
@@ -4708,9 +4837,9 @@ function renderWork(A) {
 
   const subHtml = `
     <div class="subtabs three">
-      <button class="subtab ${ui.workSubTab==='schedule'?'active':''}" onclick="ui.workSubTab='schedule';renderWork(computeAnalytics())">Lịch ca (${schedInMonth.length})</button>
-      <button class="subtab ${ui.workSubTab==='checkin'?'active':''}" onclick="ui.workSubTab='checkin';renderWork(computeAnalytics())">Lịch sử PDF (${visitsInMonth.length})</button>
-      <button class="subtab ${ui.workSubTab==='contacts'?'active':''}" onclick="ui.workSubTab='contacts';renderWork(computeAnalytics())">Liên hệ (${savedCnt})</button>
+      <button class="subtab ${ui.workSubTab==='schedule'?'active':''}" onclick="ui.workSubTab='schedule';renderWork(computeAnalytics())">Lịch ca</button>
+      <button class="subtab ${ui.workSubTab==='checkin'?'active':''}" onclick="ui.workSubTab='checkin';renderWork(computeAnalytics())">PDF</button>
+      <button class="subtab ${ui.workSubTab==='contacts'?'active':''}" onclick="ui.workSubTab='contacts';renderWork(computeAnalytics())">Liên hệ</button>
     </div>
   `;
   let inner = '';
@@ -5507,20 +5636,28 @@ function buildContactsItemsHtml(A) {
   const dayObj = A.daySummaries.find(x => x.d === pickDate) || A.daySummaries[A.daySummaries.length - 1];
   const custAddrMap = getKnownCustomers();
 
+  const resolveOfficialSiteName = (rawName) => {
+    const clean = cleanSchedSiteName(rawName) || String(rawName || '').trim();
+    if (!clean) return '';
+    const rec = findContactRecord(clean);
+    if (rec && rec.name) return rec.name;
+    const knownMatch = Object.keys(custAddrMap).find(k => strictSiteNameMatches(clean, k, custAddrMap[k]));
+    return knownMatch || clean;
+  };
+
   let items = [];
   if (ui.contactMode === 'day') {
-    const seen = new Set();
-    const pushItem = (name, shiftLbl, addr) => {
-      const clean = String(name || '').trim();
-      const k = normSearch(clean);
-      if (!k || seen.has(k)) return;
-      seen.add(k);
-      items.push({ name: clean, shiftLbl, addr: addr || custAddrMap[clean] || '' });
+    const pushItem = (rawName, addr) => {
+      const official = resolveOfficialSiteName(rawName);
+      if (!official) return;
+      const already = items.some(x => normSearch(x.name) === normSearch(official) || strictSiteNameMatches(official, x.name, x.addr));
+      if (already) return;
+      items.push({ name: official, addr: addr || custAddrMap[official] || '' });
     };
     if (dayObj) {
-      (dayObj.visits || []).forEach(v => pushItem(v.n, v.s === 'T' ? 'Ca tối' : 'Ca ngày', v.a));
-      splitLocations(dayObj.dt).forEach(loc => { const cn = cleanSchedSiteName(loc); if (cn) pushItem(cn, 'Ca ngày', ''); });
-      splitLocations(dayObj.nt).forEach(loc => { const cn = cleanSchedSiteName(loc); if (cn) pushItem(cn, 'Ca tối', ''); });
+      (dayObj.visits || []).forEach(v => pushItem(v.n, v.a));
+      splitLocations(dayObj.dt).forEach(loc => { const cn = cleanSchedSiteName(loc); if (cn) pushItem(cn, ''); });
+      splitLocations(dayObj.nt).forEach(loc => { const cn = cleanSchedSiteName(loc); if (cn) pushItem(cn, ''); });
     }
   } else {
     const seen = new Set();
@@ -5529,13 +5666,13 @@ function buildContactsItemsHtml(A) {
       const k = normSearch(c.name);
       if (seen.has(k)) return;
       seen.add(k);
-      items.push({ name: c.name, shiftLbl: '', addr: c.addr || custAddrMap[c.name] || '' });
+      items.push({ name: c.name, addr: c.addr || custAddrMap[c.name] || '' });
     });
     Object.keys(custAddrMap).sort((a, b) => a.localeCompare(b, 'vi')).forEach(name => {
       const k = normSearch(name);
       if (seen.has(k)) return;
       seen.add(k);
-      items.push({ name, shiftLbl: '', addr: custAddrMap[name] || '' });
+      items.push({ name, addr: custAddrMap[name] || '' });
     });
   }
 
@@ -5544,56 +5681,38 @@ function buildContactsItemsHtml(A) {
     items = items.filter(it => {
       const rec = findContactRecord(it.name);
       const pplTxt = getContactPeople(rec).map(p => (p.name || '') + ' ' + (p.phone || '')).join(' ');
-      const hay = normSearch(it.name + ' ' + (it.addr || '') + ' ' + pplTxt + ' ' + (rec ? (rec.note || '') : ''));
+      const hay = normSearch(it.name + ' ' + pplTxt + ' ' + (rec ? (rec.note || '') : ''));
       return hay.includes(q);
     });
   }
 
-  const isAndDirect = /Android/i.test(navigator.userAgent || '') && !isAndroidWebView();
   return items.map(it => {
     const rec = findContactRecord(it.name);
+    const officialName = (rec && rec.name) ? rec.name : it.name;
     const people = getContactPeople(rec);
-    const note = rec && rec.note ? rec.note : '';
-    const addr = (rec && rec.addr) ? rec.addr : (it.addr || findSiteAddressFromPdf(it.name) || '');
-    const mapUrl = buildGoogleMapsUrl(addr, it.name);
+    const addr = (rec && rec.addr) ? rec.addr : (it.addr || '');
     const hasInfo = people.length > 0;
 
     const peopleListHtml = people.length
       ? people.map(p => {
           const telHref = p.phone ? ('tel:' + p.phone.replace(/[^\d+]/g, '')) : '';
-          return `<div class="ct-person-row">
-            <div style="flex:1;min-width:0">
-              ${p.name ? `<div style="font-weight:700;color:var(--navy)">👤 ${esc(p.name)}</div>` : ''}
-              ${p.phone ? `<div><a href="${esc(telHref)}" style="color:var(--steel);font-weight:700;text-decoration:none">${esc(p.phone)}</a></div>` : ''}
+          return `<div class="ct-person-compact">
+            <div class="ct-person-inline">
+              ${p.name ? `<span class="ct-p-lbl">${esc(p.name)}</span>` : ''}
+              ${p.name && p.phone ? `<span class="ct-p-sep">•</span>` : ''}
+              ${p.phone ? `<a class="ct-p-tel" href="${esc(telHref)}">${esc(p.phone)}</a>` : ''}
             </div>
-            <div style="display:flex;gap:4px;flex-shrink:0">
-              ${p.phone ? `<a class="btn btn-teal btn-sm" style="min-height:26px;padding:2px 8px;font-size:11.5px;text-decoration:none" href="${esc(telHref)}">📞 Gọi</a>` : ''}
-              ${p.phone ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:26px;padding:2px 7px;font-size:11px" data-phone="${esc(p.phone)}" onclick="copyText(this.dataset.phone)" title="Copy SĐT">📋</button>` : ''}
-            </div>
+            ${p.phone ? `<a class="ct-call-mini" href="${esc(telHref)}">📞 Gọi</a>` : ''}
           </div>`;
         }).join('')
-      : `<div class="muted">Chưa lưu người liên hệ &amp; số điện thoại</div>`;
+      : `<div class="muted" style="font-size:11.5px;margin-top:4px">Chưa lưu SĐT</div>`;
 
-    return `<div class="visit-item" style="${hasInfo ? 'border-left:4px solid #059669' : 'border-left:4px solid #CBD5E1'}">
-      <div class="visit-top">
-        <div style="flex:1;min-width:0">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-            <button type="button" class="cust-link-btn visit-name" data-cname="${esc(it.name)}" onclick="openCustomerProfileModal(this.dataset.cname)" title="Xem hồ sơ &amp; PDF cơ sở">${esc(it.name)}</button>
-            ${mapUrl ? `<a class="loc-map-btn" style="height:22px;font-size:11px;padding:0 6px" data-native-map="${isAndDirect ? '1' : '0'}" href="${esc(getDirectMapHref(mapUrl))}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'} title="Mở Google Maps chỉ đường">📍 Map</a>` : ''}
-          </div>
-          ${addr ? `<div class="visit-meta">${esc(addr)}</div>` : ''}
-        </div>
-        ${it.shiftLbl ? `<span class="badge ${it.shiftLbl==='Ca tối'?'b-indigo':'b-blue'}">${esc(it.shiftLbl)}</span>` : ''}
+    return `<div class="visit-item ct-card-compact" style="${hasInfo ? 'border-left:4px solid #059669' : 'border-left:4px solid #CBD5E1'}">
+      <div class="ct-card-head">
+        <div class="ct-site-title">${esc(officialName)}</div>
+        <button type="button" class="ct-edit-mini" data-cname="${esc(officialName)}" data-caddr="${esc(addr)}" onclick="openContactModal(this.dataset.cname, this.dataset.caddr, false)" title="Sửa hoặc thêm người liên hệ">✏️ Sửa</button>
       </div>
-      <div style="margin-top:6px">
-        ${peopleListHtml}
-        ${note ? `<div class="muted" style="margin-top:4px">📝 ${esc(note)}</div>` : ''}
-      </div>
-      <div class="visit-actions" style="flex-wrap:wrap">
-        <button class="btn btn-primary btn-sm" data-cname="${esc(it.name)}" data-caddr="${esc(addr)}" onclick="openContactModal(this.dataset.cname, this.dataset.caddr, true)">+ Thêm người</button>
-        ${hasInfo ? `<button class="btn btn-outline btn-sm" data-cname="${esc(it.name)}" data-caddr="${esc(addr)}" onclick="openContactModal(this.dataset.cname, this.dataset.caddr, false)">✏️ Sửa</button>` : ''}
-        <button class="btn btn-outline btn-sm" data-cname="${esc(it.name)}" onclick="openCustomerProfileModal(this.dataset.cname)">📋 Hồ sơ &amp; PDF</button>
-      </div>
+      ${peopleListHtml}
     </div>`;
   }).join('') || '<div class="card muted">Không có cơ sở nào khớp. Chuyển sang <strong>Tất cả cơ sở</strong> hoặc bấm <strong>+ Thêm mới</strong>.</div>';
 }
@@ -6335,7 +6454,8 @@ async function syncReconcilePdfsNow(dateIso, isModal) {
 function matchVisitQuery(v, rawQuery) {
   const qNorm = normSiteTokensForMatch(rawQuery || '');
   if (!qNorm) return true;
-  const hay = normSiteTokensForMatch((v.n || '') + ' ' + (v.a || '') + ' ' + (v.f || '') + ' ' + (v.d || '') + ' ' + fmtDate(v.d));
+  const mTag = (v.d && v.d.length >= 7) ? (`thang ${parseInt(v.d.slice(5, 7), 10)} thang ${v.d.slice(5, 7)} t${parseInt(v.d.slice(5, 7), 10)} t${v.d.slice(5, 7)}`) : '';
+  const hay = normSiteTokensForMatch((v.n || '') + ' ' + (v.a || '') + ' ' + (v.f || '') + ' ' + (v.d || '') + ' ' + fmtDate(v.d) + ' ' + mTag);
   if (hay.includes(qNorm)) return true;
   const tokens = qNorm.split(' ').filter(w => w.length >= 2);
   if (!tokens.length) return true;
@@ -6367,12 +6487,8 @@ function clearCiDateFilter() {
 }
 
 function buildCheckinListHtml(A) {
-  const curM = ui.workMonth || getTodayISO().slice(0, 7);
-  const monthVisits = ui.ciDateFilter
-    ? state.visits.filter(v => v.d === ui.ciDateFilter)
-    : (curM === 'all' ? state.visits : state.visits.filter(v => (v.d || '').startsWith(curM)));
   const rawQ = (ui.ciSearch || '').trim();
-  const filtered = monthVisits.filter(v => {
+  const filtered = state.visits.filter(v => {
     if (ui.ciShift !== 'all' && v.s !== ui.ciShift) return false;
     if (ui.ciDateFilter && v.d !== ui.ciDateFilter) return false;
     if (!rawQ) return true;
@@ -6442,9 +6558,6 @@ function buildCheckinListHtml(A) {
 function setCiDateFilter(dVal) {
   const clean = String(dVal || '').trim();
   ui.ciDateFilter = /^\d{4}-\d{2}-\d{2}$/.test(clean) ? clean : '';
-  if (ui.ciDateFilter && ui.workMonth !== 'all' && ui.workMonth !== ui.ciDateFilter.slice(0, 7)) {
-    ui.workMonth = ui.ciDateFilter.slice(0, 7);
-  }
   renderWork(computeAnalytics());
 }
 
@@ -6453,15 +6566,6 @@ function buildCheckinHtml(A) {
   const editV = ui.editVisitId ? state.visits.find(v => v.id === ui.editVisitId) : null;
   const pf = (!editV && ui.prefillVisit && ui.ciFormOpen) ? ui.prefillVisit : null;
   const showFormCard = !!(editV || pf);
-
-  const curM = ui.workMonth || getTodayISO().slice(0, 7);
-  const baseVisits = ui.ciDateFilter
-    ? state.visits.filter(v => v.d === ui.ciDateFilter)
-    : (curM === 'all' ? state.visits : state.visits.filter(v => (v.d || '').startsWith(curM)));
-  const scopeValidMin = baseVisits.filter(v => !v._err).reduce((a, b) => a + (b._mins || 0), 0);
-  const scopeLabel = ui.ciDateFilter
-    ? `NGÀY ${fmtDate(ui.ciDateFilter)}`
-    : (curM === 'all' ? 'TỔNG TẤT CẢ' : 'TỔNG ' + fmtMonthVN(curM).toUpperCase());
 
   let editFormCardHtml = '';
   if (showFormCard) {
@@ -6541,35 +6645,16 @@ function buildCheckinHtml(A) {
     `;
   }
 
-  const todayIso = getTodayISO();
-  const yestIso = new Date(Date.now() - 86400000).toLocaleDateString('sv-SE');
-
   return `
     ${editFormCardHtml}
 
-    <div class="month-total-bar">
-      <span>${scopeLabel}: ${baseVisits.length} biên bản</span>
-      <span>${fmtNum(scopeValidMin)}p (${fmtNum(scopeValidMin/60,2)}h)</span>
-    </div>
-
     <div class="card" style="padding:10px 12px">
-      <div class="btn-row" style="margin-bottom:8px">
-        <button type="button" class="btn btn-teal btn-sm" style="flex:1" id="scanPdfDriveBtn" onclick="triggerScanPdfsFromUi()">📄 Quét &amp; đổi tên PDF mới</button>
+      <div class="pdf-unified-filter">
+        <input type="search" id="ci-search" placeholder="Tìm tên cơ sở, ngày (29/12), tháng..." value="${esc(ui.ciSearch)}" oninput="onCiSearch(this.value)">
+        <input type="date" id="ci-date-filter" aria-label="Chọn ngày lọc PDF" value="${esc(ui.ciDateFilter || '')}" onchange="setCiDateFilter(this.value)" title="Chọn ngày">
+        ${(ui.ciDateFilter || ui.ciSearch) ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:36px;padding:0 9px;flex-shrink:0" onclick="clearCiDateFilter()" title="Xóa bộ lọc">✕</button>` : ''}
       </div>
-      <div class="ci-date-filter-row">
-        <span style="font-size:12px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc ngày:</span>
-        <input type="date" id="ci-date-filter" aria-label="Lọc lịch sử PDF theo ngày" value="${esc(ui.ciDateFilter || '')}" onchange="setCiDateFilter(this.value)">
-        ${ui.ciDateFilter ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:32px;padding:2px 9px" onclick="setCiDateFilter('')" title="Bỏ lọc ngày">✕</button>` : ''}
-      </div>
-      <div class="btn-row" style="margin-bottom:8px">
-        <button type="button" class="chip ${!ui.ciDateFilter ? 'active' : ''}" onclick="setCiDateFilter('')">Cả tháng</button>
-        <button type="button" class="chip ${ui.ciDateFilter === todayIso ? 'active' : ''}" onclick="setCiDateFilter('${todayIso}')">Hôm nay</button>
-        <button type="button" class="chip ${ui.ciDateFilter === yestIso ? 'active' : ''}" onclick="setCiDateFilter('${yestIso}')">Hôm qua</button>
-      </div>
-      <div class="field" style="margin-bottom:8px">
-        <input type="search" id="ci-search" placeholder="Tìm tên cơ sở, địa chỉ, ngày..." value="${esc(ui.ciSearch)}" oninput="onCiSearch(this.value)">
-      </div>
-      <div class="btn-row" style="justify-content:space-between">
+      <div class="btn-row" style="justify-content:space-between;margin-top:8px">
         <div style="display:flex;gap:6px">
           <button class="chip ${ui.ciShift==='all'?'active':''}" onclick="ui.ciShift='all';renderWork(computeAnalytics())">Tất cả</button>
           <button class="chip ${ui.ciShift==='N'?'active':''}" onclick="ui.ciShift='N';renderWork(computeAnalytics())">Ca ngày</button>
