@@ -51,6 +51,7 @@ html, body {
   color: var(--text);
   font-size: 14px;
   line-height: 1.45;
+  overscroll-behavior-x: contain;
 }
 .app-shell {
   max-width: 480px;
@@ -1857,6 +1858,22 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   color: #F1F5F9 !important;
   border-color: #334155 !important;
 }
+/* === v98: SWIPE TAB NAVIGATION & ANTI-ACCIDENTAL-EXIT === */
+.app-shell { overscroll-behavior-x: contain; }
+.app-shell main { touch-action: pan-y; }
+.table-wrap, .chart-scroll, .chips, .viewer-3d-stage, model-viewer, pre.report-box {
+  touch-action: pan-x pan-y;
+}
+.tab-pane.slide-in-right { animation: slideInRight 0.18s ease; }
+.tab-pane.slide-in-left { animation: slideInLeft 0.18s ease; }
+@keyframes slideInRight {
+  from { opacity: 0.45; transform: translateX(22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes slideInLeft {
+  from { opacity: 0.45; transform: translateX(-22px); }
+  to { opacity: 1; transform: translateX(0); }
+}
 </style>
 <script>try{var _tm=localStorage.getItem('rentokil_vinh_theme_mode_v1')||'auto';var _hr=new Date().getHours();if(_tm==='dark'||(_tm==='auto'&&(_hr>=19||_hr<6)))document.documentElement.setAttribute('data-theme','dark');}catch(_e){}</script>
 </head>
@@ -1865,7 +1882,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v97</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v98</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -3416,15 +3433,55 @@ function updateHeaderSub() {
   el.textContent = `KTV Rentokil Hà Nội • ${getVnWeekday(tIso)}, ${fmtDate(tIso)}${tag}`;
 }
 
-function switchTab(tab) {
+const MAIN_TAB_ORDER = ['overview', 'work', 'chem', 'recs', 'more'];
+const MAIN_TAB_LABELS = {
+  overview: 'Tổng quan',
+  work: 'Lịch làm việc',
+  chem: 'Hóa chất',
+  recs: 'Khuyến nghị',
+  more: 'Gửi xe & Thêm'
+};
+let _tabNavStack = [];
+let _modalHistoryPushed = false;
+let _ignoreNextPopState = false;
+let _lastBackExitHintMs = 0;
+
+function ensureBackGuardEntry() {
+  try {
+    if (!window.history || typeof window.history.pushState !== 'function') return;
+    const st = window.history.state;
+    if (!st || st._rk !== 'guard') {
+      window.history.pushState({ _rk: 'guard', tab: ui.tab }, '');
+    }
+  } catch (_) {}
+}
+
+function switchTab(tab, opts) {
+  opts = opts || {};
+  if (!MAIN_TAB_ORDER.includes(tab)) return;
+  const prevTab = ui.tab;
+  if (!opts.fromBack && prevTab && prevTab !== tab) {
+    if (_tabNavStack[_tabNavStack.length - 1] !== prevTab) {
+      _tabNavStack.push(prevTab);
+      if (_tabNavStack.length > 15) _tabNavStack = _tabNavStack.slice(-15);
+    }
+  }
   ui.tab = tab;
-  document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
-  document.getElementById('tab-' + tab).classList.add('active');
+  document.querySelectorAll('.tab-pane').forEach(el => {
+    el.classList.remove('active', 'slide-in-left', 'slide-in-right');
+  });
+  const targetPane = document.getElementById('tab-' + tab);
+  if (targetPane) {
+    targetPane.classList.add('active');
+    if (opts.slideDir === 'right') targetPane.classList.add('slide-in-right');
+    else if (opts.slideDir === 'left') targetPane.classList.add('slide-in-left');
+  }
   document.querySelectorAll('.nav-btn').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === tab);
   });
   renderCurrent();
   window.scrollTo({ top: 0, behavior: 'instant' });
+  ensureBackGuardEntry();
 }
 
 function renderCurrent() {
@@ -8908,13 +8965,170 @@ function resetOriginalData() {
 }
 
 function openModal(html) {
+  const bd = document.getElementById('modalBackdrop');
+  const wasOpen = !!(bd && bd.classList.contains('open'));
   document.getElementById('modalBody').innerHTML = html;
-  document.getElementById('modalBackdrop').classList.add('open');
+  if (bd) bd.classList.add('open');
+  if (!wasOpen && !_modalHistoryPushed) {
+    try {
+      if (window.history && typeof window.history.pushState === 'function') {
+        window.history.pushState({ _rk: 'modal', tab: ui.tab }, '');
+        _modalHistoryPushed = true;
+      }
+    } catch (_) {}
+  }
 }
-function closeModal() {
+function closeModal(ev, fromPopState) {
+  const bd = document.getElementById('modalBackdrop');
+  const wasOpen = !!(bd && bd.classList.contains('open'));
   stopAiVoiceRecognition();
   revokeLastGlbBlobUrl();
-  document.getElementById('modalBackdrop').classList.remove('open');
+  if (bd) bd.classList.remove('open');
+  if (!fromPopState && wasOpen && _modalHistoryPushed) {
+    _modalHistoryPushed = false;
+    try {
+      if (window.history && window.history.state && window.history.state._rk === 'modal') {
+        _ignoreNextPopState = true;
+        window.history.back();
+        setTimeout(() => { _ignoreNextPopState = false; }, 350);
+      }
+    } catch (_) {}
+  } else if (fromPopState) {
+    _modalHistoryPushed = false;
+  }
+}
+
+function initSwipeAndBackGuards() {
+  // 1. Bảo vệ vuốt cạnh / nút Back của điện thoại để không thoát hẳn app
+  try {
+    if (window.history && typeof window.history.replaceState === 'function') {
+      window.history.replaceState({ _rk: 'base', tab: ui.tab }, '');
+      window.history.pushState({ _rk: 'guard', tab: ui.tab }, '');
+    }
+  } catch (_) {}
+
+  window.addEventListener('popstate', () => {
+    if (_ignoreNextPopState) {
+      _ignoreNextPopState = false;
+      return;
+    }
+    const bd = document.getElementById('modalBackdrop');
+    if (bd && bd.classList.contains('open')) {
+      closeModal(null, true);
+      ensureBackGuardEntry();
+      return;
+    }
+    // Đang ở subtab phụ -> quay về subtab đầu tiên của trang đó
+    if (ui.tab === 'work' && ui.workSubTab !== 'schedule') {
+      ui.workSubTab = 'schedule';
+      renderWork(computeAnalytics());
+      ensureBackGuardEntry();
+      return;
+    }
+    if (ui.tab === 'more' && ui.moreTab !== 'parking') {
+      ui.moreTab = 'parking';
+      renderMore(computeAnalytics());
+      ensureBackGuardEntry();
+      return;
+    }
+    // Quay về tab trước đó trong lịch sử nội bộ
+    if (_tabNavStack.length > 0) {
+      const prevTab = _tabNavStack.pop();
+      if (prevTab && prevTab !== ui.tab) {
+        switchTab(prevTab, { fromBack: true, slideDir: 'left' });
+        return;
+      }
+    }
+    // Nếu đang ở tab khác Tổng quan -> quay về Tổng quan
+    if (ui.tab !== 'overview') {
+      switchTab('overview', { fromBack: true, slideDir: 'left' });
+      return;
+    }
+    // Đang ở trang gốc Tổng quan: yêu cầu vuốt / bấm Back 2 lần trong 2,2 giây mới thoát app
+    const nowMs = Date.now();
+    if (nowMs - _lastBackExitHintMs > 2200) {
+      _lastBackExitHintMs = nowMs;
+      showToast('Vuốt / bấm Back lần nữa để thoát app');
+      ensureBackGuardEntry();
+    } else {
+      _lastBackExitHintMs = 0;
+      try {
+        _ignoreNextPopState = true;
+        window.history.back();
+      } catch (_) {}
+    }
+  });
+
+  // 2. Vuốt ngang trên màn hình để chuyển trang (Tổng quan ↔ Lịch làm việc ↔ Hóa chất ↔ Khuyến nghị ↔ Gửi xe)
+  const mainEl = document.querySelector('.app-shell main');
+  if (!mainEl) return;
+  let sx = 0, sy = 0, st = 0, tracking = false;
+
+  const isScrollableHorizAncestor = (target) => {
+    let el = target;
+    while (el && el !== mainEl && el !== document.body) {
+      if (el.tagName && /^(INPUT|TEXTAREA|SELECT|MODEL-VIEWER)$/i.test(el.tagName)) return true;
+      if (el.classList && (el.classList.contains('viewer-3d-stage') || el.classList.contains('ai-chat-log'))) return true;
+      if (el.scrollWidth && el.clientWidth && el.scrollWidth > el.clientWidth + 6) {
+        const ovx = window.getComputedStyle ? window.getComputedStyle(el).overflowX : '';
+        if (ovx === 'auto' || ovx === 'scroll') return true;
+      }
+      el = el.parentElement;
+    }
+    return false;
+  };
+
+  mainEl.addEventListener('touchstart', (e) => {
+    tracking = false;
+    if (!e.touches || e.touches.length !== 1) return;
+    const bd = document.getElementById('modalBackdrop');
+    if (bd && bd.classList.contains('open')) return;
+    const t = e.touches[0];
+    const vw = window.innerWidth || 360;
+    // Bỏ qua sát mép 18px (cử chỉ Back hệ thống — đã được popstate guard xử lý riêng)
+    if (t.clientX < 18 || t.clientX > vw - 18) return;
+    if (isScrollableHorizAncestor(e.target)) return;
+    sx = t.clientX;
+    sy = t.clientY;
+    st = Date.now();
+    tracking = true;
+  }, { passive: true });
+
+  mainEl.addEventListener('touchcancel', () => { tracking = false; }, { passive: true });
+
+  mainEl.addEventListener('touchend', (e) => {
+    if (!tracking || !e.changedTouches || !e.changedTouches.length) return;
+    tracking = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx;
+    const dy = t.clientY - sy;
+    const dt = Date.now() - st;
+    if (dt > 650) return;
+    if (Math.abs(dx) < 58) return;
+    if (Math.abs(dy) > 78 || Math.abs(dx) < Math.abs(dy) * 1.55) return;
+
+    const curIdx = MAIN_TAB_ORDER.indexOf(ui.tab);
+    if (curIdx < 0) return;
+    if (dx < 0) {
+      // Vuốt sang trái -> sang trang tiếp theo
+      if (curIdx < MAIN_TAB_ORDER.length - 1) {
+        const nextTab = MAIN_TAB_ORDER[curIdx + 1];
+        switchTab(nextTab, { slideDir: 'right' });
+        showToast('→ ' + (MAIN_TAB_LABELS[nextTab] || nextTab));
+      } else {
+        showToast('Đang ở trang cuối (Gửi xe) • Vuốt phải để quay lại');
+      }
+    } else {
+      // Vuốt sang phải -> quay lại trang trước
+      if (curIdx > 0) {
+        const prevTab = MAIN_TAB_ORDER[curIdx - 1];
+        switchTab(prevTab, { slideDir: 'left' });
+        showToast('← ' + (MAIN_TAB_LABELS[prevTab] || prevTab));
+      } else {
+        showToast('Đang ở trang đầu (Tổng quan) • Vuốt trái để sang Lịch');
+      }
+    }
+  }, { passive: true });
 }
 function updateQrResultsDom() {
   const rawQ = (ui.qrSearch || '').trim();
@@ -10333,7 +10547,26 @@ function buildWritePayload(sections, invPatchSnap, schedPatchSnap, delVisitSnap)
       });
   }
   if (sections.includes('ai_memory')) {
-    payload.aiMemory = loadAiMemory();
+    const memOut = loadAiMemory();
+    const fullChat = getCompactChatHistoryForSync(60, 1200);
+    const clearedAt = getAiChatClearedAt();
+    // Tạo bản nén gọn đặt trong actionStats.__chatSync (tương thích 100% với Code.gs v95 hiện tại mà không cần deploy lại)
+    let compactMsgs = getCompactChatHistoryForSync(36, 520);
+    while (compactMsgs.length > 6 && JSON.stringify(compactMsgs).length > 26000) {
+      compactMsgs = compactMsgs.slice(Math.ceil(compactMsgs.length * 0.25));
+    }
+    const cleanStats = {
+      morning: (memOut.actionStats && memOut.actionStats.morning) || {},
+      afternoon: (memOut.actionStats && memOut.actionStats.afternoon) || {},
+      evening: (memOut.actionStats && memOut.actionStats.evening) || {},
+      __chatSync: { v: 1, clearedAt, updatedAt: Date.now(), msgs: compactMsgs }
+    };
+    payload.aiMemory = {
+      ...memOut,
+      actionStats: cleanStats,
+      chatHistory: fullChat,
+      chatClearedAt: clearedAt
+    };
   }
   return payload;
 }
@@ -11128,6 +11361,7 @@ if (_cachedQrInit && Array.isArray(_cachedQrInit.items) && _cachedQrInit.items.l
 // ------------------------------------------------------------------
 const AI_AGENT_CFG_KEY = 'rentokil_vinh_ai_agent_cfg_v1';
 const AI_CHAT_HISTORY_KEY = 'rentokil_vinh_ai_chat_history_v1';
+const AI_CHAT_CLEARED_KEY = 'rentokil_vinh_ai_chat_cleared_v1';
 const AI_MEMORY_KEY = 'rentokil_vinh_ai_memory_v1';
 const AI_EXTRA_SHEETS_KEY = 'rentokil_vinh_ai_extra_sheets_v1';
 const AI_EXTRA_SHEETS_CACHE_KEY = 'rentokil_vinh_ai_extra_sheets_cache_v1';
@@ -11142,8 +11376,47 @@ const DEFAULT_AI_AGENT_CFG = {
   directAudio: true
 };
 
+function genAiMsgId() {
+  return 'm_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+}
+function getAiChatClearedAt() {
+  try { return Number(localStorage.getItem(AI_CHAT_CLEARED_KEY) || 0) || 0; } catch (e) { return 0; }
+}
+function setAiChatClearedAt(ts) {
+  try { localStorage.setItem(AI_CHAT_CLEARED_KEY, String(Number(ts) || 0)); } catch (e) {}
+}
+function aiMsgDedupeSig(m) {
+  const txtNorm = String((m && m.text) || '').trim().slice(0, 60);
+  return `${m.dateIso || ''}|${m.ts || ''}|${m.role || ''}|${txtNorm}`;
+}
+function normalizeAiChatMessage(m, fallbackMs) {
+  if (!m || typeof m.text !== 'string' || !m.text.trim()) return null;
+  if (m.role !== 'user' && m.role !== 'bot' && m.role !== 'sys') return null;
+  if (m.text === '🎙️ Đang nhận diện giọng nói...' || m.text === '🎙️ Đang nghe & nhận diện lời nói...') return null;
+  const out = {
+    mid: String(m.mid || ('leg_' + normSearch(aiMsgDedupeSig(m)).replace(/[^a-z0-9]/g, '').slice(0, 28))),
+    role: m.role,
+    text: m.text,
+    ts: m.ts || nowHHMM(),
+    dateIso: m.dateIso || getTodayISO(),
+    createdAt: Number(m.createdAt) || Number(fallbackMs) || Date.now()
+  };
+  if (m.isWelcome) out.isWelcome = true;
+  if (m.transcript) out.transcript = String(m.transcript);
+  if (m.isVoice) out.isVoice = true;
+  if (m.mapUrl) out.mapUrl = m.mapUrl;
+  if (Array.isArray(m.routeLinks) && m.routeLinks.length) out.routeLinks = m.routeLinks.slice(0, 4);
+  if (m.pdfVisitId) out.pdfVisitId = m.pdfVisitId;
+  if (m.recId) out.recId = m.recId;
+  if (m.customerSite) out.customerSite = m.customerSite;
+  if (m.toolLog) out.toolLog = String(m.toolLog).slice(0, 260);
+  if (Array.isArray(m.schedImgs) && m.schedImgs.length) out.schedImgs = m.schedImgs.slice(0, 6);
+  if (m.links) out.links = m.links;
+  return out;
+}
+
 function makeWelcomeAiMsg() {
-  return { role: 'bot', text: AI_WELCOME_TEXT, ts: nowHHMM(), dateIso: getTodayISO(), isWelcome: true };
+  return { mid: 'welcome_msg', role: 'bot', text: AI_WELCOME_TEXT, ts: nowHHMM(), dateIso: getTodayISO(), createdAt: 1, isWelcome: true };
 }
 
 function loadAiChatHistory() {
@@ -11152,7 +11425,8 @@ function loadAiChatHistory() {
     if (raw) {
       const arr = JSON.parse(raw);
       if (Array.isArray(arr) && arr.length > 0) {
-        const clean = arr.filter(m => m && typeof m.text === 'string' && m.text.trim() && (m.role === 'user' || m.role === 'bot' || m.role === 'sys'));
+        const baseT = Date.now() - arr.length * 1000;
+        const clean = arr.map((m, idx) => normalizeAiChatMessage(m, baseT + idx * 1000)).filter(Boolean);
         if (clean.length > 0) return clean.slice(-80);
       }
     }
@@ -11160,38 +11434,122 @@ function loadAiChatHistory() {
   return [makeWelcomeAiMsg()];
 }
 
-function saveAiChatHistory() {
+function getCompactChatHistoryForSync(maxCount, maxTextLen) {
+  maxCount = maxCount || 50;
+  maxTextLen = maxTextLen || 900;
+  const list = (typeof aiAgent !== 'undefined' && Array.isArray(aiAgent.messages)) ? aiAgent.messages : loadAiChatHistory();
+  const clearedAt = getAiChatClearedAt();
+  const realMsgs = [];
+  let seqBase = Date.now() - list.length * 1000;
+  list.forEach((m, idx) => {
+    const nm = normalizeAiChatMessage(m, seqBase + idx * 1000);
+    if (!nm || nm.isWelcome) return;
+    if (clearedAt > 0 && nm.createdAt > 1 && nm.createdAt <= clearedAt) return;
+    const item = {
+      mid: nm.mid,
+      role: nm.role,
+      text: nm.text.length > maxTextLen ? (nm.text.slice(0, maxTextLen) + '…') : nm.text,
+      ts: nm.ts,
+      dateIso: nm.dateIso,
+      createdAt: nm.createdAt
+    };
+    if (nm.transcript) item.transcript = nm.transcript.slice(0, 300);
+    if (nm.mapUrl) item.mapUrl = nm.mapUrl;
+    if (nm.pdfVisitId) item.pdfVisitId = nm.pdfVisitId;
+    if (nm.customerSite) item.customerSite = nm.customerSite;
+    realMsgs.push(item);
+  });
+  return realMsgs.slice(-maxCount);
+}
+
+let _chatSyncDebounce = null;
+function saveAiChatHistory(syncToCloud) {
   try {
-    const trimmed = (Array.isArray(aiAgent.messages) ? aiAgent.messages : [])
-      .filter(m => m && typeof m.text === 'string' && m.text.trim() && m.text !== '🎙️ Đang nhận diện giọng nói...')
-      .slice(-80)
-      .map(m => {
-        const out = {
-          role: m.role,
-          text: m.text,
-          ts: m.ts || nowHHMM(),
-          dateIso: m.dateIso || getTodayISO()
-        };
-        if (m.isWelcome) out.isWelcome = true;
-        if (m.mapUrl) out.mapUrl = m.mapUrl;
-        if (Array.isArray(m.routeLinks) && m.routeLinks.length) out.routeLinks = m.routeLinks.slice(0, 4);
-        if (m.pdfVisitId) out.pdfVisitId = m.pdfVisitId;
-        if (m.recId) out.recId = m.recId;
-        if (Array.isArray(m.schedImgs) && m.schedImgs.length) out.schedImgs = m.schedImgs.slice(0, 6);
-        if (m.links) out.links = m.links;
-        return out;
-      });
+    const rawList = Array.isArray(aiAgent.messages) ? aiAgent.messages : [];
+    const baseT = Date.now() - rawList.length * 1000;
+    const trimmed = rawList
+      .map((m, idx) => {
+        if (m && !m.mid && !m.isWelcome) m.mid = genAiMsgId();
+        if (m && !m.createdAt) m.createdAt = m.isWelcome ? 1 : (baseT + idx * 1000);
+        return normalizeAiChatMessage(m, baseT + idx * 1000);
+      })
+      .filter(Boolean)
+      .slice(-80);
     localStorage.setItem(AI_CHAT_HISTORY_KEY, JSON.stringify(trimmed.length ? trimmed : [makeWelcomeAiMsg()]));
   } catch (e) {}
+  if (syncToCloud) {
+    clearTimeout(_chatSyncDebounce);
+    _chatSyncDebounce = setTimeout(() => {
+      try {
+        const mem = loadAiMemory();
+        mem.updatedAt = Date.now();
+        saveAiMemory(mem, true);
+      } catch (_) {}
+    }, 300);
+  }
+}
+
+function mergeAiChatHistoryFromRemote(remoteMsgs, remoteClearedAt) {
+  const localClearedAt = getAiChatClearedAt();
+  const effectiveClearedAt = Math.max(localClearedAt, Number(remoteClearedAt) || 0);
+  if (effectiveClearedAt > localClearedAt) setAiChatClearedAt(effectiveClearedAt);
+
+  const curList = (typeof aiAgent !== 'undefined' && Array.isArray(aiAgent.messages)) ? aiAgent.messages : loadAiChatHistory();
+  const byKey = new Map();
+  const sigToKey = new Map();
+  const addItem = (rawM, fallbackMs) => {
+    const nm = normalizeAiChatMessage(rawM, fallbackMs);
+    if (!nm || nm.isWelcome) return;
+    if (effectiveClearedAt > 0 && nm.createdAt > 1 && nm.createdAt <= effectiveClearedAt) return;
+    const sig = aiMsgDedupeSig(nm);
+    const existingKey = byKey.has(nm.mid) ? nm.mid : (sigToKey.get(sig) || '');
+    if (existingKey) {
+      const prev = byKey.get(existingKey);
+      // Ưu tiên bản có nội dung dài hơn (không bị cắt) và đầy đủ trường hơn
+      if (nm.text.length > prev.text.length) {
+        byKey.set(existingKey, { ...prev, ...nm, mid: prev.mid, createdAt: Math.min(prev.createdAt, nm.createdAt) });
+      }
+      return;
+    }
+    byKey.set(nm.mid, nm);
+    sigToKey.set(sig, nm.mid);
+  };
+
+  const baseNow = Date.now() - 100000;
+  curList.forEach((m, idx) => addItem(m, baseNow + idx * 1000));
+  (Array.isArray(remoteMsgs) ? remoteMsgs : []).forEach((m, idx) => addItem(m, baseNow + idx * 1000));
+
+  const merged = Array.from(byKey.values())
+    .sort((a, b) => (a.createdAt - b.createdAt) || String(a.dateIso).localeCompare(String(b.dateIso)) || String(a.ts).localeCompare(String(b.ts)))
+    .slice(-79);
+
+  const finalList = merged.length ? [makeWelcomeAiMsg(), ...merged] : [makeWelcomeAiMsg()];
+  const prevRealCount = curList.filter(m => m && !m.isWelcome).length;
+  const prevLastText = (curList[curList.length - 1] && curList[curList.length - 1].text) || '';
+  const newLastText = (finalList[finalList.length - 1] && finalList[finalList.length - 1].text) || '';
+  const changed = (merged.length !== prevRealCount) || (prevLastText !== newLastText) || (effectiveClearedAt > localClearedAt);
+
+  if (changed) {
+    if (typeof aiAgent !== 'undefined') aiAgent.messages = finalList;
+    try { localStorage.setItem(AI_CHAT_HISTORY_KEY, JSON.stringify(finalList)); } catch (_) {}
+    // Nếu hộp thoại Bot AI đang mở (và không đang bận gõ trả lời), tự cập nhật khung chat ngay!
+    const bd = document.getElementById('modalBackdrop');
+    const chatBox = document.getElementById('aiChatLogBox');
+    if (bd && bd.classList.contains('open') && chatBox && typeof aiAgent !== 'undefined' && !aiAgent.busy) {
+      renderAiAgentModal();
+    }
+  }
+  return changed;
 }
 
 function clearAiChatHistory() {
-  if (!confirm('Xóa lịch sử khung chat này?\n\n(Yên tâm: Trí nhớ dài hạn & thói quen bot đã học về bạn VẪN ĐƯỢC GIỮ NGUYÊN)')) return;
+  if (!confirm('Xóa lịch sử khung chat trên cả máy này & các thiết bị đồng bộ?\n\n(Yên tâm: Trí nhớ dài hạn & thói quen bot đã học về bạn VẪN ĐƯỢC GIỮ NGUYÊN)')) return;
+  setAiChatClearedAt(Date.now());
   aiAgent.messages = [makeWelcomeAiMsg()];
   aiAgent.cfgOpen = false;
-  saveAiChatHistory();
+  saveAiChatHistory(true);
   renderAiAgentModal();
-  showToast('Đã làm mới khung chat (giữ nguyên Trí nhớ AI)');
+  showToast('Đã làm mới khung chat & đồng bộ lên Sheet');
 }
 
 function getCurrentTimeSlot() {
@@ -11334,16 +11692,17 @@ function recordAiHabit(userText, actionList) {
     mem.recentIntents.push({ ts: getTodayISO() + ' ' + nowHHMM(), slot, text: cleanTxt, acts });
     if (mem.recentIntents.length > 20) mem.recentIntents = mem.recentIntents.slice(-20);
   }
-  const shouldSync = (mem.totalChats % 5 === 0);
-  saveAiMemory(mem, shouldSync);
+  saveAiMemory(mem, true);
 }
 
 function mergeAiMemoryFromSheetRows(rows) {
   const local = loadAiMemory();
   const localFresh = !!(local._dirtyAt && (Date.now() - local._dirtyAt < 120000));
-  if (localFresh) return;
   const sheetFacts = [];
   let sheetHabits = null;
+  let sheetChatMsgs = [];
+  let sheetChatClearedAt = 0;
+
   for (let i = 1; i < rows.length; i++) {
     const r = rows[i];
     if (!r || r.length < 4) continue;
@@ -11360,8 +11719,38 @@ function mergeAiMemoryFromSheetRows(rows) {
       }
     } else if (type === 'HABITS') {
       try { sheetHabits = JSON.parse(String(r[3] || '{}')); } catch (_) {}
+    } else if (type === 'CHAT_HISTORY' || type === 'CHAT_CHUNK') {
+      try {
+        const parsed = JSON.parse(String(r[3] || '[]'));
+        if (Array.isArray(parsed)) sheetChatMsgs = sheetChatMsgs.concat(parsed);
+        else if (parsed && Array.isArray(parsed.msgs)) {
+          sheetChatMsgs = sheetChatMsgs.concat(parsed.msgs);
+          if (Number(parsed.clearedAt) > sheetChatClearedAt) sheetChatClearedAt = Number(parsed.clearedAt);
+        }
+      } catch (_) {}
+    } else if (type === 'CHAT_META') {
+      try {
+        const metaObj = JSON.parse(String(r[3] || '{}'));
+        if (metaObj && Number(metaObj.clearedAt) > sheetChatClearedAt) sheetChatClearedAt = Number(metaObj.clearedAt);
+      } catch (_) {}
     }
   }
+
+  // Fallback đọc lịch sử chat từ __chatSync trong HABITS (tương thích 100% với Code.gs v95)
+  if (sheetHabits && sheetHabits.actionStats && sheetHabits.actionStats.__chatSync) {
+    const cs = sheetHabits.actionStats.__chatSync;
+    if (Number(cs.clearedAt) > sheetChatClearedAt) sheetChatClearedAt = Number(cs.clearedAt);
+    if (!sheetChatMsgs.length && Array.isArray(cs.msgs)) {
+      sheetChatMsgs = cs.msgs;
+    }
+  }
+
+  // Luôn hợp nhất lịch sử chat giữa các điện thoại theo ID & thời gian (không bị chặn bởi localFresh!)
+  if (sheetChatMsgs.length || sheetChatClearedAt > 0) {
+    mergeAiChatHistoryFromRemote(sheetChatMsgs, sheetChatClearedAt);
+  }
+
+  if (localFresh) return;
   let changed = false;
   if (sheetFacts.length > 0) {
     local.facts = sheetFacts;
@@ -11651,7 +12040,7 @@ async function toWav16k(audio) {
 
 function openAiAgentModal() {
   renderAiAgentModal();
-  if (navigator.onLine && !_isSyncingSheets && Date.now() - _lastSheetsSyncMs > 30000) {
+  if (navigator.onLine && !_isSyncingSheets && Date.now() - _lastSheetsSyncMs > 10000) {
     syncFromGoogleSheets(false);
   }
   const cfg = loadAiAgentCfg();
@@ -15921,7 +16310,8 @@ async function sendAiPrompt(userText, audio, opts) {
     return;
   }
   if (userText === SITE_CHIP) {
-    aiAgent.messages.push({ role: 'user', text: userText, ts: nowHHMM(), dateIso: getTodayISO() });
+    aiAgent.messages.push({ mid: genAiMsgId(), role: 'user', text: userText, ts: nowHHMM(), dateIso: getTodayISO(), createdAt: Date.now() });
+    saveAiChatHistory(true);
     renderAiAgentModal();
     return showSiteInfo('');
   }
@@ -15943,12 +16333,14 @@ async function sendAiPrompt(userText, audio, opts) {
     ? '🎙️ Đang nghe & nhận diện lời nói...'
     : (isVoiceTurn ? `🎙️ Tôi nghe: ${userText}` : userText);
   const userMsg = {
+    mid: genAiMsgId(),
     role: 'user',
     text: initUserDisplay,
     transcript: isVoiceTurn && !audio ? String(userText || '') : '',
     isVoice: isVoiceTurn,
     ts: nowHHMM(),
-    dateIso: getTodayISO()
+    dateIso: getTodayISO(),
+    createdAt: Date.now()
   };
   aiAgent.messages.push(userMsg);
   renderAiAgentModal();
@@ -16099,6 +16491,7 @@ async function sendAiPrompt(userText, audio, opts) {
     }
 
     const botMsg = {
+      mid: genAiMsgId(),
       role: 'bot',
       text: finalReply,
       mapUrl: uiAttachments.mapUrl || '',
@@ -16111,11 +16504,12 @@ async function sendAiPrompt(userText, audio, opts) {
       customerSite: uiAttachments.customerSite || '',
       toolLog: executedToolsLog.join(' | '),
       ts: nowHHMM(),
-      dateIso: getTodayISO()
+      dateIso: getTodayISO(),
+      createdAt: Date.now()
     };
     aiAgent.messages.push(botMsg);
+    saveAiChatHistory(false);
     recordAiHabit(String(effectiveText || userText || ''), executedActionNames);
-    saveAiChatHistory();
 
     aiAgent.busy = false;
     aiAgent.busyStatus = '';
@@ -16162,6 +16556,7 @@ try { renderHeaderSyncPill(); } catch (e) { console.error(e); }
 try { restoreCheckinTimer(); } catch (e) { console.error(e); }
 setInterval(() => { if (getThemeMode() === 'auto') applyTheme(); }, 300000);
 try { renderCurrent(); } catch (e) { console.error('Initial render error:', e); }
+try { initSwipeAndBackGuards(); } catch (e) { console.error('Swipe/Back guard error:', e); }
 
 // Tải khóa dữ liệu offline & đồng bộ Google Sheets ngay sau frame đầu tiên
 setTimeout(() => {
