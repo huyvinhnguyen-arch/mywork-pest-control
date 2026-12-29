@@ -2006,6 +2006,133 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   background: #0F1A2C;
   border-color: #243249;
 }
+/* === v100: D/M/Y FILTER BAR, CONTACT MAP BUTTON, PARKING PDF AUTO-PICK === */
+.dmy-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dmy-filter-row input[type="date"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  border: 1px solid #CBD5E1;
+  border-radius: 9px;
+  padding: 4px 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--navy);
+  background: #fff;
+  font-family: inherit;
+}
+.dmy-filter-row select.month-select {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  border-radius: 9px;
+  font-size: 12.5px;
+}
+.ct-site-head-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.ct-site-head-left .ct-site-title {
+  flex: 0 1 auto;
+}
+.ct-map-mini {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid #BFDBFE;
+  background: #EFF6FF;
+  color: #1D4ED8;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.ct-map-mini:active { background: #DBEAFE; }
+.pk-visit-pick-card {
+  border: 1.5px solid #99F6E4;
+  background: linear-gradient(135deg, #F0FDFA 0%, #FFFFFF 100%);
+}
+.pk-visit-pick-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  margin-bottom: 7px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.pk-visit-pick-row:last-child { margin-bottom: 0; }
+.pk-visit-pick-row.selected {
+  border-color: #0F766E;
+  background: #ECFDF5;
+}
+.pk-visit-pick-row.logged {
+  border-left: 3.5px solid #059669;
+}
+.pk-visit-pick-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  cursor: pointer;
+}
+.pk-visit-pick-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed #CBD5E1;
+}
+.pk-visit-pick-actions input[type="number"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  border: 1px solid #94A3B8;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+  background: #fff;
+  font-family: inherit;
+}
+[data-theme="dark"] .dmy-filter-row input[type="date"],
+[data-theme="dark"] .pk-visit-pick-actions input[type="number"] {
+  background: #0B1220 !important;
+  color: #F1F5F9 !important;
+  border-color: #334155 !important;
+}
+[data-theme="dark"] .ct-map-mini {
+  background: #172554;
+  border-color: #1D4ED8;
+  color: #93C5FD;
+}
+[data-theme="dark"] .pk-visit-pick-card {
+  background: linear-gradient(135deg, #0B2A2B 0%, #131F33 100%);
+  border-color: #0F766E;
+}
+[data-theme="dark"] .pk-visit-pick-row {
+  background: #0F1A2C;
+  border-color: #243249;
+}
+[data-theme="dark"] .pk-visit-pick-row.selected {
+  background: #0B2E26;
+  border-color: #10B981;
+}
 </style>
 <script>try{var _tm=localStorage.getItem('rentokil_vinh_theme_mode_v1')||'auto';var _hr=new Date().getHours();if(_tm==='dark'||(_tm==='auto'&&(_hr>=19||_hr<6)))document.documentElement.setAttribute('data-theme','dark');}catch(_e){}</script>
 </head>
@@ -2014,7 +2141,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v99</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v100</span></h1>
         <div class="sub" id="headerSub">KTV Rentokil Hà Nội</div>
       </div>
       <div class="topbar-right">
@@ -3002,6 +3129,7 @@ let ui = {
   overviewDate: '',
   prefillVisit: null,
   schedFilter: 'all',
+  schedDateFilter: '',
   schedDesc: true,
   ciSearch: '',
   ciDateFilter: '',
@@ -3019,6 +3147,8 @@ let ui = {
   editRecId: null,
   moreTab: 'parking',
   parkingMonth: getTodayISO().slice(0, 7),
+  parkingDate: '',
+  pkSelectedVisitId: null,
   reportMonth: getTodayISO().slice(0, 7),
   editParkId: null,
   qrSearch: '',
@@ -4821,17 +4951,27 @@ function fmtMonthVN(ym) {
   const [y, m] = ym.split('-');
   return `Tháng ${m}/${y}`;
 }
+function setSchedDateFilter(dVal) {
+  const clean = String(dVal || '').trim();
+  ui.schedDateFilter = /^\d{4}-\d{2}-\d{2}$/.test(clean) ? clean : '';
+  if (ui.schedDateFilter) ui.workMonth = ui.schedDateFilter.slice(0, 7);
+  renderWork(computeAnalytics());
+}
+
 function renderWork(A) {
   const curM = ui.workMonth || getTodayISO().slice(0, 7);
   const months = getAvailableWorkMonths(A);
 
   const monthBarHtml = ui.workSubTab === 'schedule' ? `
-    <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
-      <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc tháng / năm:</span>
-      <select aria-label="Lọc theo tháng năm" onchange="ui.workMonth=this.value;ui.ciDateFilter='';renderWork(computeAnalytics())" class="month-select">
-        ${months.map(m => `<option value="${m}" ${curM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
-        <option value="all" ${curM==='all'?'selected':''}>Tất cả các tháng</option>
-      </select>
+    <div class="card" style="padding:9px 12px;margin-bottom:10px">
+      <div class="dmy-filter-row">
+        <input type="date" id="sched-date-filter" aria-label="Lọc lịch ca theo ngày" value="${esc(ui.schedDateFilter || '')}" onchange="setSchedDateFilter(this.value)" title="Chọn ngày cụ thể">
+        <select aria-label="Lọc lịch ca theo tháng năm" onchange="ui.workMonth=this.value;ui.schedDateFilter='';renderWork(computeAnalytics())" class="month-select">
+          ${months.map(m => `<option value="${m}" ${curM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
+          <option value="all" ${curM==='all'?'selected':''}>Tất cả tháng</option>
+        </select>
+        ${ui.schedDateFilter ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:36px;padding:0 9px;flex-shrink:0" onclick="setSchedDateFilter('')" title="Bỏ lọc ngày">✕</button>` : ''}
+      </div>
     </div>
   ` : '';
 
@@ -5686,11 +5826,13 @@ function buildContactsItemsHtml(A) {
     });
   }
 
+  const isAndDirect = /Android/i.test(navigator.userAgent || '') && !isAndroidWebView();
   return items.map(it => {
     const rec = findContactRecord(it.name);
     const officialName = (rec && rec.name) ? rec.name : it.name;
     const people = getContactPeople(rec);
-    const addr = (rec && rec.addr) ? rec.addr : (it.addr || '');
+    const addr = (rec && rec.addr) ? rec.addr : (it.addr || findSiteAddressFromPdf(officialName) || '');
+    const mapUrl = buildGoogleMapsUrl(addr, officialName);
     const hasInfo = people.length > 0;
 
     const peopleListHtml = people.length
@@ -5709,7 +5851,10 @@ function buildContactsItemsHtml(A) {
 
     return `<div class="visit-item ct-card-compact" style="${hasInfo ? 'border-left:4px solid #059669' : 'border-left:4px solid #CBD5E1'}">
       <div class="ct-card-head">
-        <div class="ct-site-title">${esc(officialName)}</div>
+        <div class="ct-site-head-left">
+          <span class="ct-site-title">${esc(officialName)}</span>
+          ${mapUrl ? `<a class="ct-map-mini" data-native-map="${isAndDirect ? '1' : '0'}" href="${esc(getDirectMapHref(mapUrl))}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'} title="Chỉ đường Google Maps">📍 Map</a>` : ''}
+        </div>
         <button type="button" class="ct-edit-mini" data-cname="${esc(officialName)}" data-caddr="${esc(addr)}" onclick="openContactModal(this.dataset.cname, this.dataset.caddr, false)" title="Sửa hoặc thêm người liên hệ">✏️ Sửa</button>
       </div>
       ${peopleListHtml}
@@ -5885,7 +6030,9 @@ function buildScheduleHtml(A) {
     ['short','Thiếu/Sắp đủ']
   ];
   const curM = ui.workMonth || getTodayISO().slice(0, 7);
-  let list = curM === 'all' ? [...A.daySummaries] : A.daySummaries.filter(x => (x.d || '').startsWith(curM));
+  let list = ui.schedDateFilter
+    ? A.daySummaries.filter(x => x.d === ui.schedDateFilter)
+    : (curM === 'all' ? [...A.daySummaries] : A.daySummaries.filter(x => (x.d || '').startsWith(curM)));
   if (ui.schedFilter === 'full') list = list.filter(x => x.type === 'Lịch ngày (Full ngày)');
   else if (ui.schedFilter === 'ot') list = list.filter(x => x.otStatus === 'CÓ - Tăng ca tối');
   else if (ui.schedFilter === 'split') list = list.filter(x => x.type === 'Sáng đêm' || x.type === 'Chiều đêm');
@@ -5897,7 +6044,7 @@ function buildScheduleHtml(A) {
     const pct = Math.min(100, (d.validMin / 330) * 100);
     const barClr = d.st55.key === 'pass' ? '#059669' : (d.st55.key === 'near' ? '#D97706' : (d.st55.key === 'weekend' ? '#EA580C' : '#DC2626'));
     const cardCls = d.type === 'Lịch ngày (Full ngày)' ? 'full' : (d.type === 'Cuối tuần (T7/CN)' ? 'weekend' : (d.type === 'Nghỉ' ? 'rest' : 'night-shift'));
-    return `<div class="sched-card ${cardCls}" id="sc-${d.d}">
+    return `<div class="sched-card ${cardCls}${ui.schedDateFilter ? ' open' : ''}" id="sc-${d.d}">
       <div class="sched-top">
         <div onclick="toggleSchedCard('${d.d}')" style="cursor:pointer;flex:1">
           <div class="sched-date">${fmtDate(d.d)} • ${esc(d.wd)}</div>
@@ -6017,11 +6164,6 @@ function buildScheduleHtml(A) {
 
   return `
     <div class="card" style="padding:10px 12px">
-      <div class="btn-row" style="margin-bottom:8px">
-        <button type="button" class="btn btn-teal btn-sm" style="flex:1" id="scanSchedImgBtn" onclick="triggerScanScheduleImagesFromUi('')">🖼️ Quét &amp; đổi tên ảnh mới</button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="openScheduleImagesModal(false)">👁️ Xem ảnh</button>
-        <button type="button" class="btn btn-primary btn-sm" onclick="pushSchedulesToGoogleCalendarViaExec('', true)" title="Đẩy toàn bộ lịch trên App từ hôm nay trở đi lên Google Sheets &amp; xóa sạch điểm thừa trên Google Calendar">📅 Đẩy Lịch GG</button>
-      </div>
       <div class="btn-row" style="justify-content:space-between">
         <button class="btn btn-primary btn-sm" onclick="openShiftCalcModal()">Chia giờ ca 8h (6h+2h)</button>
         <div style="display:flex;gap:6px">
@@ -6487,10 +6629,15 @@ function clearCiDateFilter() {
 }
 
 function buildCheckinListHtml(A) {
+  const curM = ui.workMonth || getTodayISO().slice(0, 7);
   const rawQ = (ui.ciSearch || '').trim();
   const filtered = state.visits.filter(v => {
     if (ui.ciShift !== 'all' && v.s !== ui.ciShift) return false;
-    if (ui.ciDateFilter && v.d !== ui.ciDateFilter) return false;
+    if (ui.ciDateFilter) {
+      if (v.d !== ui.ciDateFilter) return false;
+    } else if (curM !== 'all') {
+      if (!(v.d || '').startsWith(curM)) return false;
+    }
     if (!rawQ) return true;
     return matchVisitQuery(v, rawQ);
   });
@@ -6558,6 +6705,8 @@ function buildCheckinListHtml(A) {
 function setCiDateFilter(dVal) {
   const clean = String(dVal || '').trim();
   ui.ciDateFilter = /^\d{4}-\d{2}-\d{2}$/.test(clean) ? clean : '';
+  if (ui.ciDateFilter) ui.workMonth = ui.ciDateFilter.slice(0, 7);
+  ui.ciSearch = '';
   renderWork(computeAnalytics());
 }
 
@@ -6645,14 +6794,19 @@ function buildCheckinHtml(A) {
     `;
   }
 
+  const curM = ui.workMonth || getTodayISO().slice(0, 7);
+  const months = getAvailableWorkMonths(A);
   return `
     ${editFormCardHtml}
 
     <div class="card" style="padding:10px 12px">
-      <div class="pdf-unified-filter">
-        <input type="search" id="ci-search" placeholder="Tìm tên cơ sở, ngày (29/12), tháng..." value="${esc(ui.ciSearch)}" oninput="onCiSearch(this.value)">
-        <input type="date" id="ci-date-filter" aria-label="Chọn ngày lọc PDF" value="${esc(ui.ciDateFilter || '')}" onchange="setCiDateFilter(this.value)" title="Chọn ngày">
-        ${(ui.ciDateFilter || ui.ciSearch) ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:36px;padding:0 9px;flex-shrink:0" onclick="clearCiDateFilter()" title="Xóa bộ lọc">✕</button>` : ''}
+      <div class="dmy-filter-row">
+        <input type="date" id="ci-date-filter" aria-label="Lọc PDF theo ngày" value="${esc(ui.ciDateFilter || '')}" onchange="setCiDateFilter(this.value)" title="Chọn ngày cụ thể">
+        <select aria-label="Lọc PDF theo tháng năm" onchange="ui.workMonth=this.value;ui.ciDateFilter='';ui.ciSearch='';renderWork(computeAnalytics())" class="month-select">
+          ${months.map(m => `<option value="${m}" ${curM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
+          <option value="all" ${curM==='all'?'selected':''}>Tất cả tháng</option>
+        </select>
+        ${(ui.ciDateFilter || ui.ciSearch) ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:36px;padding:0 9px;flex-shrink:0" onclick="clearCiDateFilter()" title="Bỏ lọc ngày">✕</button>` : ''}
       </div>
       <div class="btn-row" style="justify-content:space-between;margin-top:8px">
         <div style="display:flex;gap:6px">
@@ -7705,9 +7859,9 @@ function renderChem(A) {
 
   document.getElementById('tab-chem').innerHTML = `
     <div class="subtabs three">
-      <button class="subtab ${ui.chemFilter==='all'?'active':''}" onclick="ui.chemFilter='all';renderChem(computeAnalytics())">Tất cả (16)</button>
-      <button class="subtab ${ui.chemFilter==='chem'?'active':''}" onclick="ui.chemFilter='chem';renderChem(computeAnalytics())">Hóa chất (9)</button>
-      <button class="subtab ${ui.chemFilter==='supply'?'active':''}" onclick="ui.chemFilter='supply';renderChem(computeAnalytics())">Vật tư khác (7)</button>
+      <button class="subtab ${ui.chemFilter==='all'?'active':''}" onclick="ui.chemFilter='all';renderChem(computeAnalytics())">Tất cả</button>
+      <button class="subtab ${ui.chemFilter==='chem'?'active':''}" onclick="ui.chemFilter='chem';renderChem(computeAnalytics())">Hóa chất</button>
+      <button class="subtab ${ui.chemFilter==='supply'?'active':''}" onclick="ui.chemFilter='supply';renderChem(computeAnalytics())">Vật tư khác</button>
     </div>
     <div class="muted" style="margin:-4px 2px 10px">
       Chạm vào tên sản phẩm để xem 3D &amp; cách pha; chạm <strong>+ 📷</strong> để quét số lô, bấm <strong>✓ Hết chai</strong> khi đổi chai mới.
@@ -8327,6 +8481,8 @@ function getQrGithubLinks(it, fname) {
 function getAvailableParkingMonths() {
   const set = new Set([getTodayISO().slice(0, 7)]);
   state.parking.forEach(p => { if (p.d && p.d.length >= 7) set.add(p.d.slice(0, 7)); });
+  state.visits.forEach(v => { if (v.d && v.d.length >= 7) set.add(v.d.slice(0, 7)); });
+  state.schedules.forEach(s => { if (s.d && s.d.length >= 7) set.add(s.d.slice(0, 7)); });
   if (ui.parkingMonth && ui.parkingMonth !== 'all') set.add(ui.parkingMonth);
   return Array.from(set).sort().reverse();
 }
@@ -8473,49 +8629,221 @@ function fmtMonthShortTag(ym) {
   return `T${m}/${y.slice(2)}`;
 }
 
+function setParkingDateFilter(dVal) {
+  const clean = String(dVal || '').trim();
+  ui.parkingDate = /^\d{4}-\d{2}-\d{2}$/.test(clean) ? clean : '';
+  ui.pkSelectedVisitId = null;
+  if (ui.parkingDate) ui.parkingMonth = ui.parkingDate.slice(0, 7);
+  renderMore(computeAnalytics());
+}
+
+function selectParkingVisit(visitId) {
+  ui.pkSelectedVisitId = (ui.pkSelectedVisitId === visitId) ? null : visitId;
+  renderMore(computeAnalytics());
+  if (ui.pkSelectedVisitId === visitId) {
+    setTimeout(() => {
+      const inp = document.getElementById('pk-quick-fee-' + visitId);
+      if (inp) { inp.focus(); inp.select(); }
+    }, 40);
+  }
+}
+
+function prefillManualParkingFromSite(dateIso, siteName) {
+  ui.editParkId = null;
+  const det = document.getElementById('pk-manual-details');
+  if (det) det.open = true;
+  const dEl = document.getElementById('pk-date');
+  const sEl = document.getElementById('pk-site');
+  const fEl = document.getElementById('pk-fee');
+  if (dEl) dEl.value = dateIso || getTodayISO();
+  if (sEl) sEl.value = siteName || '';
+  const hint = getSmartParkingHint(siteName || '');
+  if (fEl && hint) fEl.value = hint.fee;
+  if (fEl) { fEl.focus(); fEl.select(); }
+  showToast('Đã điền sẵn cơ sở — nhập giờ vào/ra & tiền gửi xe');
+}
+
+function quickSaveParkingFromVisit(visitId) {
+  const v = state.visits.find(x => x.id === visitId);
+  if (!v) return showToast('Không tìm thấy biên bản PDF này');
+  const feeEl = document.getElementById('pk-quick-fee-' + visitId);
+  const rawFee = feeEl ? parseInt(feeEl.value, 10) : 10000;
+  if (isNaN(rawFee) || rawFee <= 0) {
+    showToast('Vui lòng nhập số tiền gửi xe hợp lệ (> 0)');
+    if (feeEl) feeEl.focus();
+    return;
+  }
+  const inStr = toParkingTime(v.i || '');
+  const outStr = toParkingTime(v.o || '');
+  const siteName = String(v.n || '').trim();
+  const dIso = v.d || ui.parkingDate || getTodayISO();
+
+  // Nếu điểm & ngày này đã có dòng gửi xe -> cập nhật lại giờ vào/ra chuẩn từ PDF và số tiền mới
+  const existingIdx = state.parking.findIndex(p => p.d === dIso && strictSiteNameMatches(siteName, p.site || '', v.a || ''));
+  if (existingIdx >= 0) {
+    const cur = state.parking[existingIdx];
+    state.parking[existingIdx] = {
+      ...cur,
+      uid: ensureParkingUid(cur),
+      d: dIso,
+      site: siteName,
+      i: inStr || cur.i || '',
+      o: outStr || cur.o || '',
+      fee: rawFee
+    };
+    showToast(`✅ Đã cập nhật gửi xe ${siteName} (${inStr}–${outStr}, ${fmtVnd(rawFee)}) → đang đẩy Sheet!`);
+  } else {
+    const nextId = Math.max(0, ...state.parking.map(p => p.id)) + 1;
+    state.parking.push({
+      id: nextId,
+      uid: genParkingUid(),
+      d: dIso,
+      site: siteName,
+      i: inStr,
+      o: outStr,
+      fee: rawFee,
+      no: ''
+    });
+    showToast(`✅ Đã lưu gửi xe ${siteName} (${inStr}–${outStr}, ${fmtVnd(rawFee)}) → đang đẩy Sheet!`);
+  }
+  ui.pkSelectedVisitId = null;
+  saveState();
+  renderMore(computeAnalytics());
+  queueWriteSync(['parking']);
+}
+
+function buildParkingDayPdfPickerHtml(dateIso) {
+  if (!dateIso) return '';
+  const dayVisits = state.visits
+    .filter(v => v.d === dateIso)
+    .sort((a, b) => getTimeSortVal(a.i, a.s === 'T') - getTimeSortVal(b.i, b.s === 'T'));
+
+  const dayDrivePdfs = getDrivePdfsForDate(dateIso);
+  const unmatchedDrivePdfs = dayDrivePdfs.filter(pf =>
+    !dayVisits.some(v => strictSiteNameMatches(pf.site, v.n, v.a))
+  );
+
+  let bodyHtml = '';
+  if (dayVisits.length) {
+    bodyHtml += dayVisits.map(v => {
+      const existingPk = state.parking.find(p => p.d === dateIso && strictSiteNameMatches(v.n, p.site || '', v.a || ''));
+      const hint = getSmartParkingHint(v.n);
+      const defFee = existingPk ? existingPk.fee : (hint ? hint.fee : 10000);
+      const isSel = ui.pkSelectedVisitId === v.id;
+      const inFmt = toParkingTime(v.i || '');
+      const outFmt = toParkingTime(v.o || '');
+      const hasPdf = _localPdfIds.has(String(v.id)) || !!resolveDrivePdfId(v) || !!getVisitPdfDriveUrl(v);
+      return `<div class="pk-visit-pick-row ${isSel ? 'selected' : ''} ${existingPk ? 'logged' : ''}">
+        <div class="pk-visit-pick-top" onclick="selectParkingVisit(${v.id})">
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:700;font-size:13px;color:var(--navy)">${esc(v.n)}</div>
+            <div class="muted" style="font-size:11.5px;margin-top:2px">
+              🕒 ${esc(inFmt || '?')} – ${esc(outFmt || '?')}${hasPdf ? ' • 📄 Đã có PDF' : ''}
+            </div>
+          </div>
+          ${existingPk
+            ? `<span class="badge b-green">✓ ${fmtVnd(existingPk.fee)}</span>`
+            : `<button type="button" class="btn btn-teal btn-sm" style="min-height:26px;padding:2px 9px;font-size:11.5px">${isSel ? 'Đang chọn' : 'Chọn'}</button>`}
+        </div>
+        ${isSel ? `
+          <div class="pk-visit-pick-actions">
+            <input type="number" id="pk-quick-fee-${v.id}" value="${defFee}" step="1000" min="0" placeholder="Số tiền (VNĐ)" onkeydown="if(event.key==='Enter'){event.preventDefault();quickSaveParkingFromVisit(${v.id});}">
+            <button type="button" class="btn btn-primary btn-sm" style="min-height:34px;white-space:nowrap" onclick="quickSaveParkingFromVisit(${v.id})">💾 ${existingPk ? 'Cập nhật Sheet' : 'Lưu lên Sheet'}</button>
+          </div>
+        ` : ''}
+      </div>`;
+    }).join('');
+  }
+
+  if (unmatchedDrivePdfs.length) {
+    bodyHtml += unmatchedDrivePdfs.map(pf => `
+      <div class="pk-visit-pick-row">
+        <div class="pk-visit-pick-top" data-d="${dateIso}" data-s="${esc(pf.site || pf.name)}" onclick="prefillManualParkingFromSite(this.dataset.d, this.dataset.s)">
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:700;font-size:13px;color:var(--navy)">${esc(pf.site || pf.name)}</div>
+            <div class="muted" style="font-size:11.5px">📄 PDF trên Drive (chưa có giờ vào/ra trong Sheet)</div>
+          </div>
+          <span class="badge b-amber">Nhập tay</span>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  if (!bodyHtml) {
+    bodyHtml = `<div class="muted" style="padding:4px 0">
+      Chưa thấy biên bản PDF nào đã đồng bộ cho ngày <strong>${fmtDate(dateIso)}</strong>.
+      <button type="button" class="btn btn-outline btn-sm" style="margin-left:6px;min-height:26px;padding:2px 8px;font-size:11px" onclick="syncFromGoogleSheets(true)">↻ Đồng bộ Sheet</button>
+    </div>`;
+  }
+
+  return `<div class="card pk-visit-pick-card" style="padding:10px 12px">
+    <div class="card-title" style="margin-bottom:8px">
+      <span>📄 Lịch đã làm &amp; PDF ngày ${fmtDate(dateIso)}</span>
+      <span class="badge b-teal">${dayVisits.length} điểm</span>
+    </div>
+    <div class="muted" style="margin:-4px 0 8px;font-size:11.5px">Chạm vào điểm đã làm → điền số tiền → bấm <strong>Lưu lên Sheet</strong> (tự lấy đúng giờ vào &amp; giờ ra theo PDF).</div>
+    ${bodyHtml}
+  </div>`;
+}
+
 function renderMore(A) {
   const curPkM = ui.parkingMonth || getTodayISO().slice(0, 7);
-  const pkInMonth = curPkM === 'all' ? state.parking : state.parking.filter(p => (p.d || '').startsWith(curPkM));
-  const pkMonthTotal = pkInMonth.reduce((a, b) => a + (Number(b.fee) || 0), 0);
+  const curPkD = ui.parkingDate || '';
+  const pkFiltered = curPkD
+    ? state.parking.filter(p => p.d === curPkD)
+    : (curPkM === 'all' ? state.parking : state.parking.filter(p => (p.d || '').startsWith(curPkM)));
+  const pkTotal = pkFiltered.reduce((a, b) => a + (Number(b.fee) || 0), 0);
+  const pkBarLabel = curPkD ? `GỬI XE ${fmtDate(curPkD)}` : `GỬI XE ${fmtMonthShortTag(curPkM)}`;
 
   let content = '';
   if (ui.moreTab === 'parking') {
     const pkMonths = getAvailableParkingMonths();
     const editP = ui.editParkId ? state.parking.find(p => p.id === ui.editParkId) : null;
-    const sortedP = [...pkInMonth].sort((a,b) => b.d.localeCompare(a.d) || b.id - a.id);
-    const defaultPkDate = editP ? editP.d : (curPkM !== 'all' && !getTodayISO().startsWith(curPkM) ? (curPkM + '-01') : getTodayISO());
+    const sortedP = [...pkFiltered].sort((a,b) => b.d.localeCompare(a.d) || b.id - a.id);
+    const defaultPkDate = editP ? editP.d : (curPkD || (curPkM !== 'all' && !getTodayISO().startsWith(curPkM) ? (curPkM + '-01') : getTodayISO()));
+    const dayPickerHtml = buildParkingDayPdfPickerHtml(curPkD);
     content = `
-      <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc tháng / năm:</span>
-        <select aria-label="Lọc gửi xe theo tháng năm" onchange="ui.parkingMonth=this.value;renderMore(computeAnalytics())" class="month-select">
-          ${pkMonths.map(m => `<option value="${m}" ${curPkM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
-          <option value="all" ${curPkM==='all'?'selected':''}>Tất cả các tháng</option>
-        </select>
+      <div class="card" style="padding:9px 12px;margin-bottom:10px">
+        <div class="dmy-filter-row">
+          <input type="date" id="pk-filter-date" aria-label="Chọn ngày gửi xe" value="${esc(curPkD)}" onchange="setParkingDateFilter(this.value)" title="Chọn ngày để hiện các điểm đã làm & PDF">
+          <select aria-label="Lọc gửi xe theo tháng năm" onchange="ui.parkingMonth=this.value;ui.parkingDate='';ui.pkSelectedVisitId=null;renderMore(computeAnalytics())" class="month-select">
+            ${pkMonths.map(m => `<option value="${m}" ${curPkM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
+            <option value="all" ${curPkM==='all'?'selected':''}>Tất cả tháng</option>
+          </select>
+          ${curPkD ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:36px;padding:0 9px;flex-shrink:0" onclick="setParkingDateFilter('')" title="Bỏ lọc ngày">✕</button>` : ''}
+        </div>
+        ${!curPkD ? `<div class="muted" style="margin-top:6px;font-size:11.5px">💡 Chọn <strong>Ngày</strong> ở ô bên trái để tự hiện các điểm đã làm &amp; gửi PDF trong ngày đó.</div>` : ''}
       </div>
+      ${dayPickerHtml}
       <div class="month-total-bar">
-        <span>GỬI XE ${fmtMonthShortTag(curPkM)}: ${pkInMonth.length} lượt</span>
-        <span>${fmtVnd(pkMonthTotal)}</span>
+        <span>${pkBarLabel}: ${pkFiltered.length} lượt</span>
+        <span>${fmtVnd(pkTotal)}</span>
       </div>
-      <div class="card">
-        <div class="card-title"><span>${editP ? 'Sửa lượt gửi xe #' + editP.id : '+ Thêm lượt gửi xe'}</span></div>
-        <div class="grid-2">
-          <div class="field"><label>Ngày</label><input type="date" id="pk-date" value="${defaultPkDate}"></div>
-          <div class="field"><label>Tiền (VNĐ)</label><input type="number" id="pk-fee" value="${editP?editP.fee:10000}" step="1000"></div>
+      <details class="card acc-card acc-tool" id="pk-manual-details" ${editP ? 'open' : ''}>
+        <summary>
+          <span>${editP ? '✏️ Sửa lượt gửi xe #' + editP.id : '+ Nhập / sửa thủ công lượt gửi xe'}</span>
+          <span class="acc-right"><span class="acc-chev">▼</span></span>
+        </summary>
+        <div class="acc-body">
+          <div class="grid-2">
+            <div class="field"><label>Ngày</label><input type="date" id="pk-date" value="${defaultPkDate}"></div>
+            <div class="field"><label>Tiền (VNĐ)</label><input type="number" id="pk-fee" value="${editP?editP.fee:10000}" step="1000"></div>
+          </div>
+          <div class="field"><label>Tên địa điểm chính xác (theo PDF)</label><input type="text" id="pk-site" value="${editP?esc(editP.site):''}" placeholder="VD: Mvillage Hồ Gươm"></div>
+          <div class="grid-2">
+            <div class="field"><label>Giờ vào (dạng HHhMM)</label><input type="text" id="pk-in" value="${editP?esc(editP.i):''}" placeholder="VD: 10h35"></div>
+            <div class="field"><label>Giờ ra (dạng HHhMM)</label><input type="text" id="pk-out" value="${editP?esc(editP.o):''}" placeholder="VD: 11h23"></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>Ghi chú</label><input type="text" id="pk-no" value="${editP?esc(editP.no):''}" placeholder="Tùy chọn..."></div>
+            <div class="field"><label>📷 Ảnh vé xe (offline)</label><input type="file" id="pk-photo" accept="image/*" capture="environment" style="padding:5px"></div>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" style="flex:1" onclick="saveParking()">${editP?'Lưu sửa':'Lưu lượt gửi xe'}</button>
+            ${editP ? `<button class="btn btn-outline" onclick="ui.editParkId=null;renderMore(computeAnalytics())">Hủy</button>` : `<button class="btn btn-outline" onclick="copyParking()">Copy bảng</button>`}
+          </div>
         </div>
-        <div class="field"><label>Tên địa điểm chính xác (theo PDF)</label><input type="text" id="pk-site" value="${editP?esc(editP.site):''}" placeholder="VD: Mvillage Hồ Gươm"></div>
-        <div class="grid-2">
-          <div class="field"><label>Giờ vào (dạng HHhMM)</label><input type="text" id="pk-in" value="${editP?esc(editP.i):''}" placeholder="VD: 10h35"></div>
-          <div class="field"><label>Giờ ra (dạng HHhMM)</label><input type="text" id="pk-out" value="${editP?esc(editP.o):''}" placeholder="VD: 11h23"></div>
-        </div>
-        <div class="grid-2">
-          <div class="field"><label>Ghi chú</label><input type="text" id="pk-no" value="${editP?esc(editP.no):''}" placeholder="Tùy chọn..."></div>
-          <div class="field"><label>📷 Ảnh vé xe (offline)</label><input type="file" id="pk-photo" accept="image/*" capture="environment" style="padding:5px"></div>
-        </div>
-        <div class="btn-row">
-          <button class="btn btn-primary" style="flex:1" onclick="saveParking()">${editP?'Lưu sửa':'Lưu lượt gửi xe'}</button>
-          ${editP ? `<button class="btn btn-outline" onclick="ui.editParkId=null;renderMore(computeAnalytics())">Hủy</button>` : `<button class="btn btn-outline" onclick="copyParking()">Copy bảng</button>`}
-        </div>
-      </div>
+      </details>
       ${sortedP.length ? sortedP.map(p => {
         const missPdf = !p.i || !p.o || (p.no && (p.no.includes('PDF') || p.no.includes('Nội bộ')));
         return `<div class="visit-item" style="${missPdf?'border-left:4px solid #D97706;background:#FFFBEB':''}">
@@ -8535,7 +8863,7 @@ function renderMore(A) {
             <button class="btn btn-danger btn-sm" onclick="deleteParking(${p.id})">Xóa</button>
           </div>
         </div>`;
-      }).join('') : `<div class="card muted">Chưa có lượt gửi xe nào trong <strong>${fmtMonthVN(curPkM)}</strong>.</div>`}
+      }).join('') : `<div class="card muted">Chưa có lượt gửi xe nào ${curPkD ? 'trong ngày <strong>' + fmtDate(curPkD) + '</strong>' : 'trong <strong>' + fmtMonthVN(curPkM) + '</strong>'}.</div>`}
       <div style="margin-top:10px">
         <button type="button" class="btn btn-teal btn-block" onclick="triggerSyncNhvFromUi('parking')">📊 Đồng bộ Gửi xe → File công ty NGUYỄN HUY VINH</button>
       </div>
@@ -8816,8 +9144,8 @@ function renderMore(A) {
 
   document.getElementById('tab-more').innerHTML = `
     <div class="subtabs three">
-      <button class="subtab ${ui.moreTab==='parking'?'active':''}" onclick="ui.moreTab='parking';renderMore(computeAnalytics())">Gửi xe (${pkInMonth.length})</button>
-      <button class="subtab ${ui.moreTab==='qr'?'active':''}" onclick="ui.moreTab='qr';renderMore(computeAnalytics());refreshQrOfflineCount()">Mã QR (${QR_ITEMS.length})</button>
+      <button class="subtab ${ui.moreTab==='parking'?'active':''}" onclick="ui.moreTab='parking';renderMore(computeAnalytics())">Gửi xe</button>
+      <button class="subtab ${ui.moreTab==='qr'?'active':''}" onclick="ui.moreTab='qr';renderMore(computeAnalytics());refreshQrOfflineCount()">Mã QR</button>
       <button class="subtab ${ui.moreTab==='report'?'active':''}" onclick="ui.moreTab='report';renderMore(computeAnalytics())">Báo cáo</button>
     </div>
     ${content}
