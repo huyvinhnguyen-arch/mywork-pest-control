@@ -2271,7 +2271,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v101</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v102</span></h1>
       </div>
       <div class="topbar-right">
         <button type="button" class="theme-btn" id="themeToggleBtn" onclick="cycleThemeMode()" title="Đổi giao diện Sáng / Tối / Tự động ca đêm">🌙</button>
@@ -3191,8 +3191,8 @@ async function openVisitPdf(visitId) {
   showToast('Điểm này chưa có file PDF — bấm 📎 Kèm PDF để gắn file');
 }
 
-const CHEM_DEFS = [{"key":"bit","name":"Bithor Dual Action Insecticide","short":"Bithor","cat":"chem","group":"Hóa chất phun","code":"BIT","unit":"ml","pack":""},{"key":"kcs","name":"Cyper Super 600EC","short":"Cyper Super","cat":"chem","group":"Hóa chất phun","code":"KCS","unit":"ml","pack":""},{"key":"pro","name":"Perado 50EC","short":"Perado","cat":"chem","group":"Hóa chất phun","code":"PRO","unit":"ml","pack":""},{"key":"mxt","name":"Maxxthor","short":"Maxxthor","cat":"chem","group":"Hóa chất phun","code":"MXT","unit":"ml","pack":""},{"key":"opc","name":"Optigard C Bait","short":"Optigard Bả gián","cat":"chem","group":"Bả gián","code":"OPC","unit":"g","pack":"tuyp30"},{"key":"adv","name":"Advion Cockroach Gel","short":"Advion Gel","cat":"chem","group":"Bả gián","code":"ADV","unit":"g","pack":"tuyp30"},{"key":"maa","name":"Maxforce Quantum","short":"Maxforce Quantum","cat":"chem","group":"Bả kiến","code":"MAA","unit":"g","pack":"tuyp30"},{"key":"rdo","name":"Rado Ruồi Xanh","short":"Rado Ruồi","cat":"chem","group":"Bả ruồi","code":"RDO","unit":"g","pack":""},{"key":"sts","name":"Storm 0.005% Block Bait (viên 20g)","short":"Storm (20g)","cat":"chem","group":"Bả chuột","code":"STS","unit":"g","pack":"vien20"},{"key":"tpc","name":"Keo Chuột Trapcoll ABS","short":"Keo Trapcoll","cat":"supply","group":"Vật tư chuột","code":"TPC","unit":"g","pack":"tuyp135"},{"key":"ras","name":"Khay Chuột Nhỏ ABS","short":"Khay Chuột Nhỏ","cat":"supply","group":"Vật tư chuột","code":"RAS","unit":"pcs","pack":""},{"key":"ral","name":"Khay Chuột Lớn ABS","short":"Khay Chuột Lớn","cat":"supply","group":"Vật tư chuột","code":"RAL","unit":"pcs","pack":""},{"key":"hoi","name":"Bẫy Gián HoiHoi","short":"Bẫy Gián HoiHoi","cat":"supply","group":"Bẫy gián","code":"HOI","unit":"pcs","pack":""},{"key":"lmc","name":"Bảng Keo Đèn Lumnia Compact","short":"Keo Lumn Compact","cat":"supply","group":"Bảng keo đèn","code":"LMC","unit":"pcs","pack":""},{"key":"dcg","name":"Bảng Keo Cento","short":"Keo Cento","cat":"supply","group":"Bảng keo đèn","code":"DCG","unit":"pcs","pack":""},{"key":"ls","name":"Bảng Keo Đèn Lumnia Slim","short":"Keo Lumn Slim","cat":"supply","group":"Bảng keo đèn","code":"LS1/LS2","unit":"pcs","pack":""}];
-const INITIAL_INVENTORY = {"bit":0,"kcs":0,"pro":0,"mxt":0,"opc":0,"adv":0,"maa":0,"rdo":0,"sts":0,"tpc":0,"ras":0,"ral":0,"hoi":0,"lmc":0,"dcg":0,"ls":0};
+const CHEM_DEFS = [{"key":"bit","name":"Bithor Dual Action Insecticide","short":"Bithor","cat":"chem","group":"Hóa chất phun","code":"BIT","unit":"ml","pack":""},{"key":"kcs","name":"Cyper Super 600EC","short":"Cyper Super","cat":"chem","group":"Hóa chất phun","code":"KCS","unit":"ml","pack":""},{"key":"pro","name":"Perado 50EC","short":"Perado","cat":"chem","group":"Hóa chất phun","code":"PRO","unit":"ml","pack":""},{"key":"mxt","name":"Maxxthor","short":"Maxxthor","cat":"chem","group":"Hóa chất phun","code":"MXT","unit":"ml","pack":""},{"key":"opc","name":"Optigard C Bait","short":"Optigard Bả gián","cat":"chem","group":"Bả gián","code":"OPC","unit":"g","pack":"tuyp30"},{"key":"adv","name":"Advion Cockroach Gel","short":"Advion Gel","cat":"chem","group":"Bả gián","code":"ADV","unit":"g","pack":"tuyp30"},{"key":"maa","name":"Maxforce Quantum","short":"Maxforce Quantum","cat":"chem","group":"Bả kiến","code":"MAA","unit":"g","pack":"tuyp30"},{"key":"rdo","name":"Rado Ruồi Xanh","short":"Rado Ruồi","cat":"chem","group":"Bả ruồi","code":"RDO","unit":"g","pack":""},{"key":"sts","name":"Storm 0.005% Block Bait (viên 20g)","short":"Storm (20g)","cat":"chem","group":"Bả chuột","code":"STS","unit":"g","pack":"vien20"},{"key":"tpc","name":"Keo Chuột Trapcoll ABS","short":"Keo Trapcoll","cat":"supply","group":"Vật tư chuột","code":"TPC","unit":"g","pack":"tuyp135"},{"key":"ras","name":"Khay Chuột Nhỏ ABS","short":"Khay Chuột Nhỏ","cat":"supply","group":"Vật tư chuột","code":"RAS","unit":"pcs","pack":""},{"key":"ral","name":"Khay Chuột Lớn ABS","short":"Khay Chuột Lớn","cat":"supply","group":"Vật tư chuột","code":"RAL","unit":"pcs","pack":""},{"key":"hoi","name":"Bẫy Gián HoiHoi","short":"Bẫy Gián HoiHoi","cat":"supply","group":"Bẫy gián","code":"HOI","unit":"pcs","pack":""},{"key":"lmc","name":"Bảng Keo Đèn Lumnia Compact","short":"Keo Lumn Compact","cat":"supply","group":"Bảng keo đèn","code":"LMC","unit":"pcs","pack":""},{"key":"dcg","name":"Bảng Keo Cento","short":"Keo Cento","cat":"supply","group":"Bảng keo đèn","code":"DCG","unit":"pcs","pack":""},{"key":"ls","name":"Bảng Keo Đèn Lumnia Slim","short":"Keo Lumn Slim","cat":"supply","group":"Bảng keo đèn","code":"LS1/LS2","unit":"pcs","pack":""},{"key":"lnd","name":"Bảng Keo Đèn Lumnia Std (304779)","short":"Keo Lumn Std","cat":"supply","group":"Bảng keo đèn","code":"LND","unit":"pcs","pack":""}];
+const INITIAL_INVENTORY = {"bit":0,"kcs":0,"pro":0,"mxt":0,"opc":0,"adv":0,"maa":0,"rdo":0,"sts":0,"tpc":0,"ras":0,"ral":0,"hoi":0,"lmc":0,"dcg":0,"ls":0,"lnd":0};
 const INITIAL_CHEM_LOTS = {};
 const INITIAL_VISITS = [];
 const INITIAL_SCHEDULES = [];
@@ -3633,7 +3633,8 @@ function findChemDefFuzzy(q) {
   const aliasMap = {
     'AVG': 'adv', 'ADVION': 'adv', 'LCP': 'lmc',
     'LS1': 'ls', 'LS2': 'ls', 'LS': 'ls', 'LS1/LS2': 'ls',
-    '305056': 'ls', '305057': 'ls', '305058': 'ls'
+    '305056': 'ls', '305057': 'ls', '305058': 'ls',
+    '304779': 'lnd', 'LUMINIA STD': 'lnd', 'LUMN STD': 'lnd', 'LUMNIA STANDARD': 'lnd'
   };
   if (aliasMap[up]) return CHEM_DEFS.find(c => c.key === aliasMap[up]) || null;
 
@@ -3714,8 +3715,8 @@ const AMBIGUOUS_CHEM_GROUPS = [
   },
   {
     re: /^(?:bang\s*keo|tam\s*keo|keo)\s*(?:den)?$|^bang\s*keo\s*den$/,
-    keys: ['lmc', 'dcg', 'ls'],
-    hint: 'Bảng keo đèn (chưa rõ Lumnia Compact LMC, Cento DCG hay Lumnia Slim LS1/LS2)'
+    keys: ['lmc', 'dcg', 'ls', 'lnd'],
+    hint: 'Bảng keo đèn (chưa rõ Lumnia Compact LMC, Cento DCG, Lumnia Slim LS1/LS2 hay Lumnia Std LND)'
   }
 ];
 
@@ -3748,7 +3749,8 @@ function resolveChemDefStrict(q) {
     'khay lon': 'ral', 'khay chuot lon': 'ral', 'khay to': 'ral', 'khay chuot to': 'ral',
     'cento': 'dcg', 'keo cento': 'dcg',
     'compact': 'lmc', 'lumnia compact': 'lmc',
-    'slim': 'ls', 'lumnia slim': 'ls'
+    'slim': 'ls', 'lumnia slim': 'ls',
+    'lumnia std': 'lnd', 'lumn std': 'lnd', 'lumnia standard': 'lnd', 'keo lumn std': 'lnd', 'keo std': 'lnd', '304779': 'lnd'
   };
   if (uniqueAliasMap[norm]) {
     const def = CHEM_DEFS.find(c => c.key === uniqueAliasMap[norm]);
@@ -3805,7 +3807,7 @@ function parseChemicalsStrict(rawObj) {
     issues.push(`"${a.input}" (SL ${a.qty}) chưa rõ là loại nào: ${(a.candidates || []).join(' / ')}`);
   });
   unknown.forEach(u => {
-    issues.push(`"${u.input}" (SL ${u.qty}) không có trong danh mục 16 hóa chất/vật tư`);
+    issues.push(`"${u.input}" (SL ${u.qty}) không có trong danh mục 17 hóa chất/vật tư`);
   });
   return {
     ok: issues.length === 0,
@@ -5359,14 +5361,14 @@ function renderOverview(A) {
         <div class="inv-col">
           <div class="inv-col-title">
             <span>Tồn Hóa chất</span>
-            <span class="badge b-blue">9</span>
+            <span class="badge b-blue">${CHEM_DEFS.filter(c => c.cat === 'chem').length}</span>
           </div>
           ${renderMiniInvList('chem')}
         </div>
         <div class="inv-col">
           <div class="inv-col-title">
             <span>Tồn Vật tư</span>
-            <span class="badge b-teal">7</span>
+            <span class="badge b-teal">${CHEM_DEFS.filter(c => c.cat === 'supply').length}</span>
           </div>
           ${renderMiniInvList('supply')}
         </div>
@@ -7243,7 +7245,7 @@ function buildCheckinHtml(A) {
         </div>
         <div id="ci-last-chem-box">${!editV && defaultName ? buildLastChemBannerHtml(defaultName) : ''}</div>
         <details id="ci-chem-details" style="margin-bottom:10px" open>
-          <summary>Chọn hóa chất &amp; vật tư đã dùng (16 loại)</summary>
+          <summary>Chọn hóa chất &amp; vật tư đã dùng (17 loại)</summary>
           <div class="grid-3" style="margin-top:8px">${chemInputsHtml}</div>
         </details>
         ${!editV ? `
@@ -7828,6 +7830,14 @@ const CHEM_PRODUCT_SPECS = {
     reg: 'Bảng keo đèn Rentokil Lumnia Slim',
     safety: 'Không hóa chất; báo KTV thay khi đầy keo hoặc đèn nhấp nháy.',
     defaultGlbs: ['./3D/ls.glb', './3D/LS.glb']
+  },
+  lnd: {
+    active: 'Tấm keo chuyên dụng cho đèn Lumnia Standard (mã 304779)',
+    target: 'Thu hút & giữ ruồi, muỗi, côn trùng bay 24/24',
+    mixing: 'Mở nắp/khay đèn Lumnia Standard, tháo tấm keo cũ, bóc giấy bảo vệ tấm keo mới lắp đúng rãnh cố định và bật đèn hoạt động 24/24.',
+    reg: 'Bảng keo đèn Rentokil Lumnia Std (304779)',
+    safety: 'Không hóa chất; báo KTV thay khi tấm keo đầy trên 70% hoặc đèn UV hỏng.',
+    defaultGlbs: ['./3D/lnd.glb', './3D/LND.glb']
   }
 };
 
@@ -7936,6 +7946,7 @@ function guessChemKeyFromGlbFilename(fname) {
   if (low.includes('compact') || /\blmc\b/.test(low)) return 'lmc';
   if (low.includes('cento') || /\bdcg\b/.test(low)) return 'dcg';
   if (low.includes('slim') || /\bls[12]?\b/.test(low)) return 'ls';
+  if (low.includes('lumnia_std') || low.includes('lumn_std') || low.includes('lumnia std') || low.includes('lumn std') || low.includes('304779') || /\blnd\b/.test(low)) return 'lnd';
   return '';
 }
 
@@ -10592,6 +10603,7 @@ async function syncFromGoogleSheets(isManual) {
       if (low.includes('lumnia compact') || low.includes('lumn compact')) return 'lmc';
       if (low.includes('cento')) return 'dcg';
       if (low.includes('lumnia slim') || low.includes('lumn slim') || /\bls[12]?\b/.test(low)) return 'ls';
+      if (low.includes('lumnia std') || low.includes('lumn std') || low.includes('lumnia standard') || low.includes('304779') || /\blnd\b/.test(low)) return 'lnd';
       return '';
     };
 
@@ -15252,7 +15264,7 @@ const AI_TOOL_DECLARATIONS = [
   },
   {
     name: 'query_inventory',
-    description: 'Tra cứu tồn kho chính xác (tổng nhập, đã dùng, tồn dư, số lô đang dùng/dự phòng, cách pha chế) của 1 hoặc toàn bộ 16 hóa chất/vật tư.',
+    description: 'Tra cứu tồn kho chính xác (tổng nhập, đã dùng, tồn dư, số lô đang dùng/dự phòng, cách pha chế) của 1 hoặc toàn bộ 17 hóa chất/vật tư.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -15814,7 +15826,7 @@ async function runAiToolCall(name, args, uiAttachments, callMeta) {
           dataSyncedAsOf: syncInfo.note,
           error: cRes.status === 'ambiguous'
             ? `Tên hóa chất "${rawChemQ}" chưa rõ là loại nào (${(cRes.candidates || []).join(' / ')}). Không thể cộng gộp bừa — hãy hỏi lại Vinh muốn tra đúng loại nào!`
-            : `Không tìm thấy mã hóa chất/vật tư "${rawChemQ}" trong danh mục 16 loại chuẩn. Hãy hỏi lại Vinh hoặc chọn đúng mã: ${(cRes.candidates || []).join(', ')}.`
+            : `Không tìm thấy mã hóa chất/vật tư "${rawChemQ}" trong danh mục 17 loại chuẩn. Hãy hỏi lại Vinh hoặc chọn đúng mã: ${(cRes.candidates || []).join(', ')}.`
         };
       }
       chemCd = cRes.def;
@@ -16609,7 +16621,7 @@ async function runAiToolCall(name, args, uiAttachments, callMeta) {
           if (cRes.status !== 'exact') {
             badItems.push(cRes.status === 'ambiguous'
               ? `"${k}" chưa rõ loại (${(cRes.candidates || []).join(' / ')})`
-              : `"${k}" không có trong danh mục 16 hóa chất/vật tư`);
+              : `"${k}" không có trong danh mục 17 hóa chất/vật tư`);
             return;
           }
           const qn = Number(val) || 0;
@@ -17180,7 +17192,7 @@ async function transcribeAudioWithGemini(audio, apiUrl) {
     'DANH SÁCH TÊN KHÁCH HÀNG QUEN THUỘC (dùng để viết đúng chính tả khi lời nói khớp rõ):',
     vocab.sitesText || '(chưa có)',
     '',
-    'DANH SÁCH 16 MÃ HÓA CHẤT & VẬT TƯ CHUẨN:',
+    'DANH SÁCH 17 MÃ HÓA CHẤT & VẬT TƯ CHUẨN:',
     vocab.chemsText,
     '',
     'QUY TẮC BẮT BUỘC:',
