@@ -9015,8 +9015,7 @@ function copyStockOrderProposal() {
     const dTag = it.rem <= 0 ? 'Đã hết/âm kho' : `Còn ~${it.daysLeft} ngày dùng`;
     lines.push(`${idx + 1}. ${it.cd.short} (${it.cd.code}): Tồn ${fmtNum(it.rem)} ${it.cd.unit} (${dTag})${sug}`);
   });
-  copyText(lines.join('
-'));
+  copyText(lines.join('\n'));
 }
 
 function openStocktakeModal() {
