@@ -61,6 +61,7 @@ html, body {
   position: relative;
   padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   box-shadow: 0 0 24px rgba(15,23,42,0.16);
+  overscroll-behavior-x: contain;
 }
 @media (max-width: 480px) {
   html, body { background: var(--bg); }
@@ -1119,6 +1120,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   gap: 7px;
   box-shadow: 0 4px 14px rgba(15, 41, 74, 0.35);
   cursor: pointer;
+  transition: width 0.22s ease, padding 0.22s ease, opacity 0.22s ease, transform 0.12s ease;
 }
 .ai-fab:active { transform: scale(0.96); }
 .ai-fab.listening {
@@ -1252,9 +1254,6 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
 }
 .theme-btn:active { opacity: 0.8; }
 .topbar-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
-.ai-fab {
-  transition: width 0.22s ease, padding 0.22s ease, opacity 0.22s ease, transform 0.12s ease;
-}
 .ai-fab .ai-fab-lbl {
   display: inline-block;
   max-width: 90px;
@@ -1859,7 +1858,6 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   border-color: #334155 !important;
 }
 /* === v98: SWIPE TAB NAVIGATION & ANTI-ACCIDENTAL-EXIT === */
-.app-shell { overscroll-behavior-x: contain; }
 .app-shell main { touch-action: pan-y; }
 .table-wrap, .chart-scroll, .chips, .viewer-3d-stage, model-viewer, pre.report-box {
   touch-action: pan-x pan-y;
@@ -1905,15 +1903,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   background: #fff;
   font-family: inherit;
 }
-.ct-card-compact {
-  padding: 9px 11px;
-}
-.ct-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
+
 .ct-site-title {
   flex: 1;
   min-width: 0;
@@ -1939,18 +1929,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   gap: 3px;
 }
 .ct-edit-mini:active { background: #E2E8F0; }
-.ct-person-compact {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 4px 7px;
-  border-radius: 7px;
-  background: #F8FAFC;
-  border: 1px solid #E2E8F0;
-  margin-top: 5px;
-  font-size: 12px;
-}
+
 .ct-person-inline {
   display: flex;
   align-items: center;
@@ -2296,6 +2275,175 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
 [data-theme="dark"] .ct-site-btn-1line { color: #F1F5F9; }
 [data-theme="dark"] .ct-p-name-1line { color: #E2E8F0; }
 
+
+/* === v107: CALENDAR GRID, GLOBAL SEARCH, MULTIMODAL AI, FORECAST & STOCKTAKE === */
+.cal-grid-card { padding: 10px 11px; margin-bottom: 10px; }
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+.cal-cell {
+  min-height: 44px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: #F8FAFC;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 2px 3px;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text);
+  position: relative;
+  transition: transform 0.08s ease, border-color 0.15s ease;
+}
+.cal-cell:active { transform: scale(0.95); }
+.cal-cell.empty { background: transparent; border-color: transparent; cursor: default; }
+.cal-cell.today { border: 2px solid #0284C7; background: #EFF6FF; }
+.cal-cell.selected { background: var(--navy); color: #fff; border-color: var(--navy); }
+.cal-cell.selected .cal-day-num { color: #fff; }
+.cal-cell.selected .cal-mini-cnt { color: #CBD5E1; }
+.cal-day-num { font-size: 12px; font-weight: 700; line-height: 1.1; }
+.cal-dots { display: flex; gap: 2.5px; align-items: center; justify-content: center; margin-top: 2px; min-height: 7px; }
+.cal-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.cal-dot.full { background: #059669; }
+.cal-dot.split { background: #4F46E5; }
+.cal-dot.weekend { background: #EA580C; }
+.cal-dot.rest { background: #94A3B8; }
+.cal-dot.ot { background: #F59E0B; box-shadow: 0 0 0 1px #78350F; }
+.cal-mini-cnt { font-size: 9px; font-weight: 700; color: var(--muted); line-height: 1; }
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--border);
+}
+.cal-legend span { display: inline-flex; align-items: center; gap: 4px; }
+
+.gs-group-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--steel);
+  margin: 10px 0 5px;
+  letter-spacing: 0.3px;
+}
+.gs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #F8FAFC;
+  margin-bottom: 5px;
+  font-size: 12.5px;
+}
+.ai-img-attach-btn {
+  min-width: 40px;
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: var(--navy);
+  font-size: 17px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.ai-img-attach-btn.has-img {
+  background: #ECFDF5;
+  border-color: #10B981;
+}
+.ai-img-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  margin-bottom: 7px;
+  font-size: 12px;
+}
+.ai-img-preview-bar img {
+  width: 42px;
+  height: 42px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid #CBD5E1;
+  flex-shrink: 0;
+}
+.ai-msg-img {
+  display: block;
+  max-width: 100%;
+  max-height: 170px;
+  border-radius: 8px;
+  margin-bottom: 5px;
+  object-fit: cover;
+  border: 1px solid rgba(255,255,255,0.25);
+}
+.burn-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.burn-pill.crit { background: var(--red-bg); color: var(--red-tx); }
+.burn-pill.warn { background: var(--amber-bg); color: var(--amber-tx); }
+.burn-pill.ok { background: var(--green-bg); color: var(--green-tx); }
+.st-row {
+  display: grid;
+  grid-template-columns: 1fr 78px 66px;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--border);
+  font-size: 12px;
+}
+.st-row:last-child { border-bottom: none; }
+.st-row input {
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 6px;
+  border: 1px solid #94A3B8;
+  border-radius: 7px;
+  text-align: right;
+  font-weight: 700;
+  font-size: 12.5px;
+  font-family: inherit;
+}
+[data-theme="dark"] .cal-cell { background: #0F1A2C; border-color: #243249; color: #E2E8F0; }
+[data-theme="dark"] .cal-cell.today { background: #132544; border-color: #38BDF8; }
+[data-theme="dark"] .cal-cell.selected { background: #0284C7; border-color: #38BDF8; color: #fff; }
+[data-theme="dark"] .gs-row { background: #0F1A2C; border-color: #243249; }
+[data-theme="dark"] .ai-img-attach-btn { background: #131F33; border-color: #334155; color: #E2E8F0; }
+[data-theme="dark"] .ai-img-attach-btn.has-img { background: #064E3B; border-color: #10B981; }
+[data-theme="dark"] .ai-img-preview-bar { background: #132544; border-color: #1D4ED8; color: #BFDBFE; }
+[data-theme="dark"] .st-row input { background: #0B1220 !important; color: #F1F5F9 !important; border-color: #334155 !important; }
+
 </style>
 <script>try{var _tm=localStorage.getItem('rentokil_vinh_theme_mode_v1')||'auto';var _hr=new Date().getHours();if(_tm==='dark'||(_tm==='auto'&&(_hr>=19||_hr<6)))document.documentElement.setAttribute('data-theme','dark');}catch(_e){}</script>
 </head>
@@ -2304,9 +2452,10 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v105</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v107</span></h1>
       </div>
       <div class="topbar-right">
+        <button type="button" class="theme-btn" onclick="openGlobalSearchModal()" title="Tìm kiếm toàn năng (Khách hàng, Liên hệ, PDF, Khuyến nghị, QR)" aria-label="Tìm kiếm nhanh">🔍</button>
         <button type="button" class="theme-btn" id="themeToggleBtn" onclick="cycleThemeMode()" title="Đổi giao diện Sáng / Tối / Tự động ca đêm">🌙</button>
         <button type="button" class="status-pill sync-pill" id="headerPill" onclick="onHeaderSyncPillClick()" title="Bấm để đồng bộ Google Sheets">↻ Đồng bộ</button>
       </div>
@@ -2648,6 +2797,10 @@ const OUTBOX_KEY = 'rentokil_vinh_outbox_v1';
 const INV_PATCH_KEY = 'rentokil_vinh_inv_patch_v1';
 const SCHED_PATCH_KEY = 'rentokil_vinh_sched_patch_v1';
 const VISIT_DEL_KEY = 'rentokil_vinh_deleted_visits_v1';
+const VISIT_PATCH_KEY = 'rentokil_vinh_visit_patch_v1';
+const PARKING_PATCH_KEY = 'rentokil_vinh_parking_patch_v1';
+const PDF_CACHE_KEY = 'rentokil_vinh_pdf_cache_v1';
+const DATA_REV_KEY = 'rentokil_vinh_data_rev_v1';
 const LAST_SYNC_META_KEY = 'rentokil_vinh_last_sync_meta_v1';
 const SCHED_TIMER_KEY = 'rentokil_vinh_sched_timer_v1';
 
@@ -2959,6 +3112,32 @@ function buildDriveFileViewUrl(fileId) {
   return fileId ? ('https://drive.google.com/file/d/' + encodeURIComponent(fileId) + '/view?usp=drivesdk') : '';
 }
 
+let _drivePdfCacheMem = null;
+function loadDrivePdfCache() {
+  if (_drivePdfCacheMem) return _drivePdfCacheMem;
+  try {
+    const raw = localStorage.getItem(PDF_CACHE_KEY);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === 'object') {
+        _drivePdfCacheMem = {
+          map: (obj.map && typeof obj.map === 'object') ? obj.map : {},
+          list: Array.isArray(obj.list) ? obj.list : []
+        };
+        return _drivePdfCacheMem;
+      }
+    }
+  } catch (e) {}
+  _drivePdfCacheMem = { map: {}, list: [] };
+  return _drivePdfCacheMem;
+}
+function saveDrivePdfCache(map, list) {
+  _drivePdfCacheMem = { map: map || {}, list: Array.isArray(list) ? list : [] };
+  try { localStorage.setItem(PDF_CACHE_KEY, JSON.stringify(_drivePdfCacheMem)); } catch (e) {}
+}
+function getDrivePdfMap() { return loadDrivePdfCache().map; }
+function getDrivePdfList() { return loadDrivePdfCache().list; }
+
 function indexDrivePdfFiles(filesArr) {
   const map = {};
   const list = [];
@@ -2968,8 +3147,7 @@ function indexDrivePdfFiles(filesArr) {
     map[norm] = it.id;
     list.push({ id: it.id, name: it.name, norm });
   });
-  state.drivePdfMap = map;
-  state.drivePdfList = list;
+  saveDrivePdfCache(map, list);
 }
 
 function resolveDrivePdfId(v) {
@@ -2985,7 +3163,7 @@ function resolveDrivePdfId(v) {
   const legKey = normSearch(getLegacyStdPdfName(v));
   const fnKey = normSearch(fnRaw);
 
-  const liveMap = (state && state.drivePdfMap && typeof state.drivePdfMap === 'object') ? state.drivePdfMap : null;
+  const liveMap = getDrivePdfMap();
   if (liveMap) {
     if (stdKey && liveMap[stdKey]) return liveMap[stdKey];
     if (v.s === 'T' && stdNightKey && liveMap[stdNightKey]) return liveMap[stdNightKey];
@@ -3025,7 +3203,7 @@ function getVisitPdfDriveUrl(v) {
   const fid = resolveDrivePdfId(v);
   if (fid) return fid.startsWith('http') ? fid : buildDriveFileViewUrl(fid);
   // Chỉ dùng link dự phòng khi thực sự có tên file .pdf mà chưa tải danh sách Drive
-  if (fnRaw && fnRaw.toLowerCase().endsWith('.pdf') && (!state.drivePdfMap || !Object.keys(state.drivePdfMap).length)) {
+  if (fnRaw && fnRaw.toLowerCase().endsWith('.pdf') && !Object.keys(getDrivePdfMap()).length) {
     const stdNoExt = getStdPdfName(v).replace(/\.pdf$/i, '').trim();
     if (stdNoExt) return 'https://drive.google.com/drive/search?q=' + encodeURIComponent(stdNoExt);
   }
@@ -3045,7 +3223,6 @@ async function syncDrivePdfMapViaExec(force) {
     try { j = JSON.parse(txt); } catch (_) {}
     if (j && j.ok && Array.isArray(j.files) && j.files.length) {
       indexDrivePdfFiles(j.files);
-      saveState();
       if (!isUserEditingForm()) renderCurrent(true);
       return true;
     }
@@ -3315,6 +3492,7 @@ let ui = {
   prefillVisit: null,
   schedFilter: 'all',
   schedDateFilter: '',
+  schedViewMode: 'list',
   openSchedDays: {},
   schedDesc: true,
   ciSearch: '',
@@ -3325,6 +3503,7 @@ let ui = {
   ciFormOpen: false,
   editVisitId: null,
   chemFilter: 'all',
+  chemMonth: getTodayISO().slice(0, 7),
   recFilter: 'all',
   recSearch: '',
   recVenues: [],
@@ -3416,6 +3595,16 @@ function loadState() {
           }
           return al;
         });
+        if (parsed.drivePdfMap || parsed.drivePdfList) {
+          try {
+            const curPdf = loadDrivePdfCache();
+            if (!curPdf.list.length && (Array.isArray(parsed.drivePdfList) || (parsed.drivePdfMap && Object.keys(parsed.drivePdfMap).length))) {
+              saveDrivePdfCache(parsed.drivePdfMap || {}, Array.isArray(parsed.drivePdfList) ? parsed.drivePdfList : []);
+            }
+          } catch (_) {}
+          delete parsed.drivePdfMap;
+          delete parsed.drivePdfList;
+        }
         return {
           ...def,
           ...parsed,
@@ -3457,6 +3646,10 @@ function saveState() {
   try {
     state._recsSeeded = true;
     state._contactsSeeded = true;
+    if (state.drivePdfMap || state.drivePdfList) {
+      delete state.drivePdfMap;
+      delete state.drivePdfList;
+    }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (e) {
     showToast('Không thể lưu vào trình duyệt (hết dung lượng?)');
@@ -4302,6 +4495,143 @@ function renderCurrent(preserveScroll) {
   if (savedY !== null && Math.abs((window.scrollY || 0) - savedY) > 4) {
     window.scrollTo({ top: savedY, behavior: 'instant' });
   }
+}
+
+// ==================================================================
+// v107: TÌM KIẾM TOÀN NĂNG 1 CHẠM (KHÁCH HÀNG • LIÊN HỆ • PDF • KHUYẾN NGHỊ • QR)
+// ==================================================================
+let _globalSearchQuery = '';
+let _globalSearchTimer = null;
+
+function openGlobalSearchModal(presetQ) {
+  if (typeof presetQ === 'string') _globalSearchQuery = presetQ;
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px">
+      <h3 style="margin:0;color:var(--navy);font-size:15px">🔍 Tìm kiếm nhanh toàn app</h3>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="field" style="margin-bottom:8px">
+      <input type="search" id="global-search-input" value="${esc(_globalSearchQuery)}" placeholder="Gõ tên cơ sở, SĐT, ngày, khuyến nghị hoặc mã QR..." oninput="onGlobalSearchInput(this.value)" autocomplete="off">
+    </div>
+    <div id="global-search-results" style="max-height:58vh;overflow-y:auto">${buildGlobalSearchResultsHtml(_globalSearchQuery)}</div>
+  `);
+  setTimeout(() => {
+    const inp = document.getElementById('global-search-input');
+    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+  }, 60);
+}
+
+function onGlobalSearchInput(val) {
+  _globalSearchQuery = String(val || '');
+  clearTimeout(_globalSearchTimer);
+  _globalSearchTimer = setTimeout(() => {
+    const box = document.getElementById('global-search-results');
+    if (box) box.innerHTML = buildGlobalSearchResultsHtml(_globalSearchQuery);
+  }, 110);
+}
+
+function buildGlobalSearchResultsHtml(rawQ) {
+  const q = normSearch(String(rawQ || '').trim());
+  if (!q || q.length < 2) {
+    const todayIso = getTodayISO();
+    const todayS = state.schedules.find(x => x.d === todayIso);
+    const todayLocs = todayS ? splitLocations(todayS.dt).concat(splitLocations(todayS.nt)).map(cleanSchedSiteName).filter(Boolean).slice(0, 6) : [];
+    return `
+      <div class="muted" style="margin-bottom:8px">Gõ tối thiểu <strong>2 ký tự</strong> để tìm tức thì trên cả Khách hàng, SĐT, Biên bản PDF, Khuyến nghị và Mã QR.</div>
+      ${todayLocs.length ? `
+        <div class="gs-group-title">⚡ Điểm làm việc hôm nay</div>
+        <div class="chips" style="flex-wrap:wrap;overflow:visible">
+          ${todayLocs.map(n => `<button type="button" class="chip" data-n="${esc(n)}" onclick="openCustomerProfileModal(this.dataset.n)">${esc(n)}</button>`).join('')}
+        </div>
+      ` : ''}
+    `;
+  }
+
+  const out = [];
+  const isAndDirect = /Android/i.test(navigator.userAgent || '') && !isAndroidWebView();
+
+  // 1. Khách hàng & Liên hệ
+  const knownMap = getKnownCustomers();
+  const seenCust = new Set();
+  const custHits = [];
+  const addCustHit = (name, addr, rec) => {
+    const k = normSearch(name);
+    if (!k || seenCust.has(k)) return;
+    const ppl = getContactPeople(rec);
+    const hay = normSearch([name, addr || '', ppl.map(p => (p.name || '') + ' ' + (p.phone || '')).join(' '), (rec && rec.note) || ''].join(' '));
+    if (!hay.includes(q)) return;
+    seenCust.add(k);
+    custHits.push({ name, addr: (rec && rec.addr) || addr || '', ppl });
+  };
+  Object.values(state.contacts || {}).forEach(c => { if (c && c.name) addCustHit(c.name, c.addr, c); });
+  Object.entries(knownMap).forEach(([n, a]) => addCustHit(n, a, findContactRecord(n)));
+
+  if (custHits.length) {
+    out.push(`<div class="gs-group-title">👤 Khách hàng &amp; Liên hệ (${custHits.length})</div>` +
+      custHits.slice(0, 6).map(c => {
+        const firstPh = c.ppl.find(p => p.phone);
+        const mapUrl = buildGoogleMapsUrl(c.addr, c.name);
+        return `<div class="gs-row">
+          <div style="flex:1;min-width:0">
+            <button type="button" class="cust-link-btn" style="font-size:13px" data-cn="${esc(c.name)}" onclick="openCustomerProfileModal(this.dataset.cn)">${esc(c.name)}</button>
+            ${firstPh ? `<div class="muted" style="font-size:11px">${esc(firstPh.name || 'Liên hệ')}: ${esc(firstPh.phone)}${c.ppl.length > 1 ? ` (+${c.ppl.length - 1})` : ''}</div>` : (c.addr ? `<div class="muted" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(c.addr)}</div>` : '')}
+          </div>
+          <div style="display:flex;gap:4px;flex-shrink:0">
+            ${firstPh ? `<a class="loc-call-btn" href="tel:${esc(firstPh.phone.replace(/[^\d+]/g, ''))}">📞</a>` : ''}
+            ${mapUrl ? `<a class="loc-map-btn" data-native-map="${isAndDirect ? '1' : '0'}" href="${esc(getDirectMapHref(mapUrl))}" ${isAndDirect ? '' : 'onclick="return openMapSmart(this.href)"'}>📍</a>` : ''}
+            <button type="button" class="btn btn-outline btn-sm" style="min-height:26px;padding:1px 7px;font-size:11px" data-cn="${esc(c.name)}" onclick="openCustomerProfileModal(this.dataset.cn)">Hồ sơ</button>
+          </div>
+        </div>`;
+      }).join(''));
+  }
+
+  // 2. Biên bản PDF
+  const visitHits = state.visits
+    .filter(v => matchVisitQuery(v, rawQ))
+    .sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')) || (Number(b.id) - Number(a.id)));
+  if (visitHits.length) {
+    out.push(`<div class="gs-group-title">📄 Biên bản &amp; PDF (${visitHits.length})</div>` +
+      visitHits.slice(0, 6).map(v => {
+        const hasPdf = _localPdfIds.has(String(v.id)) || !!getVisitPdfDriveUrl(v);
+        return `<div class="gs-row">
+          <div style="flex:1;min-width:0">
+            <div style="font-weight:700;color:var(--navy);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(v.n)}</div>
+            <div class="muted" style="font-size:11px">${fmtDate(v.d)} • ${v.i || '?'}–${v.o || '?'} (${v._mins || calcMinutes(v.i, v.o)}p)</div>
+          </div>
+          ${hasPdf
+            ? `<button type="button" class="btn btn-teal btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="openVisitPdf(${v.id})">📄 PDF</button>`
+            : `<button type="button" class="btn btn-outline btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="closeModal();startEditVisit(${v.id})">Xem</button>`}
+        </div>`;
+      }).join(''));
+  }
+
+  // 3. Khuyến nghị
+  const recHits = (state.recs || []).filter(r => normSearch([r.cat, r.t, r.ds, r.site].join(' ')).includes(q));
+  if (recHits.length) {
+    out.push(`<div class="gs-group-title">📝 Khuyến nghị (${recHits.length})</div>` +
+      recHits.slice(0, 5).map(r => `<div class="gs-row">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;color:var(--navy);font-size:12px"><span class="badge b-blue" style="font-size:9.5px;padding:1px 5px;margin-right:4px">${esc(r.cat)}</span>${esc(r.t)}</div>
+          <div class="muted" style="font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.ds)}</div>
+        </div>
+        <button type="button" class="btn btn-teal btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="copyRec(${r.id})">📋 Copy</button>
+      </div>`).join(''));
+  }
+
+  // 4. Mã QR
+  const qrHits = (QR_ITEMS || []).filter(it => normSearch((it.label || '') + ' ' + (it.file || '')).includes(q));
+  if (qrHits.length) {
+    out.push(`<div class="gs-group-title">📱 Mã QR (${qrHits.length})</div>` +
+      qrHits.slice(0, 5).map(it => {
+        const idx = QR_ITEMS.indexOf(it);
+        return `<div class="gs-row">
+          <div style="flex:1;min-width:0;font-weight:700;color:var(--navy)">${esc(it.label || it.file)}</div>
+          <button type="button" class="btn btn-primary btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="openQrImage(${idx})">Xem QR</button>
+        </div>`;
+      }).join(''));
+  }
+
+  return out.length ? out.join('') : `<div class="muted" style="text-align:center;padding:18px 0">Không tìm thấy kết quả nào cho "<strong>${esc(rawQ)}</strong>".</div>`;
 }
 
 // ------------------------------------------------------------------
@@ -5197,6 +5527,102 @@ function openMonthCloseModal(ym) {
   `);
 }
 
+function openEndOfDayModal(dateIso) {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(dateIso || '') ? dateIso : getTodayISO();
+  const A = computeAnalytics();
+  const rec = computeDayReconcileDetail(d, A);
+  const dayPks = state.parking.filter(p => p.d === d);
+  const dayPkSum = dayPks.reduce((s, p) => s + (Number(p.fee) || 0), 0);
+
+  // Tìm các điểm đã làm hôm nay có tiền lệ gửi xe nhưng chưa ghi vé hôm nay
+  const missingPks = [];
+  (rec.matched || []).forEach(m => {
+    const v = m.visit;
+    const siteName = v ? v.n : m.site;
+    const alreadyPk = dayPks.some(p => strictSiteNameMatches(siteName, p.site || '', v ? v.a : ''));
+    if (alreadyPk) return;
+    const hint = getSmartParkingHint(siteName);
+    if (hint) {
+      missingPks.push({
+        site: siteName,
+        inTime: v ? v.i : '',
+        outTime: v ? v.o : '',
+        fee: hint.fee,
+        count: hint.count
+      });
+    }
+  });
+
+  const pendingOut = loadOutbox().length;
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 style="margin:0;color:var(--navy)">✅ Chốt nhanh cuối ngày (${fmtDate(d)})</h3>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+    </div>
+
+    <div class="cust-kpi-row">
+      <div class="cust-kpi-box">
+        <div class="cust-kpi-num">${rec.matched.length}/${rec.totalScheduled || rec.totalVisits}</div>
+        <div class="cust-kpi-lbl">Đã có PDF/BB</div>
+      </div>
+      <div class="cust-kpi-box">
+        <div class="cust-kpi-num">${fmtNum(rec.validHrs, 2)}h</div>
+        <div class="cust-kpi-lbl">${esc(rec.st55.label)}</div>
+      </div>
+      <div class="cust-kpi-box">
+        <div class="cust-kpi-num">${fmtVnd(dayPkSum)}</div>
+        <div class="cust-kpi-lbl">${dayPks.length} lượt gửi xe</div>
+      </div>
+    </div>
+
+    ${rec.missing.length ? `
+      <div class="rec-day-box" style="border-left:4px solid #DC2626">
+        <div style="font-weight:700;font-size:12px;color:#991B1B;margin-bottom:5px">⚠️ Còn ${rec.missing.length} điểm trong lịch chưa có biên bản PDF:</div>
+        ${rec.missing.map(m => `<div class="rec-day-item">
+          <div style="flex:1;min-width:0"><strong>${esc(m.site)}</strong> <span class="muted">(${m.shift==='T'?'Ca tối':'Ca ngày'})</span></div>
+          <button type="button" class="btn btn-primary btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" data-d="${d}" data-s="${esc(m.site)}" data-sh="${m.shift}" onclick="closeModal();openCheckinPrefilled({d:this.dataset.d,s:this.dataset.sh,name:this.dataset.s,applyLastChem:true})">+ Check-in</button>
+        </div>`).join('')}
+      </div>
+    ` : `<div class="smart-pk-hint" style="margin-bottom:10px">✓ Đã đủ biên bản cho toàn bộ điểm hôm nay!</div>`}
+
+    ${missingPks.length ? `
+      <div class="rec-day-box" style="border-left:4px solid #D97706">
+        <div style="font-weight:700;font-size:12px;color:#92400E;margin-bottom:5px">🛵 Gợi ý vé gửi xe chưa ghi (${missingPks.length} điểm hay mất vé):</div>
+        ${missingPks.map(mp => `<div class="rec-day-item">
+          <div style="flex:1;min-width:0"><strong>${esc(mp.site)}</strong> <span class="muted">(${mp.inTime||'?'}${mp.outTime?'–'+mp.outTime:''} • thường ${fmtVnd(mp.fee)})</span></div>
+          <button type="button" class="btn btn-teal btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" data-d="${d}" data-s="${esc(mp.site)}" data-i="${esc(mp.inTime)}" data-o="${esc(mp.outTime)}" data-f="${mp.fee}" onclick="quickAddParkingFromReconcile(this.dataset.d,this.dataset.s,this.dataset.i,this.dataset.o,Number(this.dataset.f));openEndOfDayModal('${d}')">+ Ghi ${fmtVnd(mp.fee)}</button>
+        </div>`).join('')}
+      </div>
+    ` : ''}
+
+    <div class="muted" style="margin-bottom:10px">
+      ${pendingOut ? `⏳ Đang có <strong>${pendingOut} mục</strong> chờ đẩy lên Google Sheets.` : '☁️ Dữ liệu trên máy đã khớp hàng đợi đồng bộ.'}
+    </div>
+    <div class="btn-row" style="margin-bottom:8px">
+      <button type="button" class="btn btn-teal btn-block" onclick="runEndOfDayFullSync('${d}')">☁️ Đồng bộ Master Sheet &amp; File NHV ngay</button>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-outline btn-sm" style="flex:1" onclick="copyText(buildDailyReportText('${d}', computeAnalytics()))">📋 Copy báo cáo ngày</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">Đóng</button>
+    </div>
+  `);
+}
+
+async function runEndOfDayFullSync(dateIso) {
+  if (!navigator.onLine) return showToast('Đang mất mạng — dữ liệu đã lưu offline, mở lại khi có mạng');
+  showToast('Đang đồng bộ cuối ngày lên Master Sheet & File NHV...');
+  try {
+    if (loadOutbox().length) await flushWriteQueue(false);
+    await syncFromGoogleSheets(false);
+    const nhvRes = await syncNhvViaExec('all', dateIso || getTodayISO());
+    closeModal();
+    if (nhvRes && nhvRes.ok) showToast('✅ Chốt cuối ngày xong! ' + (nhvRes.message || 'Đã đồng bộ Master + NHV.'));
+    else showToast('✅ Đã đồng bộ Master Sheet!' + (nhvRes && nhvRes.error ? ' (' + nhvRes.error + ')' : ''));
+  } catch (e) {
+    showToast('⚠️ Lỗi đồng bộ cuối ngày: ' + (e.message || e));
+  }
+}
+
 function exportMonthCloseBundle(ym) {
   const prevM = ui.reportMonth;
   ui.reportMonth = ym;
@@ -5383,7 +5809,10 @@ function renderOverview(A) {
     <div class="card today-card">
       <div class="card-title">
         <span>Hôm nay đi điểm nào</span>
-        <span class="badge ${shiftBadgeClass(todayObj.type)}">${esc(todayObj.type)}</span>
+        <div style="display:flex;align-items:center;gap:5px">
+          <button type="button" class="route-opt-btn" onclick="openEndOfDayModal()" title="Kiểm tra PDF thiếu, gửi xe thiếu & đồng bộ cuối ngày">✅ Chốt ngày</button>
+          <span class="badge ${shiftBadgeClass(todayObj.type)}">${esc(todayObj.type)}</span>
+        </div>
       </div>
       ${routeSubHtml}
       ${todayStopsHtml}
@@ -5907,26 +6336,6 @@ function extractFixedHour(rawSite) {
   const min = m[2] ? parseInt(m[2], 10) : 0;
   if (h < 6) h += 24;
   return h * 60 + min;
-}
-
-function optimizeRouteItems(locs, startCoord, endCoord) {
-  const items = locs.map((raw, idx) => {
-    const addr = findSiteAddressFromPdf(raw);
-    const coord = estimateSiteCoord(raw, addr);
-    const q = buildMapQuery(addr, raw);
-    const fixedTime = extractFixedHour(raw);
-    return { raw, idx, addr, coord, q, fixedTime };
-  });
-  if (items.length <= 1) return items;
-
-  const withCoord = items.filter(x => x.coord);
-  const noCoord = items.filter(x => !x.coord);
-  if (withCoord.length <= 1) return items;
-
-  const home = getHomeCfg();
-  const origin = startCoord || home.coord;
-  const ordered = solveShortestOrder(withCoord, origin, endCoord || null);
-  return ordered.concat(noCoord);
 }
 
 function buildClassicMultiMapsUrl(originQ, stopsArr, destQ) {
@@ -6708,21 +7117,101 @@ function buildScheduleHtml(A) {
     </div>`;
   }).join('');
 
+  const isCalView = ui.schedViewMode === 'calendar';
+  const calGridHtml = isCalView ? buildScheduleMonthGridHtml(A, curM) : '';
+
   return `
     <div class="card" style="padding:10px 12px">
-      <div class="btn-row" style="justify-content:space-between">
-        <button class="btn btn-primary btn-sm" onclick="openShiftCalcModal()">Chia giờ ca 8h (6h+2h)</button>
-        <div style="display:flex;gap:6px">
-          <button class="btn btn-outline btn-sm" onclick="ui.schedDesc=!ui.schedDesc;renderWork(computeAnalytics())">${ui.schedDesc?'↓ Mới nhất':'↑ Cũ nhất'}</button>
-          <button class="btn btn-teal btn-sm" onclick="openAddDayModal()">+ Thêm ngày</button>
+      <div class="btn-row" style="justify-content:space-between;align-items:center">
+        <div style="display:flex;gap:5px">
+          <button type="button" class="btn ${!isCalView ? 'btn-navy' : 'btn-outline'} btn-sm" onclick="ui.schedViewMode='list';renderWork(computeAnalytics())">📋 Danh sách</button>
+          <button type="button" class="btn ${isCalView ? 'btn-navy' : 'btn-outline'} btn-sm" onclick="ui.schedViewMode='calendar';renderWork(computeAnalytics())">📅 Lịch tháng</button>
+        </div>
+        <div style="display:flex;gap:5px">
+          <button class="btn btn-outline btn-sm" onclick="openShiftCalcModal()" title="Tính chia giờ ca 8 tiếng">⏱ 8h</button>
+          ${!isCalView ? `<button class="btn btn-outline btn-sm" onclick="ui.schedDesc=!ui.schedDesc;renderWork(computeAnalytics())">${ui.schedDesc?'↓':'↑'}</button>` : ''}
+          <button class="btn btn-teal btn-sm" onclick="openAddDayModal()">+ Ngày</button>
         </div>
       </div>
     </div>
-    <div class="chips">
+    ${calGridHtml}
+    ${!isCalView ? `<div class="chips">
       ${filters.map(([k, lbl]) => `<button class="chip ${ui.schedFilter===k?'active':''}" onclick="ui.schedFilter='${k}';renderWork(computeAnalytics())">${lbl}</button>`).join('')}
-    </div>
+    </div>` : ''}
     ${cardsHtml || '<div class="card muted">Không có ngày nào khớp bộ lọc.</div>'}
   `;
+}
+
+function buildScheduleMonthGridHtml(A, curM) {
+  const ym = (curM && /^\d{4}-\d{2}$/.test(curM)) ? curM : getTodayISO().slice(0, 7);
+  const [yStr, mStr] = ym.split('-');
+  const year = parseInt(yStr, 10), month = parseInt(mStr, 10);
+  const firstDow = new Date(year, month - 1, 1).getDay(); // 0=CN..6=T7
+  const padStart = firstDow === 0 ? 6 : (firstDow - 1); // T2=0 .. CN=6
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const todayIso = getTodayISO();
+
+  const dayMap = {};
+  (A.daySummaries || []).forEach(x => { if (x && x.d) dayMap[x.d] = x; });
+
+  const cells = [];
+  for (let i = 0; i < padStart; i++) {
+    cells.push('<div class="cal-cell empty"></div>');
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${yStr}-${mStr}-${String(d).padStart(2, '0')}`;
+    const info = dayMap[iso];
+    const isToday = iso === todayIso;
+    const isSel = ui.schedDateFilter === iso;
+    let dotHtml = '';
+    let cntTxt = '';
+    if (info) {
+      let mainDot = 'rest';
+      if (info.type === 'Lịch ngày (Full ngày)') mainDot = 'full';
+      else if (info.type === 'Sáng đêm' || info.type === 'Chiều đêm') mainDot = 'split';
+      else if (info.type === 'Cuối tuần (T7/CN)') mainDot = 'weekend';
+      const hasOt = info.otStatus === 'CÓ - Tăng ca tối';
+      dotHtml = `<span class="cal-dot ${mainDot}"></span>${hasOt ? '<span class="cal-dot ot" title="Tăng ca tối"></span>' : ''}`;
+      const schedPts = splitLocations(info.dt).length + splitLocations(info.nt).length;
+      const showCnt = info.totalCount || schedPts;
+      if (showCnt > 0) cntTxt = `${showCnt}đ`;
+    }
+    cells.push(`<button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSel ? 'selected' : ''}" onclick="onCalGridDayClick('${iso}')">
+      <span class="cal-day-num">${d}</span>
+      <span class="cal-dots">${dotHtml}</span>
+      <span class="cal-mini-cnt">${cntTxt}</span>
+    </button>`);
+  }
+
+  return `
+    <div class="card cal-grid-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
+        <strong style="font-size:13px;color:var(--navy)">📅 Lịch ${fmtMonthVN(ym)}</strong>
+        ${ui.schedDateFilter ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:24px;padding:1px 8px;font-size:11px" onclick="setSchedDateFilter('')">Xem cả tháng</button>` : '<span class="muted" style="font-size:11px">Chạm ô ngày để lọc</span>'}
+      </div>
+      <div class="cal-weekdays"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
+      <div class="cal-grid">${cells.join('')}</div>
+      <div class="cal-legend">
+        <span><i class="cal-dot full"></i>Full ngày</span>
+        <span><i class="cal-dot split"></i>Sáng/Chiều đêm</span>
+        <span><i class="cal-dot ot"></i>Tăng ca tối</span>
+        <span><i class="cal-dot weekend"></i>Cuối tuần</span>
+        <span><i class="cal-dot rest"></i>Nghỉ</span>
+      </div>
+    </div>
+  `;
+}
+
+function onCalGridDayClick(iso) {
+  if (ui.schedDateFilter === iso) {
+    setSchedDateFilter('');
+  } else {
+    ui.schedDateFilter = iso;
+    ui.workMonth = iso.slice(0, 7);
+    if (!ui.openSchedDays) ui.openSchedDays = {};
+    ui.openSchedDays[iso] = true;
+    renderWork(computeAnalytics());
+  }
 }
 
 function toggleSchedCard(d) {
@@ -7043,7 +7532,7 @@ function parseDrivePdfFilenameMeta(fileName) {
 }
 
 function getDrivePdfsForDate(dateIso) {
-  const list = (state && Array.isArray(state.drivePdfList)) ? state.drivePdfList : [];
+  const list = getDrivePdfList();
   if (!dateIso || !list.length) return [];
   const out = [];
   list.forEach(f => {
@@ -7059,7 +7548,7 @@ function getDrivePdfsForDate(dateIso) {
 function getDrivePdfsForSite(rawSite) {
   const cn = cleanSchedSiteName(rawSite || '') || String(rawSite || '').trim();
   if (!cn) return [];
-  const list = (state && Array.isArray(state.drivePdfList)) ? state.drivePdfList : [];
+  const list = getDrivePdfList();
   const out = [];
   list.forEach(f => {
     if (!f || !f.id || !f.name) return;
@@ -7278,6 +7767,82 @@ function setCiDateFilter(dVal) {
   renderWork(computeAnalytics());
 }
 
+let _pdfSearchDebounce = null;
+function onPdfSearchInput(val) {
+  ui.ciSearch = String(val || '');
+  clearTimeout(_pdfSearchDebounce);
+  _pdfSearchDebounce = setTimeout(() => {
+    const box = document.getElementById('ci-results');
+    if (box) box.innerHTML = buildCheckinListHtml(computeAnalytics());
+  }, 130);
+}
+
+let _weekPdfDlCancel = false;
+async function downloadWeekPdfsOffline() {
+  const cfg = loadSheetsCfg();
+  const execUrl = normWriteUrl(cfg.writeUrl);
+  if (!execUrl) { openSheetsConfigModal(); return showToast('Chưa gắn link Apps Script (/exec)'); }
+  if (!navigator.onLine) return showToast('Cần có Wi-Fi/4G để tải sẵn PDF về máy');
+
+  _weekPdfDlCancel = false;
+  if (!Object.keys(getDrivePdfMap()).length) {
+    showToast('Đang tải danh sách PDF từ Drive...');
+    await syncDrivePdfMapViaExec(false);
+  }
+  const cutoffIso = new Date(Date.now() - 7 * 86400000).toLocaleDateString('sv-SE');
+  const queue = [];
+  const seenKeys = new Set();
+  state.visits.forEach(v => {
+    if (!v || !v.d || v.d < cutoffIso) return;
+    const fid = resolveDrivePdfId(v);
+    if (!fid) return;
+    const k = String(v.id);
+    if (_localPdfIds.has(k) || seenKeys.has(k)) return;
+    seenKeys.add(k);
+    queue.push({ key: k, fid, name: getStdPdfName(v) || v.f || 'Bien_Ban.pdf', site: v.n });
+  });
+  if (!queue.length) {
+    return showToast('✅ Toàn bộ PDF 7 ngày gần nhất đã được lưu Offline trên máy!');
+  }
+
+  let done = 0, failed = 0;
+  const renderProgress = (curName) => {
+    const pct = Math.round(((done + failed) / queue.length) * 100);
+    openModal(`
+      <h3 style="margin:0 0 8px;color:var(--navy)">📥 Đang tải PDF tuần này về Offline</h3>
+      <div class="muted" style="margin-bottom:8px">Đã xong <strong>${done}/${queue.length}</strong>${failed ? ` (lỗi ${failed})` : ''}${curName ? ` • Đang tải: ${esc(curName)}` : ''}</div>
+      <div class="prog-track" style="margin-bottom:12px"><div class="prog-bar" style="width:${pct}%;background:#0F766E"></div></div>
+      <button type="button" class="btn btn-danger btn-block" onclick="_weekPdfDlCancel=true;showToast('Đang dừng tải...')">Dừng lại</button>
+    `);
+  };
+  renderProgress(queue[0].name);
+  const sep = execUrl.includes('?') ? '&' : '?';
+  for (let idx = 0; idx < queue.length; idx++) {
+    if (_weekPdfDlCancel) break;
+    const item = queue[idx];
+    renderProgress(item.name);
+    try {
+      const reqUrl = appendExecToken(`${execUrl}${sep}action=get_pdf&fileId=${encodeURIComponent(item.fid)}&_ts=${Date.now()}`);
+      const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow', cache: 'no-store' });
+      const j = JSON.parse(await res.text());
+      if (j && j.ok && j.dataBase64) {
+        const blob = base64ToBlob(j.dataBase64, 'application/pdf');
+        await saveLocalPdfBlob(item.key, blob, j.name || item.name);
+        done++;
+      } else {
+        failed++;
+      }
+    } catch (_) {
+      failed++;
+    }
+  }
+  closeModal();
+  renderCurrent(true);
+  showToast(_weekPdfDlCancel
+    ? `Đã dừng — kịp lưu ${done}/${queue.length} file PDF Offline.`
+    : `✅ Đã tải sẵn ${done}/${queue.length} file PDF tuần này (xem được khi mất sóng)!`);
+}
+
 function buildCheckinHtml(A) {
   const custMap = getKnownCustomers();
   const editV = ui.editVisitId ? state.visits.find(v => v.id === ui.editVisitId) : null;
@@ -7370,19 +7935,25 @@ function buildCheckinHtml(A) {
     <div class="card" style="padding:10px 12px">
       <div class="dmy-filter-row">
         <div class="dmy-date-wrap ${!ui.ciDateFilter ? 'is-empty' : ''}"><input type="date" id="ci-date-filter" aria-label="Lọc PDF theo ngày" value="${esc(ui.ciDateFilter || '')}" onchange="setCiDateFilter(this.value)" title="Chọn ngày cụ thể"><span class="dmy-date-ph">📅 Chọn ngày</span></div>
-        <select aria-label="Lọc PDF theo tháng năm" onchange="ui.workMonth=this.value;ui.ciDateFilter='';ui.ciSearch='';ui.ciLimit=40;renderWork(computeAnalytics())" class="month-select">
+        <select aria-label="Lọc PDF theo tháng năm" onchange="ui.workMonth=this.value;ui.ciDateFilter='';ui.ciLimit=40;renderWork(computeAnalytics())" class="month-select">
           ${months.map(m => `<option value="${m}" ${curM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
           <option value="all" ${curM==='all'?'selected':''}>Tất cả tháng</option>
         </select>
-        ${(ui.ciDateFilter || ui.ciSearch) ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:36px;padding:0 9px;flex-shrink:0" onclick="clearCiDateFilter()" title="Bỏ lọc ngày">✕</button>` : ''}
+        ${(ui.ciDateFilter || ui.ciSearch) ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:36px;padding:0 9px;flex-shrink:0" onclick="clearCiDateFilter()" title="Bỏ lọc">✕</button>` : ''}
       </div>
-      <div class="btn-row" style="justify-content:space-between;margin-top:8px">
-        <div style="display:flex;gap:6px">
+      <div class="field" style="margin:8px 0 0">
+        <input type="search" id="ci-search-input" value="${esc(ui.ciSearch || '')}" placeholder="🔍 Tìm nhanh tên khách hàng, địa chỉ hoặc tên file PDF..." oninput="onPdfSearchInput(this.value)">
+      </div>
+      <div class="btn-row" style="justify-content:space-between;margin-top:8px;align-items:center">
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
           <button class="chip ${ui.ciShift==='all'?'active':''}" onclick="ui.ciShift='all';renderWork(computeAnalytics())">Tất cả</button>
           <button class="chip ${ui.ciShift==='N'?'active':''}" onclick="ui.ciShift='N';renderWork(computeAnalytics())">Ca ngày</button>
           <button class="chip ${ui.ciShift==='T'?'active':''}" onclick="ui.ciShift='T';renderWork(computeAnalytics())">Ca tối</button>
         </div>
-        <button class="btn btn-outline btn-sm" onclick="ui.ciDesc=!ui.ciDesc;renderWork(computeAnalytics())">${ui.ciDesc?'↓ Mới':'↑ Cũ'}</button>
+        <div style="display:flex;gap:5px">
+          <button type="button" class="btn btn-teal btn-sm" onclick="downloadWeekPdfsOffline()" title="Tải sẵn toàn bộ PDF 7 ngày gần nhất về bộ nhớ máy để xem khi mất sóng">📥 PDF tuần</button>
+          <button class="btn btn-outline btn-sm" onclick="ui.ciDesc=!ui.ciDesc;renderWork(computeAnalytics())">${ui.ciDesc?'↓ Mới':'↑ Cũ'}</button>
+        </div>
       </div>
     </div>
 
@@ -7448,36 +8019,6 @@ function restoreCheckinTimer() {
     }
   } catch (e) {}
 }
-function startTimer() {
-  ui.timerStart = Date.now();
-  ui.timerInStr = nowHHMM();
-  ui.timerDisplay = '00:00:00';
-  saveCiTimerState();
-  runCiTimerInterval();
-  renderWork(computeAnalytics());
-}
-function stopTimer() {
-  const inTime = ui.timerInStr || nowHHMM();
-  const outTime = nowHHMM();
-  clearInterval(ui.timerInterval);
-  ui.timerStart = null;
-  saveCiTimerState();
-  ui.ciFormOpen = true;
-  ui.workSubTab = 'checkin';
-  renderWork(computeAnalytics());
-  document.getElementById('ci-in').value = inTime;
-  document.getElementById('ci-out').value = outTime;
-  showToast(`Đã điền giờ ${inTime} – ${outTime}`);
-}
-function resetCheckinTimer() {
-  clearInterval(ui.timerInterval);
-  ui.timerStart = null;
-  ui.timerInStr = '';
-  ui.timerDisplay = '00:00:00';
-  saveCiTimerState();
-  renderWork(computeAnalytics());
-  showToast('Đã reset đồng hồ về 00:00:00');
-}
 function startEditVisit(id) {
   const v = state.visits.find(x => x.id === id);
   if (v && v.d && v.d.length >= 7) ui.workMonth = v.d.slice(0, 7);
@@ -7490,13 +8031,12 @@ function startEditVisit(id) {
 function deleteVisit(id) {
   if (!confirm('Xóa biên bản #' + id + '?')) return;
   const oldDelV = state.visits.find(v => v.id === id);
-  if (oldDelV) markVisitDeletedKeys(oldDelV);
   state.visits = state.visits.filter(v => v.id !== id);
   deleteLocalPdfBlob(id);
   saveState();
   showToast('Đã xóa biên bản');
   renderWork(computeAnalytics());
-  queueWriteSync(['visits']);
+  queueVisitDeleteSync(oldDelV);
 }
 function autoFillTpcFromRas(rasVal) {
   const n = parseFloat(rasVal);
@@ -7575,6 +8115,7 @@ async function saveVisit() {
       const nextPkId = Math.max(0, ...state.parking.map(p => p.id)) + 1;
       const newPkObj = { id: nextPkId, uid: genParkingUid(), d, site: n, i: toParkingTime(i), o: toParkingTime(o), fee, no: 'Từ Check-in app' };
       state.parking.push(newPkObj);
+      { const _pkP = loadParkingPatch(); _writeSeq = Math.max(_writeSeq + 1, Date.now()); _pkP.dirtyUids[newPkObj.uid] = _writeSeq; saveParkingPatch(_pkP); }
       const pkPhEl = document.getElementById('ci-park-photo');
       if (pkPhEl && pkPhEl.files && pkPhEl.files[0]) {
         try { await saveLocalPkPhoto(newPkObj, pkPhEl.files[0]); } catch (e) {}
@@ -7610,7 +8151,7 @@ async function saveVisit() {
   ui.prefillVisit = null;
   saveState();
   renderWork(computeAnalytics());
-  queueWriteSync(sectionsToPush);
+  queueVisitItemSync(savedId, sectionsToPush);
 }
 
 // ------------------------------------------------------------------
@@ -8109,34 +8650,6 @@ function fmtFileSizeKb(bytes) {
   return '';
 }
 
-function openAddGlbModal(presetKey) {
-  const key = presetKey || 'bit';
-  const opts = CHEM_DEFS.map(cd => {
-    const tag = hasAnyGlbForChem(cd.key) ? ' ✓ đã có 3D' : '';
-    return `<option value="${cd.key}" ${cd.key === key ? 'selected' : ''}>${esc(cd.short)} (${cd.code})${tag}</option>`;
-  }).join('');
-
-  openModal(`
-    <h3 style="margin:0 0 8px;color:var(--navy)">🧊 Thêm file 3D (.glb) cho sản phẩm</h3>
-    <div class="muted" style="margin-bottom:10px">
-      Chọn sản phẩm rồi nạp file đuôi <strong>.glb</strong> từ điện thoại. File được lưu thẳng offline trên máy — bấm vào tên hóa chất là xoay 360° cho khách xem ngay!
-    </div>
-    <div class="field">
-      <label>Chọn sản phẩm hóa chất / vật tư</label>
-      <select id="glb-target-key">${opts}</select>
-    </div>
-    <div class="field">
-      <label>Chọn file mô hình 3D (đuôi .glb)</label>
-      <input type="file" id="glb-file-input" accept=".glb,model/gltf-binary,application/octet-stream" style="padding:7px" onchange="onGlbFilePickedInModal(this)">
-    </div>
-    <div id="glb-pick-info" class="muted" style="margin-bottom:10px"></div>
-    <div class="btn-row">
-      <button type="button" class="btn btn-teal" style="flex:1" onclick="confirmSaveGlbFromModal()">💾 Lưu &amp; Xem 3D ngay</button>
-      <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
-    </div>
-  `);
-}
-
 function onGlbFilePickedInModal(inp) {
   const file = inp && inp.files && inp.files[0];
   const infoEl = document.getElementById('glb-pick-info');
@@ -8360,7 +8873,9 @@ async function removeChemGlb(chemKey) {
   openChem3dModal(chemKey);
 }
 
-function buildInvTableCard(title, badgeText, badgeCls, items, A) {
+function buildInvTableCard(title, badgeText, badgeCls, items, A, monthChemMap, curChemM, forecastMap) {
+  const isMonthMode = !!(curChemM && curChemM !== 'all' && monthChemMap);
+  const usedHeader = isMonthMode ? `Dùng ${fmtMonthShortTag(curChemM)}` : 'Tổng dùng';
   return `
     <div class="card">
       <div class="card-title">
@@ -8373,7 +8888,7 @@ function buildInvTableCard(title, badgeText, badgeCls, items, A) {
             <tr>
               <th>Sản phẩm &amp; Số lô</th>
               <th class="num">Tổng nhập</th>
-              <th class="num">Sử dụng</th>
+              <th class="num">${usedHeader}</th>
               <th class="num">Tồn dư</th>
             </tr>
           </thead>
@@ -8381,6 +8896,7 @@ function buildInvTableCard(title, badgeText, badgeCls, items, A) {
             ${items.map(cd => {
               const inp = Number(state.inventory[cd.key]) || 0;
               const used = Number(A.chemTotals[cd.key]) || 0;
+              const usedMonth = isMonthMode ? (Number(monthChemMap[cd.key]) || 0) : used;
               const rem = inp - used;
               let sub = `${cd.code} • ${cd.group} (${cd.unit})`;
               if (cd.pack === 'tuyp30' && used > 0) sub += ` • ${fmtNum(used/30, 2)} tuýp`;
@@ -8420,8 +8936,13 @@ function buildInvTableCard(title, badgeText, badgeCls, items, A) {
               return `<tr>
                 <td><button type="button" class="chem-name-3d-btn" onclick="openChem3dModal('${cd.key}')" title="Chạm để xem mô hình 3D &amp; thông tin cho khách hàng"><span>${esc(cd.short)}</span><span class="chem-3d-tag ${has3d ? '' : 'empty'}">${has3d ? '🧊 3D' : '🧊'}</span></button><div class="muted">${esc(sub)}</div>${lotHtml}</td>
                 <td class="num"><input type="number" class="inv-input" value="${inp}" onchange="updateInv('${cd.key}', this.value)" aria-label="Tổng nhập ${esc(cd.short)}"></td>
-                <td class="num"><strong>${fmtNum(used)}</strong></td>
-                <td class="num ${rem < 0 ? 'neg' : (rem > 0 ? 'pos' : '')}">${fmtNum(rem)}</td>
+                <td class="num"><strong>${fmtNum(usedMonth)}</strong>${isMonthMode ? `<div class="muted" style="font-size:10px;line-height:1.2">Tổng: ${fmtNum(used)}</div>` : ''}</td>
+                <td class="num ${rem < 0 ? 'neg' : (rem > 0 ? 'pos' : '')}">${fmtNum(rem)}${(() => {
+                  const fc = forecastMap && forecastMap[cd.key];
+                  if (!fc || rem <= 0 || fc.daysLeft == null) return '';
+                  const cls = fc.daysLeft <= 5 ? 'crit' : (fc.daysLeft <= 10 ? 'warn' : 'ok');
+                  return `<div><span class="burn-pill ${cls}" title="Tốc độ dùng 30 ngày qua: ~${fmtNum(fc.perDay, 1)} ${cd.unit}/ngày">~${fc.daysLeft}d</span></div>`;
+                })()}</td>
               </tr>`;
             }).join('')}
           </tbody>
@@ -8431,17 +8952,251 @@ function buildInvTableCard(title, badgeText, badgeCls, items, A) {
   `;
 }
 
+function computeMonthlyChemTotals(ym) {
+  const map = {};
+  CHEM_DEFS.forEach(cd => { map[cd.key] = 0; });
+  state.visits.forEach(v => {
+    if (!v || !v.c) return;
+    if (ym && ym !== 'all' && !(v.d || '').startsWith(ym)) return;
+    Object.entries(v.c).forEach(([k, val]) => {
+      const n = Number(val) || 0;
+      if (n > 0) map[k] = (map[k] || 0) + n;
+    });
+  });
+  return map;
+}
+
+function computeChemBurnForecast(A) {
+  const cutoffIso = new Date(Date.now() - 30 * 86400000).toLocaleDateString('sv-SE');
+  const recentVisits = state.visits.filter(v => v && v.d && v.d >= cutoffIso);
+  const used30 = {};
+  CHEM_DEFS.forEach(cd => { used30[cd.key] = 0; });
+  let minD = '', maxD = '';
+  recentVisits.forEach(v => {
+    if (!minD || v.d < minD) minD = v.d;
+    if (!maxD || v.d > maxD) maxD = v.d;
+    if (!v.c) return;
+    Object.entries(v.c).forEach(([k, val]) => {
+      const n = Number(val) || 0;
+      if (n > 0) used30[k] = (used30[k] || 0) + n;
+    });
+  });
+  let spanDays = 30;
+  if (minD && maxD) {
+    const diff = Math.round((new Date(maxD + 'T12:00:00') - new Date(minD + 'T12:00:00')) / 86400000) + 1;
+    spanDays = Math.max(7, Math.min(30, diff));
+  }
+  const map = {};
+  const urgentList = [];
+  CHEM_DEFS.forEach(cd => {
+    const inp = Number(state.inventory[cd.key]) || 0;
+    const usedAll = Number(A.chemTotals[cd.key]) || 0;
+    const rem = inp - usedAll;
+    const u30 = used30[cd.key] || 0;
+    const perDay = u30 > 0 ? (u30 / spanDays) : 0;
+    const daysLeft = (perDay > 0 && rem > 0) ? Math.min(999, Math.floor(rem / perDay)) : (rem <= 0 && u30 > 0 ? 0 : null);
+    const suggestQty = perDay > 0 ? Math.max(0, Math.ceil((perDay * 21 - Math.max(0, rem)) / (cd.unit === 'ml' ? 500 : (cd.unit === 'g' ? 100 : 5))) * (cd.unit === 'ml' ? 500 : (cd.unit === 'g' ? 100 : 5))) : 0;
+    map[cd.key] = { perDay, daysLeft, used30: u30, rem, suggestQty };
+    if (rem < 0 || (daysLeft !== null && daysLeft <= 10)) {
+      urgentList.push({ cd, rem, perDay, daysLeft, suggestQty });
+    }
+  });
+  urgentList.sort((a, b) => (a.daysLeft == null ? -1 : a.daysLeft) - (b.daysLeft == null ? -1 : b.daysLeft));
+  return { map, urgentList, spanDays };
+}
+
+function copyStockOrderProposal() {
+  const A = computeAnalytics();
+  const fc = computeChemBurnForecast(A);
+  if (!fc.urgentList.length) return showToast('Hiện chưa có hóa chất/vật tư nào sắp hết (≤10 ngày)');
+  const lines = [`ĐỀ XUẤT XUẤT KHO HÓA CHẤT / VẬT TƯ — NGUYỄN HUY VINH (${fmtDate(getTodayISO())})`];
+  fc.urgentList.forEach((it, idx) => {
+    const sug = it.suggestQty > 0 ? ` → Đề xuất lấy thêm: ~${fmtNum(it.suggestQty)} ${it.cd.unit}` : '';
+    const dTag = it.rem <= 0 ? 'Đã hết/âm kho' : `Còn ~${it.daysLeft} ngày dùng`;
+    lines.push(`${idx + 1}. ${it.cd.short} (${it.cd.code}): Tồn ${fmtNum(it.rem)} ${it.cd.unit} (${dTag})${sug}`);
+  });
+  copyText(lines.join('
+'));
+}
+
+function openStocktakeModal() {
+  const A = computeAnalytics();
+  const rowsHtml = CHEM_DEFS.map(cd => {
+    const inp = Number(state.inventory[cd.key]) || 0;
+    const used = Number(A.chemTotals[cd.key]) || 0;
+    const rem = Math.round((inp - used) * 100) / 100;
+    return `<div class="st-row">
+      <div style="min-width:0">
+        <div style="font-weight:700;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(cd.short)} <span class="muted">(${cd.code})</span></div>
+        <div class="muted" style="font-size:11px">Tồn sổ: <strong>${fmtNum(rem)} ${cd.unit}</strong></div>
+      </div>
+      <input type="number" step="any" min="0" id="st-act-${cd.key}" data-key="${cd.key}" data-rem="${rem}" data-unit="${esc(cd.unit)}" placeholder="Thực tế" oninput="onStocktakeInput('${cd.key}')">
+      <div id="st-dif-${cd.key}" class="num muted" style="font-weight:700">—</div>
+    </div>`;
+  }).join('');
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <h3 style="margin:0;color:var(--navy)">⚖️ Kiểm kê thực tế balo / kho</h3>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px">
+      Chỉ nhập các món vừa kiểm đếm thực tế (món nào chưa kiểm cứ để trống). Chênh lệch sẽ ghi vào tab <code>Nhap_Kho</code> (chỉ trên Master Sheet, <strong>không</strong> đẩy sang file công ty NHV).
+    </div>
+    <div style="max-height:52vh;overflow-y:auto;margin-bottom:10px;padding-right:2px">
+      ${rowsHtml}
+    </div>
+    <div id="st-summary" class="muted" style="margin-bottom:8px">Chưa nhập món nào.</div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-teal" style="flex:1" onclick="submitStocktakeModal()">💾 Lưu phiếu kiểm kê</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
+    </div>
+  `);
+}
+
+function onStocktakeInput(key) {
+  const inp = document.getElementById('st-act-' + key);
+  const difEl = document.getElementById('st-dif-' + key);
+  if (!inp || !difEl) return;
+  const raw = inp.value.trim();
+  if (raw === '') {
+    difEl.textContent = '—';
+    difEl.className = 'num muted';
+  } else {
+    const act = parseFloat(raw);
+    const rem = parseFloat(inp.dataset.rem) || 0;
+    const delta = Math.round((act - rem) * 100) / 100;
+    if (Math.abs(delta) < 0.001) {
+      difEl.textContent = 'Khớp';
+      difEl.className = 'num pos';
+    } else {
+      difEl.textContent = (delta > 0 ? '+' : '') + fmtNum(delta);
+      difEl.className = 'num ' + (delta > 0 ? 'pos' : 'neg');
+    }
+  }
+  let changedCnt = 0;
+  CHEM_DEFS.forEach(cd => {
+    const el = document.getElementById('st-act-' + cd.key);
+    if (!el || el.value.trim() === '') return;
+    const d = Math.round((parseFloat(el.value) - (parseFloat(el.dataset.rem) || 0)) * 100) / 100;
+    if (Math.abs(d) >= 0.001) changedCnt++;
+  });
+  const sumEl = document.getElementById('st-summary');
+  if (sumEl) sumEl.innerHTML = changedCnt ? `Phát hiện <strong>${changedCnt} món</strong> có chênh lệch sẽ được ghi phiếu điều chỉnh vào <code>Nhap_Kho</code>.` : 'Chưa có chênh lệch nào cần điều chỉnh.';
+}
+
+async function submitStocktakeModal() {
+  const adjustments = [];
+  CHEM_DEFS.forEach(cd => {
+    const el = document.getElementById('st-act-' + cd.key);
+    if (!el || el.value.trim() === '') return;
+    const act = parseFloat(el.value);
+    if (isNaN(act) || act < 0) return;
+    const rem = parseFloat(el.dataset.rem) || 0;
+    const delta = Math.round((act - rem) * 100) / 100;
+    if (Math.abs(delta) >= 0.001) {
+      adjustments.push({ cd, rem, act, delta });
+    }
+  });
+  if (!adjustments.length) return showToast('Không có chênh lệch nào để lưu');
+
+  const today = getTodayISO();
+  if (!Array.isArray(state.nhapKho)) state.nhapKho = [];
+  let maxStt = Math.max(0, ...state.nhapKho.map(x => Number(x.stt) || 0));
+
+  adjustments.forEach(adj => {
+    const curIn = Number(state.inventory[adj.cd.key]) || 0;
+    state.inventory[adj.cd.key] = Math.max(0, Math.round((curIn + adj.delta) * 100) / 100);
+    maxStt++;
+    state.nhapKho.push({
+      stt: maxStt,
+      date: today,
+      code: adj.cd.code,
+      name: adj.cd.name,
+      qty: adj.delta,
+      unit: adj.cd.unit,
+      lot: '',
+      note: `Kiểm kê thực tế balo (Sổ ${fmtNum(adj.rem)} → Thực tế ${fmtNum(adj.act)})`
+    });
+  });
+  saveState();
+  closeModal();
+  renderCurrent();
+
+  const cfg = loadSheetsCfg();
+  const url = normWriteUrl(cfg.writeUrl);
+  if (url && navigator.onLine) {
+    showToast(`Đang ghi ${adjustments.length} dòng kiểm kê vào Nhap_Kho...`);
+    let okCnt = 0;
+    for (const adj of adjustments) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(withExecAuth({
+            action: 'add_stock_import',
+            date: today,
+            code: adj.cd.code,
+            name: adj.cd.name,
+            qty: adj.delta,
+            unit: adj.cd.unit,
+            lot: '',
+            note: `Kiểm kê thực tế balo (Sổ ${fmtNum(adj.rem)} → Thực tế ${fmtNum(adj.act)})`,
+            updateLot: false
+          })),
+          redirect: 'follow'
+        });
+        const j = JSON.parse(await res.text());
+        if (j && j.ok) {
+          applyServerNhapKhoResponse(j);
+          okCnt++;
+        }
+      } catch (_) {}
+    }
+    saveState();
+    renderCurrent();
+    showToast(`✅ Đã ghi xong ${okCnt}/${adjustments.length} dòng kiểm kê vào tab Nhap_Kho!`);
+  } else {
+    adjustments.forEach(adj => queueInventoryQtySync(adj.cd.key, state.inventory[adj.cd.key]));
+    showToast(`Đã lưu kiểm kê ${adjustments.length} món offline (sẽ tự đồng bộ khi có mạng).`);
+  }
+}
+
 function renderChem(A) {
+  const curChemM = ui.chemMonth || getTodayISO().slice(0, 7);
+  const availMonths = getAvailableWorkMonths(A);
+  const monthChemMap = curChemM === 'all' ? A.chemTotals : computeMonthlyChemTotals(curChemM);
+  const fc = computeChemBurnForecast(A);
   const chemItems = CHEM_DEFS.filter(c => c.cat === 'chem');
   const supplyItems = CHEM_DEFS.filter(c => c.cat === 'supply');
 
   let cards = '';
   if (ui.chemFilter === 'all' || ui.chemFilter === 'chem') {
-    cards += buildInvTableCard('1. Vật tư Hóa chất (Phun & Bả)', `${chemItems.length} loại`, 'b-blue', chemItems, A);
+    cards += buildInvTableCard('1. Vật tư Hóa chất (Phun & Bả)', `${chemItems.length} loại`, 'b-blue', chemItems, A, monthChemMap, curChemM, fc.map);
   }
   if (ui.chemFilter === 'all' || ui.chemFilter === 'supply') {
-    cards += buildInvTableCard('2. Vật tư khác (Keo chuột, Khay bẫy, Bảng keo đèn)', `${supplyItems.length} loại`, 'b-teal', supplyItems, A);
+    cards += buildInvTableCard('2. Vật tư khác (Keo chuột, Khay bẫy, Bảng keo đèn)', `${supplyItems.length} loại`, 'b-teal', supplyItems, A, monthChemMap, curChemM, fc.map);
   }
+
+  const forecastBannerHtml = fc.urgentList.length ? `
+    <details class="card acc-card acc-med" style="margin-bottom:10px">
+      <summary>
+        <span>⏳ Dự báo sắp hết (≤10 ngày)</span>
+        <span class="acc-right"><span class="badge b-amber">${fc.urgentList.length} món</span><span class="acc-chev">▾</span></span>
+      </summary>
+      <div class="acc-body">
+        <div class="muted" style="margin-bottom:6px">Ước tính dựa trên tốc độ dùng thực tế ${fc.spanDays} ngày gần nhất:</div>
+        ${fc.urgentList.map(it => `<div class="rec-day-item">
+          <div style="flex:1;min-width:0">
+            <strong>${esc(it.cd.short)}</strong> <span class="muted">(${it.cd.code})</span>
+            <div class="muted" style="font-size:11px">Tồn: <strong class="${it.rem <= 0 ? 'neg' : ''}">${fmtNum(it.rem)} ${it.cd.unit}</strong> • Dùng ~${fmtNum(it.perDay, 1)} ${it.cd.unit}/ngày</div>
+          </div>
+          <span class="badge ${it.rem <= 0 || it.daysLeft <= 5 ? 'b-red' : 'b-amber'}">${it.rem <= 0 ? 'Hết/Âm' : ('~' + it.daysLeft + ' ngày')}</span>
+        </div>`).join('')}
+        <button type="button" class="btn btn-gold btn-sm btn-block" style="margin-top:8px" onclick="copyStockOrderProposal()">📋 Copy đề xuất xin xuất kho</button>
+      </div>
+    </details>
+  ` : '';
 
   document.getElementById('tab-chem').innerHTML = `
     <div class="subtabs three">
@@ -8449,21 +9204,119 @@ function renderChem(A) {
       <button class="subtab ${ui.chemFilter==='chem'?'active':''}" onclick="ui.chemFilter='chem';renderChem(computeAnalytics())">Hóa chất</button>
       <button class="subtab ${ui.chemFilter==='supply'?'active':''}" onclick="ui.chemFilter='supply';renderChem(computeAnalytics())">Vật tư khác</button>
     </div>
+    <div class="card" style="padding:8px 11px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <span style="font-size:12px;font-weight:700;color:var(--navy);white-space:nowrap">Tiêu thụ kỳ:</span>
+      <select aria-label="Chọn tháng xem tiêu thụ hóa chất" class="month-select" onchange="ui.chemMonth=this.value;renderChem(computeAnalytics())">
+        ${availMonths.map(m => `<option value="${m}" ${curChemM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
+        <option value="all" ${curChemM==='all'?'selected':''}>Tổng cộng dồn</option>
+      </select>
+    </div>
     <div class="btn-row" style="margin-bottom:8px">
-      <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="openStockImportModal()">+ Nhập kho mới (Nhap_Kho)</button>
-      <button type="button" class="btn btn-outline btn-sm" onclick="copyAllChemLots()">📋 Copy số lô</button>
+      <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="openStockImportModal()">+ Nhập kho</button>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openChemMixCalcModal()">🧪 Pha thuốc</button>
+      <button type="button" class="btn btn-gold btn-sm" onclick="openStocktakeModal()">⚖️ Kiểm kê</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="copyAllChemLots()">📋 Lô</button>
     </div>
     <div class="muted" style="margin:-2px 2px 10px">
-      Chạm vào tên sản phẩm để xem 3D &amp; cách pha; bấm <strong>+ Nhập kho mới</strong> khi nhận thêm hàng để ghi trực tiếp vào tab <code>Nhap_Kho</code>.
+      Chạm tên sản phẩm xem 3D &amp; cách pha • Nhãn <code>~Xd</code> là dự báo số ngày còn đủ dùng theo nhịp 30 ngày qua.
     </div>
+    ${forecastBannerHtml}
     ${cards}
     ${buildNhapKhoHistoryHtml()}
     <button class="btn btn-primary btn-block" onclick="copyChemSummary()">Copy báo cáo Tồn kho Hóa chất &amp; Vật tư</button>
   `;
 }
 
+const SPRAY_MIX_PRESETS = {
+  mxt: { name: 'Maxxthor (MXT)', stdRate: 10, highRate: 20, m2PerL: 20, note: 'Định kỳ 10 ml/L (mật độ cao 20 ml/L). Phun tồn lưu chân tường, khe kẽ.' },
+  bit: { name: 'Bithor (BIT)', stdRate: 10, highRate: 20, m2PerL: 20, note: 'Định kỳ 5–10 ml/L (mật độ cao 10–20 ml/L). Lắc đều chai trước khi đong.' },
+  kcs: { name: 'Cyper Super 600EC (KCS)', stdRate: 10, highRate: 20, m2PerL: 20, note: 'Định kỳ 10 ml/L (mật độ cao 20 ml/L). Phun tồn lưu cống rãnh, gầm thiết bị.' },
+  pro: { name: 'Perado 50EC (PRO)', stdRate: 20, highRate: 25, m2PerL: 20, note: 'Phun tồn lưu 20–25 ml/L (ULV theo nhãn). Luôn kiểm tra tỷ lệ trên nhãn chai.' }
+};
+
+function openChemMixCalcModal(presetKey) {
+  const key = SPRAY_MIX_PRESETS[presetKey] ? presetKey : 'mxt';
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 style="margin:0;color:var(--navy)">🧪 Máy tính pha thuốc nhanh</h3>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="field">
+      <label>Chọn hóa chất phun</label>
+      <select id="mix-chem-key" onchange="updateChemMixCalc()">
+        ${Object.entries(SPRAY_MIX_PRESETS).map(([k, p]) => `<option value="${k}" ${k===key?'selected':''}>${esc(p.name)}</option>`).join('')}
+      </select>
+    </div>
+    <div class="field">
+      <label>Mức độ xử lý</label>
+      <div class="btn-row">
+        <label class="checkbox-row" style="flex:1;min-height:32px"><input type="radio" name="mix-lvl" value="std" checked onchange="updateChemMixCalc()"> Định kỳ (Chuẩn)</label>
+        <label class="checkbox-row" style="flex:1;min-height:32px"><input type="radio" name="mix-lvl" value="high" onchange="updateChemMixCalc()"> Mật độ cao</label>
+      </div>
+    </div>
+    <div class="field">
+      <label>Chọn nhanh dung tích bình phun</label>
+      <div class="chips" style="margin-bottom:6px">
+        ${[1, 2, 5, 8, 10].map(l => `<button type="button" class="chip" onclick="document.getElementById('mix-liters').value=${l};document.getElementById('mix-area').value=${l*20};updateChemMixCalc()">${l} Lít</button>`).join('')}
+      </div>
+      <div class="grid-2">
+        <div>
+          <label style="font-size:11px;color:var(--muted)">Lượng nước (Lít)</label>
+          <input type="number" id="mix-liters" value="5" min="0.5" step="0.5" oninput="syncMixFromLiters()">
+        </div>
+        <div>
+          <label style="font-size:11px;color:var(--muted)">Hoặc diện tích (m²)</label>
+          <input type="number" id="mix-area" value="100" min="10" step="10" oninput="syncMixFromArea()">
+        </div>
+      </div>
+    </div>
+    <div id="mix-calc-result" class="chem-spec-card"></div>
+    <div class="safety-strip" style="margin-bottom:10px">
+      ⚠️ Luôn đeo mặt nạ 2 phin, kính bảo hộ, găng tay khi pha &amp; phun. Nhắc khách <strong>cách ly tối thiểu 4 tiếng</strong> và tráng rửa đồ dùng trước khi dùng lại.
+    </div>
+    <button type="button" class="btn btn-primary btn-block" onclick="closeModal()">Đóng</button>
+  `);
+  updateChemMixCalc();
+}
+function syncMixFromLiters() {
+  const l = Math.max(0, parseFloat(document.getElementById('mix-liters').value) || 0);
+  const aEl = document.getElementById('mix-area');
+  if (aEl) aEl.value = Math.round(l * 20);
+  updateChemMixCalc();
+}
+function syncMixFromArea() {
+  const m2 = Math.max(0, parseFloat(document.getElementById('mix-area').value) || 0);
+  const lEl = document.getElementById('mix-liters');
+  if (lEl) lEl.value = Math.round((m2 / 20) * 10) / 10;
+  updateChemMixCalc();
+}
+function updateChemMixCalc() {
+  const k = (document.getElementById('mix-chem-key') || {}).value || 'mxt';
+  const preset = SPRAY_MIX_PRESETS[k] || SPRAY_MIX_PRESETS.mxt;
+  const lvlEl = document.querySelector('input[name="mix-lvl"]:checked');
+  const isHigh = lvlEl && lvlEl.value === 'high';
+  const liters = Math.max(0, parseFloat((document.getElementById('mix-liters') || {}).value) || 0);
+  const rate = isHigh ? preset.highRate : preset.stdRate;
+  const mlNeed = Math.round(liters * rate * 10) / 10;
+  const areaCov = Math.round(liters * preset.m2PerL);
+  const A = computeAnalytics();
+  const rem = (Number(state.inventory[k]) || 0) - (Number(A.chemTotals[k]) || 0);
+  const activeLot = getActiveChemLot(k);
+  const out = document.getElementById('mix-calc-result');
+  if (!out) return;
+  out.innerHTML = `
+    <div style="font-size:15px;font-weight:700;color:var(--navy);margin-bottom:5px">
+      💧 Cần đong: <span style="color:#0F766E;font-size:18px">${fmtNum(mlNeed)} ml</span> ${esc(preset.name)}
+    </div>
+    <div>• Pha với: <strong>${fmtNum(liters, 1)} lít nước sạch</strong> (tỷ lệ ${rate} ml/lít) • Phủ ~<strong>${fmtNum(areaCov)} m²</strong></div>
+    <div>• Tồn kho hiện tại: <strong class="${rem < mlNeed ? 'neg' : 'pos'}">${fmtNum(rem)} ml</strong>${activeLot ? ` • Lô đang dùng: <strong>${esc(activeLot)}</strong>` : ''}</div>
+    <div class="muted" style="margin-top:4px">${esc(preset.note)}</div>
+  `;
+}
+
 function applyServerNhapKhoResponse(j) {
   if (!j || typeof j !== 'object') return;
+  if (j.dataRev) saveDataRev(j.dataRev);
   if (Array.isArray(j.nhapKho)) state.nhapKho = j.nhapKho;
   if (j.inventoryTotals && typeof j.inventoryTotals === 'object') {
     CHEM_DEFS.forEach(cd => {
@@ -9467,7 +10320,7 @@ function computeDynamicReconcile(A, ymFilter) {
 
 function quickAddParkingFromReconcile(d, site, inTime, outTime, fee) {
   const nextId = Math.max(0, ...state.parking.map(p => p.id)) + 1;
-  state.parking.push({
+  const pkObj = {
     id: nextId,
     uid: genParkingUid(),
     d,
@@ -9476,11 +10329,12 @@ function quickAddParkingFromReconcile(d, site, inTime, outTime, fee) {
     o: toParkingTime(outTime || ''),
     fee: Number(fee) || 0,
     no: 'Bổ sung từ Tự đối chiếu'
-  });
+  };
+  state.parking.push(pkObj);
   saveState();
   showToast(`Đã thêm vé gửi xe ${site} (${fmtVnd(fee)})`);
   renderCurrent();
-  queueWriteSync(['parking']);
+  queueParkingItemSync(pkObj);
 }
 
 function onReportMonthChange(newYm) {
@@ -9559,9 +10413,10 @@ function quickSaveParkingFromVisit(visitId) {
 
   // Nếu điểm & ngày này đã có dòng gửi xe -> cập nhật lại giờ vào/ra chuẩn từ PDF và số tiền mới
   const existingIdx = state.parking.findIndex(p => p.d === dIso && strictSiteNameMatches(siteName, p.site || '', v.a || ''));
+  let savedPk = null;
   if (existingIdx >= 0) {
     const cur = state.parking[existingIdx];
-    state.parking[existingIdx] = {
+    savedPk = {
       ...cur,
       uid: ensureParkingUid(cur),
       d: dIso,
@@ -9570,10 +10425,11 @@ function quickSaveParkingFromVisit(visitId) {
       o: outStr || cur.o || '',
       fee: rawFee
     };
+    state.parking[existingIdx] = savedPk;
     showToast(`✅ Đã cập nhật gửi xe ${siteName} (${inStr}–${outStr}, ${fmtVnd(rawFee)}) → đang đẩy Sheet!`);
   } else {
     const nextId = Math.max(0, ...state.parking.map(p => p.id)) + 1;
-    state.parking.push({
+    savedPk = {
       id: nextId,
       uid: genParkingUid(),
       d: dIso,
@@ -9582,13 +10438,14 @@ function quickSaveParkingFromVisit(visitId) {
       o: outStr,
       fee: rawFee,
       no: ''
-    });
+    };
+    state.parking.push(savedPk);
     showToast(`✅ Đã lưu gửi xe ${siteName} (${inStr}–${outStr}, ${fmtVnd(rawFee)}) → đang đẩy Sheet!`);
   }
   ui.pkSelectedVisitId = null;
   saveState();
   renderMore(computeAnalytics());
-  queueWriteSync(['parking']);
+  queueParkingItemSync(savedPk);
 }
 
 function buildParkingDayPdfPickerHtml(dateIso) {
@@ -10070,7 +10927,7 @@ async function saveParking() {
   }
   saveState();
   renderMore(computeAnalytics());
-  queueWriteSync(['parking']);
+  queueParkingItemSync(savedObj);
 }
 function deleteParking(id) {
   if (!confirm('Xóa lượt gửi xe này?')) return;
@@ -10080,7 +10937,7 @@ function deleteParking(id) {
   saveState();
   showToast('Đã xóa lượt gửi xe');
   renderMore(computeAnalytics());
-  queueWriteSync(['parking']);
+  queueParkingDeleteSync(targetPk);
 }
 function copyParking() {
   const curPkM = ui.parkingMonth || getTodayISO().slice(0, 7);
@@ -10857,12 +11714,22 @@ function isUserEditingForm() {
   return false;
 }
 
-async function fetchAllSheetsPrivateViaExec(cfg, skipPdfs) {
+function getSavedDataRev() {
+  try { return String(localStorage.getItem(DATA_REV_KEY) || '').trim(); } catch (e) { return ''; }
+}
+function saveDataRev(rev) {
+  if (rev == null || String(rev).trim() === '') return;
+  try { localStorage.setItem(DATA_REV_KEY, String(rev).trim()); } catch (e) {}
+}
+
+async function fetchAllSheetsPrivateViaExec(cfg, skipPdfs, isManual) {
   const url = normWriteUrl(cfg.writeUrl);
   if (!url) return null;
   const sep = url.includes('?') ? '&' : '?';
   const pdfFlag = skipPdfs ? '&skipPdfs=1' : '';
-  const reqUrl = appendExecToken(`${url}${sep}action=read_all${pdfFlag}&_ts=${Date.now()}`);
+  const savedRev = (!isManual && state.visits.length > 0) ? getSavedDataRev() : '';
+  const revFlag = savedRev ? `&rev=${encodeURIComponent(savedRev)}` : '&force=1';
+  const reqUrl = appendExecToken(`${url}${sep}action=read_all${pdfFlag}${revFlag}&_ts=${Date.now()}`);
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), 22000) : null;
   let res;
@@ -10891,9 +11758,16 @@ async function fetchAllSheetsPrivateViaExec(cfg, skipPdfs) {
     err.authRequired = !!j.authRequired;
     throw err;
   }
+  if (j.ok === true && j.unchanged === true) {
+    _lastServerAuthEnabled = !!j.authEnabled;
+    if (j.nhvConfigured !== undefined) _lastServerNhvConfigured = !!j.nhvConfigured;
+    if (j.dataRev) saveDataRev(j.dataRev);
+    return j;
+  }
   if (j.ok === true && j.sheets && typeof j.sheets === 'object') {
     _lastServerAuthEnabled = !!j.authEnabled;
     if (j.nhvConfigured !== undefined) _lastServerNhvConfigured = !!j.nhvConfigured;
+    if (j.dataRev) saveDataRev(j.dataRev);
     return j;
   }
   return null;
@@ -10952,8 +11826,16 @@ async function syncFromGoogleSheets(isManual) {
   try {
     if (hasWrite) {
       try {
-        const canSkipPdfs = !isManual && Array.isArray(state.drivePdfList) && state.drivePdfList.length > 0;
-        const privRes = await fetchAllSheetsPrivateViaExec(cfg, canSkipPdfs);
+        const canSkipPdfs = !isManual && getDrivePdfList().length > 0;
+        const privRes = await fetchAllSheetsPrivateViaExec(cfg, canSkipPdfs, isManual);
+        if (privRes && privRes.unchanged === true) {
+          _lastSheetsSyncMs = Date.now();
+          saveLastSyncMeta('pull');
+          const nowU = new Date();
+          const tsU = `${String(nowU.getHours()).padStart(2,'0')}:${String(nowU.getMinutes()).padStart(2,'0')}`;
+          setSyncBar('ok', `✓ Đã mới nhất (${tsU} • kiểm tra nhanh)`);
+          return;
+        }
         if (privRes && privRes.sheets) {
           privateSheets = privRes.sheets;
           if (Array.isArray(privRes.pdfs) && privRes.pdfs.length) {
@@ -11436,7 +12318,7 @@ async function syncFromGoogleSheets(isManual) {
     if (updatedParts.length) {
       _lastSheetsSyncMs = Date.now();
       saveLastSyncMeta('pull');
-      if (!state.drivePdfMap || !Object.keys(state.drivePdfMap).length) syncDrivePdfMapViaExec();
+      if (!Object.keys(getDrivePdfMap()).length) syncDrivePdfMapViaExec();
       const warn = failedParts.length ? ` (bỏ qua: ${failedParts.join(', ')})` : '';
       const modeTag = privateSheets ? (_lastServerAuthEnabled ? '🔐 ' : '⚠️ chưa bật Token • ') : 'CSV • ';
       setSyncBar('ok', `${modeTag}Đồng bộ ${ts} • ${updatedParts.join(' • ')}${warn}`);
@@ -11803,7 +12685,93 @@ function markVisitDeletedKeys(v) {
   saveDeletedVisitKeys(map);
 }
 
-function buildWritePayload(sections, invPatchSnap, schedPatchSnap, delVisitSnap) {
+function loadVisitPatch() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(VISIT_PATCH_KEY) || '{}');
+    if (obj && typeof obj === 'object') {
+      return {
+        fullAll: !!obj.fullAll,
+        fullRev: Number(obj.fullRev) || 0,
+        dirtyIds: (obj.dirtyIds && typeof obj.dirtyIds === 'object') ? obj.dirtyIds : {}
+      };
+    }
+  } catch (e) {}
+  return { fullAll: false, fullRev: 0, dirtyIds: {} };
+}
+function saveVisitPatch(p) {
+  try { localStorage.setItem(VISIT_PATCH_KEY, JSON.stringify(p || { fullAll: false, fullRev: 0, dirtyIds: {} })); } catch (e) {}
+}
+function clearVisitPatch() {
+  saveVisitPatch({ fullAll: false, fullRev: 0, dirtyIds: {} });
+}
+function queueVisitItemSync(visitId, extraSections) {
+  const p = loadVisitPatch();
+  _writeSeq = Math.max(_writeSeq + 1, Date.now());
+  if (visitId != null) p.dirtyIds[String(visitId)] = _writeSeq;
+  saveVisitPatch(p);
+  const secs = ['visits'].concat(Array.isArray(extraSections) ? extraSections : []);
+  queueWriteSync(Array.from(new Set(secs)));
+}
+function queueVisitDeleteSync(v) {
+  if (v) {
+    markVisitDeletedKeys(v);
+    const p = loadVisitPatch();
+    if (v.id != null) delete p.dirtyIds[String(v.id)];
+    saveVisitPatch(p);
+  }
+  queueWriteSync(['visits']);
+}
+function queueFullVisitsSync() {
+  _writeSeq = Math.max(_writeSeq + 1, Date.now());
+  saveVisitPatch({ fullAll: true, fullRev: _writeSeq, dirtyIds: {} });
+}
+
+function loadParkingPatch() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(PARKING_PATCH_KEY) || '{}');
+    if (obj && typeof obj === 'object') {
+      return {
+        fullAll: !!obj.fullAll,
+        fullRev: Number(obj.fullRev) || 0,
+        dirtyUids: (obj.dirtyUids && typeof obj.dirtyUids === 'object') ? obj.dirtyUids : {},
+        deletedUids: (obj.deletedUids && typeof obj.deletedUids === 'object') ? obj.deletedUids : {}
+      };
+    }
+  } catch (e) {}
+  return { fullAll: false, fullRev: 0, dirtyUids: {}, deletedUids: {} };
+}
+function saveParkingPatch(p) {
+  try { localStorage.setItem(PARKING_PATCH_KEY, JSON.stringify(p || { fullAll: false, fullRev: 0, dirtyUids: {}, deletedUids: {} })); } catch (e) {}
+}
+function clearParkingPatch() {
+  saveParkingPatch({ fullAll: false, fullRev: 0, dirtyUids: {}, deletedUids: {} });
+}
+function queueParkingItemSync(parkObj) {
+  const uid = parkObj ? ensureParkingUid(parkObj) : '';
+  if (!uid) { queueWriteSync(['parking']); return; }
+  const p = loadParkingPatch();
+  _writeSeq = Math.max(_writeSeq + 1, Date.now());
+  delete p.deletedUids[uid];
+  p.dirtyUids[uid] = _writeSeq;
+  saveParkingPatch(p);
+  queueWriteSync(['parking']);
+}
+function queueParkingDeleteSync(parkObj) {
+  const uid = (parkObj && parkObj.uid) ? String(parkObj.uid).trim() : '';
+  if (!uid) { queueFullParkingSync(); queueWriteSync(['parking']); return; }
+  const p = loadParkingPatch();
+  _writeSeq = Math.max(_writeSeq + 1, Date.now());
+  delete p.dirtyUids[uid];
+  p.deletedUids[uid] = _writeSeq;
+  saveParkingPatch(p);
+  queueWriteSync(['parking']);
+}
+function queueFullParkingSync() {
+  _writeSeq = Math.max(_writeSeq + 1, Date.now());
+  saveParkingPatch({ fullAll: true, fullRev: _writeSeq, dirtyUids: {}, deletedUids: {} });
+}
+
+function buildWritePayload(sections, invPatchSnap, schedPatchSnap, delVisitSnap, visitPatchSnap, parkingPatchSnap) {
   const A = computeAnalytics();
   const payload = withExecAuth({
     action: sections.length >= 5 ? 'sync_all' : 'sync_sections',
@@ -11811,9 +12779,23 @@ function buildWritePayload(sections, invPatchSnap, schedPatchSnap, delVisitSnap)
     sentAt: new Date().toISOString()
   });
   if (sections.includes('parking')) {
-    payload.parking = state.parking.map(p => ({
+    const pkP = parkingPatchSnap || loadParkingPatch();
+    const dirtyUids = Object.keys(pkP.dirtyUids || {});
+    const delUids = Object.keys(pkP.deletedUids || {});
+    const mapPk = (p) => ({
       d: p.d, site: p.site, i: p.i, o: p.o, fee: Number(p.fee) || 0, no: p.no || '', uid: ensureParkingUid(p)
-    }));
+    });
+    if (pkP.fullAll || (!dirtyUids.length && !delUids.length)) {
+      payload.parkingMode = 'full';
+      payload.parking = state.parking.map(mapPk);
+    } else {
+      payload.parkingMode = 'patch';
+      payload.parking = dirtyUids
+        .map(u => state.parking.find(p => p.uid === u))
+        .filter(Boolean)
+        .map(mapPk);
+      payload.deletedParkingUids = delUids;
+    }
   }
   if (sections.includes('recs')) {
     payload.recs = state.recs.map((r, idx) => ({
@@ -11876,18 +12858,31 @@ function buildWritePayload(sections, invPatchSnap, schedPatchSnap, delVisitSnap)
     }
   }
   if (sections.includes('visits')) {
-    payload.visits = state.visits.map(v => ({
+    const vp = visitPatchSnap || loadVisitPatch();
+    const dvMap = delVisitSnap || loadDeletedVisitKeys();
+    const dirtyIds = Object.keys(vp.dirtyIds || {});
+    const delKeys = Object.keys(dvMap || {});
+    const mapVisit = (v) => ({
       id: v.id, d: v.d, wd: getVnWeekday(v.d), s: v.s, n: v.n, a: v.a || '',
       sv: v.sv || '', i: v.i, o: v.o, m: v.m != null ? v.m : calcMinutes(v.i, v.o),
       f: v.f || 'Nhập trên app', nt: v.nt || '', pdfUrl: String(v.pdfUrl || '').trim(), c: v.c || {},
       chemSummary: chemListText(v.c)
-    }));
+    });
+    if (vp.fullAll || (!dirtyIds.length && !delKeys.length)) {
+      payload.visitsMode = 'full';
+      payload.visits = state.visits.map(mapVisit);
+    } else {
+      payload.visitsMode = 'patch';
+      payload.visits = dirtyIds
+        .map(idStr => state.visits.find(v => String(v.id) === idStr))
+        .filter(Boolean)
+        .map(mapVisit);
+    }
     payload.chemDefs = CHEM_DEFS.map(cd => ({
       key: cd.key, name: cd.name, group: cd.group, code: cd.code, unit: cd.unit,
       lot: getActiveChemLot(cd.key)
     }));
-    const dvMap = delVisitSnap || loadDeletedVisitKeys();
-    payload.deletedVisitKeys = Object.keys(dvMap || {});
+    payload.deletedVisitKeys = delKeys;
   }
   if (sections.includes('contacts')) {
     payload.contacts = Object.values(state.contacts || {})
@@ -11988,6 +12983,10 @@ async function testWriteApiUrl() {
 function clearOutboxAndSync() {
   saveOutboxMap({});
   clearInvPatch();
+  clearSchedPatch();
+  clearVisitPatch();
+  clearParkingPatch();
+  saveDeletedVisitKeys({});
   closeModal();
   syncFromGoogleSheets(true);
 }
@@ -12016,10 +13015,12 @@ async function flushWriteQueue(isManual) {
   const invPatchSnap = pending.includes('inventory') ? deepClone(loadInvPatch()) : null;
   const schedPatchSnap = pending.includes('schedules') ? deepClone(loadSchedPatch()) : null;
   const delVisitSnap = pending.includes('visits') ? deepClone(loadDeletedVisitKeys()) : null;
+  const visitPatchSnap = pending.includes('visits') ? deepClone(loadVisitPatch()) : null;
+  const parkingPatchSnap = pending.includes('parking') ? deepClone(loadParkingPatch()) : null;
   const runOnce = async () => {
     _writeFlushing = true;
     try {
-      const payloadStr = JSON.stringify(buildWritePayload(pending, invPatchSnap, schedPatchSnap, delVisitSnap));
+      const payloadStr = JSON.stringify(buildWritePayload(pending, invPatchSnap, schedPatchSnap, delVisitSnap, visitPatchSnap, parkingPatchSnap));
       setSyncBar('pending', `Đang ghi ${pending.length} mục lên Google Sheets...`);
       const res = await fetch(url, {
         method: 'POST',
@@ -12043,6 +13044,7 @@ async function flushWriteQueue(isManual) {
       if (jsonRes.ok !== true) {
         throw new Error(jsonRes.error || 'Apps Script từ chối ghi dữ liệu');
       }
+      if (jsonRes.dataRev) saveDataRev(jsonRes.dataRev);
 
       const curAfter = loadOutboxMap();
       pending.forEach(sec => {
@@ -12098,6 +13100,37 @@ async function flushWriteQueue(isManual) {
         });
         saveDeletedVisitKeys(curDv);
       }
+      if (visitPatchSnap) {
+        const curVp = loadVisitPatch();
+        if (visitPatchSnap.fullAll && (Number(curVp.fullRev) || 0) <= (Number(visitPatchSnap.fullRev) || 0)) {
+          curVp.fullAll = false;
+          curVp.fullRev = 0;
+        }
+        Object.keys(visitPatchSnap.dirtyIds || {}).forEach(idK => {
+          if ((Number(curVp.dirtyIds && curVp.dirtyIds[idK]) || 0) <= (Number(visitPatchSnap.dirtyIds[idK]) || 0)) {
+            delete curVp.dirtyIds[idK];
+          }
+        });
+        saveVisitPatch(curVp);
+      }
+      if (parkingPatchSnap) {
+        const curPp = loadParkingPatch();
+        if (parkingPatchSnap.fullAll && (Number(curPp.fullRev) || 0) <= (Number(parkingPatchSnap.fullRev) || 0)) {
+          curPp.fullAll = false;
+          curPp.fullRev = 0;
+        }
+        Object.keys(parkingPatchSnap.dirtyUids || {}).forEach(u => {
+          if ((Number(curPp.dirtyUids && curPp.dirtyUids[u]) || 0) <= (Number(parkingPatchSnap.dirtyUids[u]) || 0)) {
+            delete curPp.dirtyUids[u];
+          }
+        });
+        Object.keys(parkingPatchSnap.deletedUids || {}).forEach(u => {
+          if ((Number(curPp.deletedUids && curPp.deletedUids[u]) || 0) <= (Number(parkingPatchSnap.deletedUids[u]) || 0)) {
+            delete curPp.deletedUids[u];
+          }
+        });
+        saveParkingPatch(curPp);
+      }
       if (!curAfter.contacts && state._contactsDirtyAt) { delete state._contactsDirtyAt; saveState(); }
       saveLastSyncMeta('push');
       const now = new Date();
@@ -12144,6 +13177,8 @@ async function pushAllToGoogleSheets() {
   saveState();
   queueFullInventorySync();
   queueFullScheduleSync();
+  queueFullVisitsSync();
+  queueFullParkingSync();
   saveOutbox(['parking', 'visits', 'schedules', 'inventory', 'recs', 'contacts']);
   await flushWriteQueue(true);
   try { await pushSchedulesToGoogleCalendarViaExec('', false); } catch (_) {}
@@ -12661,17 +13696,6 @@ function openQrGithubConfigModal() {
     </div>
     <div class="btn-row">
       <button class="btn btn-primary" style="flex:1" onclick="saveQrGithubConfigFromModal()">Lưu &amp; Quét ngay</button>
-      <button class="btn btn-outline" onclick="closeModal()">Đóng</button>
-    </div>
-  `);
-}
-function openQrPasteModal() {
-  openModal(`
-    <h3 style="margin:0 0 8px;color:var(--navy)">Dán danh sách tên ảnh QR</h3>
-    <div class="muted" style="margin-bottom:8px">Dán danh sách tên file <code>.png</code> (mỗi tên 1 dòng) nằm trong thư mục <strong>QR</strong> trên GitHub. App sẽ tự lưu offline và mở thẳng ảnh từ <code>./QR/</code>.</div>
-    <div class="field"><textarea id="qr-paste-box" style="min-height:160px" placeholder="001_Kho Nguyên Liệu.png&#10;002_Khu vực Đổ Trứng.png&#10;..."></textarea></div>
-    <div class="btn-row">
-      <button class="btn btn-primary" style="flex:1" onclick="importQrNameList()">Lưu danh sách QR</button>
       <button class="btn btn-outline" onclick="closeModal()">Đóng</button>
     </div>
   `);
@@ -13546,8 +14570,9 @@ function renderAiAgentModal() {
         extra += `<div class="muted" style="margin-top:4px;font-size:11px">↩️ Đã hoàn tác</div>`;
       }
     }
+    const imgHtml = m.imgPreview ? `<img class="ai-msg-img" src="${m.imgPreview}" alt="Ảnh đính kèm">` : '';
     const tsHtml = (m.ts && m.role !== 'sys' && !m.isWelcome) ? `<div class="ai-msg-ts">${esc(m.ts)}</div>` : '';
-    return `${dateSep}<div class="ai-msg ${m.role}">${m.role === 'bot' ? formatAiMsgText(m.text) : esc(m.text)}${extra}${m.links || ''}${tsHtml}</div>`;
+    return `${dateSep}<div class="ai-msg ${m.role}">${imgHtml}${m.role === 'bot' ? formatAiMsgText(m.text) : esc(m.text)}${extra}${m.links || ''}${tsHtml}</div>`;
   }).join('') + (aiAgent.busy ? `<div class="ai-msg bot ai-busy-row" style="opacity:0.9"><span>⏳ ${esc(aiAgent.busyStatus || 'Đang xử lý...')}</span><button type="button" class="btn btn-danger btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" onclick="abortAiRequest()">⏹ Hủy</button></div>` : '');
 
   const isMicActive = aiAgent.listening || aiAgent.recordingAudio;
@@ -13640,12 +14665,24 @@ function renderAiAgentModal() {
       ${quickCmds.map(c => `<button type="button" class="chip" data-cmd="${esc(c)}" onclick="sendAiPrompt(this.dataset.cmd)">${esc(c)}</button>`).join('')}
     </div>
 
-    <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+    ${aiAgent.pendingImage ? `
+      <div class="ai-img-preview-bar">
+        <img src="${aiAgent.pendingImage.dataUrl}" alt="Ảnh gửi AI">
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🖼️ ${esc(aiAgent.pendingImage.name || 'Ảnh đã chọn')}</div>
+          <div class="muted" style="font-size:11px">Gõ yêu cầu hoặc bấm <strong>Gửi</strong> để AI đọc ảnh này</div>
+        </div>
+        <button type="button" class="loc-del-btn" onclick="clearAiPendingImage()" title="Bỏ ảnh">×</button>
+      </div>
+    ` : ''}
+
+    <div style="display:flex;gap:5px;align-items:center;margin-bottom:8px">
       <button type="button" class="ai-mic-btn ${isMicActive ? 'listening' : ''}" id="aiMicBtn" onclick="toggleAiVoiceInput()" title="Bấm để nói lệnh tiếng Việt">
         ${isMicActive ? '⏹' : '🎙️'}
       </button>
-      <input type="text" id="aiPromptInput" placeholder="${aiAgent.recordingAudio ? '🔴 Đang thu âm gửi Gemini... dừng 3,5s hoặc bấm ⏹' : (aiAgent.listening ? '🔴 Đang nghe... dừng 3,5s tự gửi hoặc bấm Gửi' : 'Nói hoặc gõ lệnh cho AI...')}" style="flex:1;min-height:42px;border:1px solid #CBD5E1;border-radius:10px;padding:7px 10px;font-size:14px;font-family:inherit" onkeydown="if(event.key==='Enter'){submitAiInput();}">
-      <button type="button" class="btn btn-primary" style="min-height:42px;padding:0 14px" onclick="submitAiInput()" ${aiAgent.busy ? 'disabled' : ''}>Gửi</button>
+      <button type="button" class="ai-img-attach-btn ${aiAgent.pendingImage ? 'has-img' : ''}" onclick="triggerAiImageAttach()" title="Chụp hoặc chọn ảnh gửi AI đọc (lịch ca, vé xe, nhãn hóa chất...)" ${aiAgent.busy ? 'disabled' : ''}>📷</button>
+      <input type="text" id="aiPromptInput" placeholder="${aiAgent.recordingAudio ? '🔴 Đang thu âm gửi Gemini... dừng 3,5s hoặc bấm ⏹' : (aiAgent.listening ? '🔴 Đang nghe... dừng 3,5s tự gửi hoặc bấm Gửi' : (aiAgent.pendingImage ? 'Nhắn kèm cho ảnh (tùy chọn)...' : 'Nói, gửi ảnh hoặc gõ lệnh...'))}" style="flex:1;min-height:42px;border:1px solid #CBD5E1;border-radius:10px;padding:7px 10px;font-size:14px;font-family:inherit" onkeydown="if(event.key==='Enter'){submitAiInput();}">
+      <button type="button" class="btn btn-primary" style="min-height:42px;padding:0 13px" onclick="submitAiInput()" ${aiAgent.busy ? 'disabled' : ''}>Gửi</button>
     </div>
 
     <div class="muted" style="text-align:center">
@@ -13861,12 +14898,54 @@ function startAiVoiceRecognition(isHandsFree) {
   }
 }
 
+function triggerAiImageAttach() {
+  let inp = document.getElementById('ai-hidden-img-picker');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.type = 'file';
+    inp.id = 'ai-hidden-img-picker';
+    inp.accept = 'image/*';
+    inp.style.display = 'none';
+    document.body.appendChild(inp);
+  }
+  inp.value = '';
+  inp.onchange = async (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    showToast('Đang nén ảnh gửi AI...');
+    try {
+      const blob = await compressImageToBlob(file, 1280, 0.82);
+      const dataUrl = await new Promise((resolve, reject) => {
+        const rd = new FileReader();
+        rd.onload = () => resolve(String(rd.result || ''));
+        rd.onerror = () => reject(rd.error);
+        rd.readAsDataURL(blob);
+      });
+      const b64 = dataUrl.includes(',') ? dataUrl.split(',')[1] : '';
+      if (!b64) throw new Error('Không đọc được ảnh');
+      aiAgent.pendingImage = { dataUrl, base64: b64, mimeType: blob.type || 'image/jpeg', name: file.name || 'anh.jpg' };
+      renderAiAgentModal();
+      const pInp = document.getElementById('aiPromptInput');
+      if (pInp) pInp.focus();
+    } catch (e) {
+      showToast('Không đọc được file ảnh vừa chọn');
+    }
+  };
+  inp.click();
+}
+function clearAiPendingImage() {
+  aiAgent.pendingImage = null;
+  renderAiAgentModal();
+}
+
 function submitAiInput() {
   const inp = document.getElementById('aiPromptInput');
   const txt = inp ? inp.value.trim() : '';
-  if (!txt || aiAgent.busy) return;
+  const img = aiAgent.pendingImage || null;
+  if ((!txt && !img) || aiAgent.busy) return;
+  aiAgent.pendingImage = null;
   stopAiVoiceRecognition();
-  sendAiPrompt(txt);
+  sendAiPrompt(txt || 'Hãy đọc nội dung ảnh này và gợi ý hoặc tạo thẻ xác nhận cập nhật vào sổ giúp mình.', null, { image: img });
 }
 
 // Weather + TomTom Traffic for Next Site
@@ -14066,12 +15145,7 @@ async function scanNewPdfsViaExec(maxFiles) {
     throw new Error((json && json.error) || 'Code.gs chưa bật cổng scan_pdfs (cần dán bản Code.gs v83 và Triển khai phiên bản mới)');
   }
   if (Array.isArray(json.files) && json.files.length) {
-    const map = {};
-    json.files.forEach(it => {
-      if (it && it.name && it.id) map[normSearch(it.name)] = it.id;
-    });
-    state.drivePdfMap = map;
-    saveState();
+    indexDrivePdfFiles(json.files);
   }
   return json;
 }
@@ -14132,35 +15206,6 @@ function applyScannedPdfItemsLocally(items) {
   saveState();
   renderCurrent();
   return Array.from(deductedKeys);
-}
-
-async function triggerScanPdfsFromUi() {
-  const btn = document.getElementById('scanPdfDriveBtn');
-  if (btn) { btn.disabled = true; btn.textContent = '⏳ Đang quét & đọc PDF trên Drive...'; }
-  showToast('Đang quét thư mục Rentokil/PDF...');
-  try {
-    const r = await scanNewPdfsViaExec(5);
-    if (r.processed > 0) applyScannedPdfItemsLocally(r.items || []);
-    await syncFromGoogleSheets(false);
-    if (r.processed > 0) {
-      const names = (r.items || []).map(x => x.site).join(', ');
-      const nhvInfo = r.nhv
-        ? (r.nhv.ok && !r.nhv.skipped
-            ? ` • NHV +${r.nhv.added || 0}/${r.nhv.updated || 0}`
-            : (r.nhv.notConfigured ? ' • ⚠️ Chưa gắn link NHV' : (r.nhv.ok === false ? ` • ⚠️ Lỗi NHV: ${r.nhv.error}` : '')))
-        : '';
-      showToast(`✅ Đã nhập ${r.processed} PDF & tự trừ kho${nhvInfo}${r.remaining ? ` (còn ${r.remaining} file)` : ''}: ${names}`);
-    } else if (r.errors && r.errors.length) {
-      showToast('⚠️ Lỗi đọc PDF: ' + r.errors[0]);
-    } else {
-      showToast('✅ Đã đồng bộ xong (không có file PDF mới chưa nhập)!');
-    }
-  } catch (err) {
-    showToast('⚠️ ' + (err && err.message ? err.message : 'Lỗi quét PDF'));
-  } finally {
-    const b2 = document.getElementById('scanPdfDriveBtn');
-    if (b2) { b2.disabled = false; b2.textContent = '📄 Quét & nhập PDF mới từ Drive'; }
-  }
 }
 
 async function fetchScheduleImagesListViaExec(limit) {
@@ -15089,15 +16134,16 @@ function executeAiAction(action, data) {
     const rawFee = (data.fee === '' || data.fee == null) ? NaN : Number(data.fee);
     const fee = isNaN(rawFee) ? 10000 : Math.max(0, Math.round(rawFee));
     const nextId = Math.max(0, ...state.parking.map(p => p.id)) + 1;
-    state.parking.push({
+    const pkAi = {
       id: nextId, uid: genParkingUid(), d, site,
       i: String(data.inTime || '').trim(),
       o: String(data.outTime || '').trim(),
       fee, no: String(data.note || 'Ghi bằng Giọng nói AI').trim()
-    });
+    };
+    state.parking.push(pkAi);
     saveState();
     renderCurrent();
-    queueWriteSync(['parking']);
+    queueParkingItemSync(pkAi);
     return { feedback: `Đã ghi gửi xe: ${site} (${fmtVnd(fee)}) ngày ${fmtDate(d)} & đang đồng bộ Sheet.`, mapUrl: '' };
   }
 
@@ -16780,7 +17826,7 @@ async function runAiToolCall(name, args, uiAttachments, callMeta) {
       state.parking = state.parking.filter(p => p.id !== target.id);
       saveState();
       renderCurrent();
-      queueWriteSync(['parking']);
+      queueParkingDeleteSync(target);
       return { ok: true, undoId, message: `Đã xóa lượt gửi xe ${target.site} (${fmtVnd(target.fee)}) & đồng bộ Sheet.` };
     });
     pushConfirmId(cId);
@@ -17104,7 +18150,7 @@ async function runAiToolCall(name, args, uiAttachments, callMeta) {
       };
       saveState();
       renderCurrent();
-      queueWriteSync(['visits']);
+      queueVisitItemSync(target.id);
       return { ok: true, undoId, message: `Đã sửa biên bản #${target.id} (${nextName}, ${nextShift === 'T' ? 'Ca tối' : 'Ca ngày'}, ${newChemTxt}) & đồng bộ lại Sheet/tồn kho.` };
     });
     pushConfirmId(cId);
@@ -17121,12 +18167,11 @@ async function runAiToolCall(name, args, uiAttachments, callMeta) {
       const liveTarget = state.visits.find(v => v.id === target.id);
       if (!liveTarget) return { ok: false, error: `Biên bản #${target.id} không còn tồn tại.` };
       const undoId = createUndoSnapshot(`Xóa biên bản #${target.id} (${liveTarget.n})`, ['visits']);
-      markVisitDeletedKeys(liveTarget);
       state.visits = state.visits.filter(v => v.id !== target.id);
       deleteLocalPdfBlob(target.id);
       saveState();
       renderCurrent();
-      queueWriteSync(['visits']);
+      queueVisitDeleteSync(liveTarget);
       return { ok: true, undoId, message: `Đã xóa biên bản #${target.id} (${liveTarget.n}, ${cTxt}) & đồng bộ lại Sheet/tồn kho.` };
     });
     pushConfirmId(cId);
@@ -17592,7 +18637,7 @@ function buildCompactAiSystemPrompt() {
     '8. SỬA / XÓA BIÊN BẢN ĐÃ CHỐT (CHỐNG TRÙNG): Khi Vinh muốn sửa tên, giờ, ca, số hóa chất/bẫy chuột của điểm đã chốt HOẶC xóa biên bản bị lặp -> BẮT BUỘC gọi `query_visits` lấy đúng `#id`, rồi gọi `edit_visit` hoặc `delete_visit` (đều có thẻ xác nhận & Hoàn tác). TUYỆT ĐỐI KHÔNG gọi `complete_visit` thêm lần nữa để đè lên bản cũ!',
     '9. BẮT BUỘC GHI MỐC ĐỒNG BỘ KHI TRẢ LỜI SỐ LIỆU: Mọi câu trả lời có số liệu (tồn kho, số biên bản, tổng giờ, lịch tháng, tiền gửi xe, đối chiếu) PHẢI kèm 1 dòng ngắn ghi rõ mốc đồng bộ theo đúng trường `dataSyncedAsOf` của tool (VD: "(Số liệu tính đến lần đồng bộ từ Sheet lúc 02:15 ngày 29/12/2026)").',
     '10. TÊN HÓA CHẤT LẠ / MƠ HỒ & LỆNH GIỌNG NÓI: Nếu Vinh nói tên hóa chất chung chung/lạ (VD "thuốc gián 30", "thuốc phun 20", "khay chuột 5", "keo đèn 2") hoặc tool trả `needsClarification: true`, TUYỆT ĐỐI KHÔNG tự đoán hay âm thầm bỏ qua — hãy hỏi lại Vinh chọn đúng tên/mã trong danh sách `candidates`. Với lệnh giọng nói có ghi dữ liệu, app tự tạo thẻ Xác nhận: hãy nhắc Vinh kiểm tra lại thông tin rồi bấm Xác nhận.',
-    '11. QUY TẮC MASTER SHEET & FILE CÔNG TY (v105): Toàn bộ các tháng (T12/2026, T01/2027 trở đi) dùng chung 1 Master Sheet duy nhất, phiếu nhập kho ghi vào tab Nhap_Kho để tồn kho chạy liên tục (dùng tool `query_nhap_kho` để tra các đợt nhập và `add_stock_import` khi Vinh báo nhận thêm hàng). Mỗi khi sử dụng/trừ Khay Chuột Nhỏ ABS (RAS), hệ thống luôn tự trừ kèm 20g Keo Chuột Trapcoll ABS (TPC) / 1 khay. Riêng file công ty NGUYỄN HUY VINH chỉ đồng bộ nhóm hóa chất dạng phun có PDF (Maxxthor, Bithor, Cyper super, Perado) và Gửi xe (tự tạo tab tháng mới khi sang tháng); tuyệt đối KHÔNG đồng bộ bả/keo/vật tư khác cũng như các mục phát sinh kiểm kê thực tế hoặc XLPS không PDF (chỉ tổng hợp trong Master Sheet).',
+    '11. QUY TẮC MASTER SHEET & FILE CÔNG TY (v107): Toàn bộ các tháng (T12/2026, T01/2027 trở đi) dùng chung 1 Master Sheet duy nhất, phiếu nhập kho ghi vào tab Nhap_Kho để tồn kho chạy liên tục (dùng tool `query_nhap_kho` để tra các đợt nhập và `add_stock_import` khi Vinh báo nhận thêm hàng). Mỗi khi sử dụng/trừ Khay Chuột Nhỏ ABS (RAS), hệ thống luôn tự trừ kèm 20g Keo Chuột Trapcoll ABS (TPC) / 1 khay. Riêng file công ty NGUYỄN HUY VINH chỉ đồng bộ nhóm hóa chất dạng phun có PDF (Maxxthor, Bithor, Cyper super, Perado) và Gửi xe (tự tạo tab tháng mới khi sang tháng); tuyệt đối KHÔNG đồng bộ bả/keo/vật tư khác cũng như các mục phát sinh kiểm kê thực tế hoặc XLPS không PDF (chỉ tổng hợp trong Master Sheet).',
     '',
     '=== TRÍ NHỚ DÀI HẠN CỦA VINH ===',
     memLines,
@@ -17689,19 +18734,23 @@ async function sendAiPrompt(userText, audio, opts) {
   }
   const isOpen = () => document.getElementById('modalBackdrop').classList.contains('open');
   const isVoiceTurn = !!(audio || (opts && opts.isVoice));
+  const attachedImg = (opts && opts.image && opts.image.base64) ? opts.image : null;
 
   aiAgent.busy = true;
-  aiAgent.busyStatus = audio ? 'Đang nghe & chuyển giọng nói bằng Gemini...' : 'Đang kết nối AI...';
+  aiAgent.busyStatus = audio
+    ? 'Đang nghe & chuyển giọng nói bằng Gemini...'
+    : (attachedImg ? 'Đang đọc ảnh bằng Gemini AI...' : 'Đang kết nối AI...');
   aiAgent.abortCtrl = new AbortController();
   stopAiSpeech();
 
   const initUserDisplay = audio
     ? '🎙️ Đang nghe & nhận diện lời nói...'
-    : (isVoiceTurn ? `🎙️ Tôi nghe: ${userText}` : userText);
+    : (isVoiceTurn ? `🎙️ Tôi nghe: ${userText}` : (attachedImg ? `🖼️ ${userText}` : userText));
   const userMsg = {
     mid: genAiMsgId(),
     role: 'user',
     text: initUserDisplay,
+    imgPreview: attachedImg ? attachedImg.dataUrl : '',
     transcript: isVoiceTurn && !audio ? String(userText || '') : '',
     isVoice: isVoiceTurn,
     ts: nowHHMM(),
@@ -17764,8 +18813,15 @@ async function sendAiPrompt(userText, audio, opts) {
 
     const userPromptForModel = isVoiceTurn
       ? `[Lệnh bằng giọng nói — mọi thao tác ghi dữ liệu sẽ hiện thẻ Xác nhận] ${effectiveText}`
-      : effectiveText;
-    const loopContents = [...history, { role: 'user', parts: [{ text: userPromptForModel }] }];
+      : (attachedImg
+          ? `[Vinh vừa đính kèm 1 ảnh chụp trực tiếp trong khung chat — hãy đọc kỹ chữ/số trong ảnh (lịch phân công, vé gửi xe, nhãn/lô hóa chất, biên bản...) và gọi công cụ phù hợp nếu cần ghi sổ] ${effectiveText}`
+          : effectiveText);
+    const curUserParts = [];
+    if (attachedImg) {
+      curUserParts.push({ inline_data: { mime_type: attachedImg.mimeType || 'image/jpeg', data: attachedImg.base64 } });
+    }
+    curUserParts.push({ text: userPromptForModel });
+    const loopContents = [...history, { role: 'user', parts: curUserParts }];
     const systemText = buildCompactAiSystemPrompt();
 
     const uiAttachments = { mapUrl: '', routeLinks: [], pdfVisitId: null, recId: null, confirmId: '', confirmIds: [], undoId: '', customerSite: '', leftModal: false };
