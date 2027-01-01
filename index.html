@@ -2032,6 +2032,39 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   border-radius: 9px;
   font-size: 12.5px;
 }
+.dmy-date-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+.dmy-date-wrap input[type="date"] {
+  width: 100%;
+  flex: 1;
+}
+.dmy-date-wrap.is-empty input[type="date"] {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+.dmy-date-ph {
+  display: none;
+  position: absolute;
+  left: 9px;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dmy-date-wrap.is-empty .dmy-date-ph {
+  display: block;
+}
 .ct-site-head-left {
   display: flex;
   align-items: center;
@@ -2271,7 +2304,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v102</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v103</span></h1>
       </div>
       <div class="topbar-right">
         <button type="button" class="theme-btn" id="themeToggleBtn" onclick="cycleThemeMode()" title="Đổi giao diện Sáng / Tối / Tự động ca đêm">🌙</button>
@@ -3191,7 +3224,7 @@ async function openVisitPdf(visitId) {
   showToast('Điểm này chưa có file PDF — bấm 📎 Kèm PDF để gắn file');
 }
 
-const CHEM_DEFS = [{"key":"bit","name":"Bithor Dual Action Insecticide","short":"Bithor","cat":"chem","group":"Hóa chất phun","code":"BIT","unit":"ml","pack":""},{"key":"kcs","name":"Cyper Super 600EC","short":"Cyper Super","cat":"chem","group":"Hóa chất phun","code":"KCS","unit":"ml","pack":""},{"key":"pro","name":"Perado 50EC","short":"Perado","cat":"chem","group":"Hóa chất phun","code":"PRO","unit":"ml","pack":""},{"key":"mxt","name":"Maxxthor","short":"Maxxthor","cat":"chem","group":"Hóa chất phun","code":"MXT","unit":"ml","pack":""},{"key":"opc","name":"Optigard C Bait","short":"Optigard Bả gián","cat":"chem","group":"Bả gián","code":"OPC","unit":"g","pack":"tuyp30"},{"key":"adv","name":"Advion Cockroach Gel","short":"Advion Gel","cat":"chem","group":"Bả gián","code":"ADV","unit":"g","pack":"tuyp30"},{"key":"maa","name":"Maxforce Quantum","short":"Maxforce Quantum","cat":"chem","group":"Bả kiến","code":"MAA","unit":"g","pack":"tuyp30"},{"key":"rdo","name":"Rado Ruồi Xanh","short":"Rado Ruồi","cat":"chem","group":"Bả ruồi","code":"RDO","unit":"g","pack":""},{"key":"sts","name":"Storm 0.005% Block Bait (viên 20g)","short":"Storm (20g)","cat":"chem","group":"Bả chuột","code":"STS","unit":"g","pack":"vien20"},{"key":"tpc","name":"Keo Chuột Trapcoll ABS","short":"Keo Trapcoll","cat":"supply","group":"Vật tư chuột","code":"TPC","unit":"g","pack":"tuyp135"},{"key":"ras","name":"Khay Chuột Nhỏ ABS","short":"Khay Chuột Nhỏ","cat":"supply","group":"Vật tư chuột","code":"RAS","unit":"pcs","pack":""},{"key":"ral","name":"Khay Chuột Lớn ABS","short":"Khay Chuột Lớn","cat":"supply","group":"Vật tư chuột","code":"RAL","unit":"pcs","pack":""},{"key":"hoi","name":"Bẫy Gián HoiHoi","short":"Bẫy Gián HoiHoi","cat":"supply","group":"Bẫy gián","code":"HOI","unit":"pcs","pack":""},{"key":"lmc","name":"Bảng Keo Đèn Lumnia Compact","short":"Keo Lumn Compact","cat":"supply","group":"Bảng keo đèn","code":"LMC","unit":"pcs","pack":""},{"key":"dcg","name":"Bảng Keo Cento","short":"Keo Cento","cat":"supply","group":"Bảng keo đèn","code":"DCG","unit":"pcs","pack":""},{"key":"ls","name":"Bảng Keo Đèn Lumnia Slim","short":"Keo Lumn Slim","cat":"supply","group":"Bảng keo đèn","code":"LS1/LS2","unit":"pcs","pack":""},{"key":"lnd","name":"Bảng Keo Đèn Lumnia Std (304779)","short":"Keo Lumn Std","cat":"supply","group":"Bảng keo đèn","code":"LND","unit":"pcs","pack":""}];
+const CHEM_DEFS = [{"key":"bit","name":"Bithor Dual Action Insecticide","short":"Bithor","cat":"chem","group":"Hóa chất phun","code":"BIT","unit":"ml","pack":""},{"key":"kcs","name":"Cyper Super 600EC","short":"Cyper Super","cat":"chem","group":"Hóa chất phun","code":"KCS","unit":"ml","pack":""},{"key":"pro","name":"Perado 50EC","short":"Perado","cat":"chem","group":"Hóa chất phun","code":"PRO","unit":"ml","pack":""},{"key":"mxt","name":"Maxxthor","short":"Maxxthor","cat":"chem","group":"Hóa chất phun","code":"MXT","unit":"ml","pack":""},{"key":"opc","name":"Optigard C Bait","short":"Optigard Bả gián","cat":"chem","group":"Bả gián","code":"OPC","unit":"g","pack":"tuyp30"},{"key":"adv","name":"Advion Cockroach Gel","short":"Advion Gel","cat":"chem","group":"Bả gián","code":"ADV","unit":"g","pack":"tuyp30"},{"key":"maa","name":"Maxforce Quantum","short":"Maxforce Quantum","cat":"chem","group":"Bả kiến","code":"MAA","unit":"g","pack":"tuyp12"},{"key":"rdo","name":"Rado Ruồi Xanh","short":"Rado Ruồi","cat":"chem","group":"Bả ruồi","code":"RDO","unit":"g","pack":""},{"key":"sts","name":"Storm 0.005% Block Bait (viên 20g)","short":"Storm (20g)","cat":"chem","group":"Bả chuột","code":"STS","unit":"g","pack":"vien20"},{"key":"tpc","name":"Keo Chuột Trapcoll ABS","short":"Keo Trapcoll","cat":"supply","group":"Vật tư chuột","code":"TPC","unit":"g","pack":"tuyp135"},{"key":"ras","name":"Khay Chuột Nhỏ ABS","short":"Khay Chuột Nhỏ","cat":"supply","group":"Vật tư chuột","code":"RAS","unit":"pcs","pack":""},{"key":"ral","name":"Khay Chuột Lớn ABS","short":"Khay Chuột Lớn","cat":"supply","group":"Vật tư chuột","code":"RAL","unit":"pcs","pack":""},{"key":"hoi","name":"Bẫy Gián HoiHoi","short":"Bẫy Gián HoiHoi","cat":"supply","group":"Bẫy gián","code":"HOI","unit":"pcs","pack":""},{"key":"lmc","name":"Bảng Keo Đèn Lumnia Compact","short":"Keo Lumn Compact","cat":"supply","group":"Bảng keo đèn","code":"LMC","unit":"pcs","pack":""},{"key":"dcg","name":"Bảng Keo Cento","short":"Keo Cento","cat":"supply","group":"Bảng keo đèn","code":"DCG","unit":"pcs","pack":""},{"key":"ls","name":"Bảng Keo Đèn Lumnia Slim","short":"Keo Lumn Slim","cat":"supply","group":"Bảng keo đèn","code":"LS1/LS2","unit":"pcs","pack":""},{"key":"lnd","name":"Bảng Keo Đèn Lumnia Std (304779)","short":"Keo Lumn Std","cat":"supply","group":"Bảng keo đèn","code":"LND","unit":"pcs","pack":""}];
 const INITIAL_INVENTORY = {"bit":0,"kcs":0,"pro":0,"mxt":0,"opc":0,"adv":0,"maa":0,"rdo":0,"sts":0,"tpc":0,"ras":0,"ral":0,"hoi":0,"lmc":0,"dcg":0,"ls":0,"lnd":0};
 const INITIAL_CHEM_LOTS = {};
 const INITIAL_VISITS = [];
@@ -5443,7 +5476,7 @@ function renderWork(A) {
   const monthBarHtml = ui.workSubTab === 'schedule' ? `
     <div class="card" style="padding:9px 12px;margin-bottom:10px">
       <div class="dmy-filter-row">
-        <input type="date" id="sched-date-filter" aria-label="Lọc lịch ca theo ngày" value="${esc(ui.schedDateFilter || '')}" onchange="setSchedDateFilter(this.value)" title="Chọn ngày cụ thể">
+        <div class="dmy-date-wrap ${!ui.schedDateFilter ? 'is-empty' : ''}"><input type="date" id="sched-date-filter" aria-label="Lọc lịch ca theo ngày" value="${esc(ui.schedDateFilter || '')}" onchange="setSchedDateFilter(this.value)" title="Chọn ngày cụ thể"><span class="dmy-date-ph">📅 Chọn ngày</span></div>
         <select aria-label="Lọc lịch ca theo tháng năm" onchange="ui.workMonth=this.value;ui.schedDateFilter='';renderWork(computeAnalytics())" class="month-select">
           ${months.map(m => `<option value="${m}" ${curM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
           <option value="all" ${curM==='all'?'selected':''}>Tất cả tháng</option>
@@ -7203,7 +7236,7 @@ function buildCheckinHtml(A) {
     const chemInputsHtml = CHEM_DEFS.map(cd => `
       <div class="chem-mini">
         <label>${esc(cd.short)} (${cd.unit})</label>
-        <input type="number" step="any" min="0" id="ci-c-${cd.key}" value="${editV && editV.c && editV.c[cd.key] ? editV.c[cd.key] : ''}" placeholder="0">
+        <input type="number" step="any" min="0" id="ci-c-${cd.key}" value="${editV && editV.c && editV.c[cd.key] ? editV.c[cd.key] : ''}" placeholder="0"${cd.key === 'ras' ? ' oninput="autoFillTpcFromRas(this.value)"' : ''}>
       </div>
     `).join('');
 
@@ -7274,7 +7307,7 @@ function buildCheckinHtml(A) {
 
     <div class="card" style="padding:10px 12px">
       <div class="dmy-filter-row">
-        <input type="date" id="ci-date-filter" aria-label="Lọc PDF theo ngày" value="${esc(ui.ciDateFilter || '')}" onchange="setCiDateFilter(this.value)" title="Chọn ngày cụ thể">
+        <div class="dmy-date-wrap ${!ui.ciDateFilter ? 'is-empty' : ''}"><input type="date" id="ci-date-filter" aria-label="Lọc PDF theo ngày" value="${esc(ui.ciDateFilter || '')}" onchange="setCiDateFilter(this.value)" title="Chọn ngày cụ thể"><span class="dmy-date-ph">📅 Chọn ngày</span></div>
         <select aria-label="Lọc PDF theo tháng năm" onchange="ui.workMonth=this.value;ui.ciDateFilter='';ui.ciSearch='';renderWork(computeAnalytics())" class="month-select">
           ${months.map(m => `<option value="${m}" ${curM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
           <option value="all" ${curM==='all'?'selected':''}>Tất cả tháng</option>
@@ -7413,6 +7446,20 @@ function deleteVisit(id) {
   renderWork(computeAnalytics());
   queueWriteSync(['visits']);
 }
+function autoFillTpcFromRas(rasVal) {
+  const n = parseFloat(rasVal);
+  const tpcEl = document.getElementById('ci-c-tpc');
+  if (!tpcEl) return;
+  if (!isNaN(n) && n > 0) {
+    if (!tpcEl.value || tpcEl.dataset.autoFromRas === '1') {
+      tpcEl.value = String(Math.round(n * 20 * 100) / 100);
+      tpcEl.dataset.autoFromRas = '1';
+    }
+  } else if (tpcEl.dataset.autoFromRas === '1') {
+    tpcEl.value = '';
+    delete tpcEl.dataset.autoFromRas;
+  }
+}
 async function saveVisit() {
   const d = document.getElementById('ci-date').value;
   const s = document.getElementById('ci-shift').value;
@@ -7433,6 +7480,10 @@ async function saveVisit() {
     const val = el ? parseFloat(el.value) : 0;
     if (val > 0) c[cd.key] = val;
   });
+  // Quy tắc Master: luôn tự trừ kèm 20g Keo Chuột Trapcoll ABS (TPC) cho mỗi 1 Khay Chuột Nhỏ (RAS)
+  if ((c.ras || 0) > 0 && !(c.tpc > 0)) {
+    c.tpc = Math.round(c.ras * 20 * 100) / 100;
+  }
 
   const wasEditing = !!ui.editVisitId;
   let savedId = ui.editVisitId;
@@ -7709,7 +7760,7 @@ const CHEM_PRODUCT_SPECS = {
     mixing: 'Pha 5–10 ml/lít nước (mật độ cao pha 10–20 ml/lít theo nhãn); lắc đều, phun 1 lít dung dịch cho ~20 m² chân tường, khe kẽ, gầm tủ.',
     reg: 'VNDP-HC-049-01-20 • Chai 1 Lít (Ensystex USA)',
     safety: 'Cách ly khu vực phun tối thiểu 4 tiếng; che đậy thực phẩm & rửa sạch dụng cụ trước khi dùng lại.',
-    defaultGlbs: ['./3D/Bithor_1L_3D.glb', './3D/bit.glb', './3D/BIT.glb']
+    defaultGlbs: ['./3D/bit.glb', './3D/Bithor_1L_3D.glb', './3D/BIT.glb']
   },
   kcs: {
     active: 'Cypermethrin (dạng nhũ dầu EC)',
@@ -7717,7 +7768,7 @@ const CHEM_PRODUCT_SPECS = {
     mixing: 'Pha 10–20 ml/lít nước sạch (kiểm tra đúng tỷ lệ trên nhãn chai); khuấy đều, phun tồn lưu ~50 ml dung dịch/m² (1 lít cho ~20 m²) dọc chân tường, cống rãnh, gầm thiết bị.',
     reg: 'Chế phẩm diệt côn trùng gia dụng & y tế',
     safety: 'Cách ly khu vực phun tối thiểu 4 tiếng; mở thông gió kỹ trước khi hoạt động lại.',
-    defaultGlbs: ['./3D/kcs.glb', './3D/KCS.glb', './3D/Cyper_Super.glb']
+    defaultGlbs: ['./3D/kcs.glb', './3D/Cyper_Super_1L_3D.glb', './3D/KCS.glb', './3D/Cyper_Super.glb']
   },
   pro: {
     active: 'Permethrin 50EC',
@@ -7749,15 +7800,15 @@ const CHEM_PRODUCT_SPECS = {
     mixing: 'Dùng trực tiếp (không cần pha): chấm giọt gel cỡ hạt đậu xanh (~0,25–0,5g/điểm), đặt 1–5 điểm/10 m² tùy mật độ gián gần nơi gián trú ẩn.',
     reg: 'Tuýp 30g — Syngenta',
     safety: 'Không cần cách ly; không lau rửa các điểm chấm gel trong khe tủ, gầm máy.',
-    defaultGlbs: ['./3D/adv.glb', './3D/ADV.glb', './3D/Advion.glb']
+    defaultGlbs: ['./3D/adv.glb', './3D/Advion_Gel_30g_3D.glb', './3D/ADV.glb', './3D/Advion.glb']
   },
   maa: {
     active: 'Imidacloprid 0,03% (Gel bả kiến trong suốt)',
     target: 'Các loài kiến ăn đường & đạm trong nhà',
     mixing: 'Dùng trực tiếp (không cần pha): chấm giọt gel ~0,2g (đường kính ~1 cm) dọc đường kiến đi, khe chân tường, cửa sổ (cách nhau 1–2m).',
-    reg: 'Tuýp 30g — Envu / Bayer',
+    reg: 'Tuýp 12g (0,03% w/w) — Envu / Bayer Pháp',
     safety: 'Không mùi, không cần cách ly; không xịt đè thuốc đuổi lên đường kiến đang ăn bả.',
-    defaultGlbs: ['./3D/maa.glb', './3D/MAA.glb', './3D/Maxforce_Quantum.glb']
+    defaultGlbs: ['./3D/maa.glb', './3D/Maxforce_Quantum_12g_3D.glb', './3D/MAA.glb', './3D/Maxforce_Quantum.glb']
   },
   rdo: {
     active: 'Bả diệt ruồi dạng hạt dẫn dụ',
@@ -8281,6 +8332,7 @@ function buildInvTableCard(title, badgeText, badgeCls, items, A) {
               const rem = inp - used;
               let sub = `${cd.code} • ${cd.group} (${cd.unit})`;
               if (cd.pack === 'tuyp30' && used > 0) sub += ` • ${fmtNum(used/30, 2)} tuýp`;
+              else if (cd.pack === 'tuyp12' && used > 0) sub += ` • ${fmtNum(used/12, 2)} tuýp`;
               else if (cd.pack === 'vien20' && used > 0) sub += ` • ${fmtNum(used/20, 1)} viên`;
               else if (cd.pack === 'tuyp135' && inp > 0) sub += ` • ${fmtNum(inp/135, 0)} tuýp`;
 
@@ -8345,8 +8397,12 @@ function renderChem(A) {
       <button class="subtab ${ui.chemFilter==='chem'?'active':''}" onclick="ui.chemFilter='chem';renderChem(computeAnalytics())">Hóa chất</button>
       <button class="subtab ${ui.chemFilter==='supply'?'active':''}" onclick="ui.chemFilter='supply';renderChem(computeAnalytics())">Vật tư khác</button>
     </div>
-    <div class="muted" style="margin:-4px 2px 10px">
-      Chạm vào tên sản phẩm để xem 3D &amp; cách pha; chạm <strong>+ 📷</strong> để quét số lô, bấm <strong>✓ Hết chai</strong> khi đổi chai mới.
+    <div class="btn-row" style="margin-bottom:8px">
+      <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="openStockImportModal()">+ Nhập kho mới (Nhap_Kho)</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="copyAllChemLots()">📋 Copy số lô</button>
+    </div>
+    <div class="muted" style="margin:-2px 2px 10px">
+      Chạm vào tên sản phẩm để xem 3D &amp; cách pha; bấm <strong>+ Nhập kho mới</strong> khi nhận thêm hàng để ghi trực tiếp vào tab <code>Nhap_Kho</code>.
     </div>
     ${cards}
     <button class="btn btn-primary btn-block" onclick="copyChemSummary()">Copy báo cáo Tồn kho Hóa chất &amp; Vật tư</button>
@@ -8570,6 +8626,98 @@ function copyAllChemLots() {
   });
   if (!cnt) return showToast('Chưa có số lô nào được lưu');
   copyText(lines.join('\n'));
+}
+
+function openStockImportModal(presetKey) {
+  const key = presetKey || 'mxt';
+  const opts = CHEM_DEFS.map(cd =>
+    `<option value="${cd.key}" ${cd.key === key ? 'selected' : ''}>${esc(cd.short)} (${cd.code}) — ${cd.unit}</option>`
+  ).join('');
+  openModal(`
+    <h3 style="margin:0 0 8px;color:var(--navy)">📦 Ghi phiếu Nhập kho mới</h3>
+    <div class="muted" style="margin-bottom:10px">Ghi thẳng 1 dòng mới vào tab <code>Nhap_Kho</code> trên Master Sheet — công thức <code>SUMIF</code> tự cộng tồn kho liên tục sang Tháng 01/2027 &amp; các tháng sau.</div>
+    <div class="grid-2">
+      <div class="field"><label>Ngày nhập</label><input type="date" id="imp-date" value="${getTodayISO()}"></div>
+      <div class="field"><label>Số lượng nhập thêm</label><input type="number" step="any" min="0.1" id="imp-qty" placeholder="VD: 1000"></div>
+    </div>
+    <div class="field">
+      <label>Hóa chất / Vật tư</label>
+      <select id="imp-key">${opts}</select>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>Số lô / Số Seri (tùy chọn)</label><input type="text" id="imp-lot" placeholder="VD: CS.188.26"></div>
+      <div class="field"><label>Ghi chú</label><input type="text" id="imp-note" placeholder="VD: Nhập đợt 1 T01/2027"></div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-teal" style="flex:1" onclick="submitStockImportModal()">💾 Lưu phiếu Nhập kho</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
+    </div>
+  `);
+}
+
+async function submitStockImportModal() {
+  const d = (document.getElementById('imp-date').value || '').trim() || getTodayISO();
+  const key = (document.getElementById('imp-key').value || '').trim();
+  const qty = parseFloat(document.getElementById('imp-qty').value);
+  const lot = (document.getElementById('imp-lot').value || '').trim();
+  const note = (document.getElementById('imp-note').value || '').trim() || ('Nhập kho ' + fmtDate(d));
+  const cd = CHEM_DEFS.find(c => c.key === key);
+  if (!cd) return showToast('Vui lòng chọn hóa chất / vật tư');
+  if (isNaN(qty) || qty <= 0) return showToast('Nhập số lượng > 0');
+
+  const curIn = Number(state.inventory[key]) || 0;
+  const nextIn = Math.round((curIn + qty) * 100) / 100;
+  state.inventory[key] = nextIn;
+  if (lot) {
+    const lots = getChemLotList(key);
+    if (!lots.some(x => x.toLowerCase() === lot.toLowerCase())) {
+      lots.push(lot);
+      setChemLotList(key, lots);
+    }
+  }
+  saveState();
+  closeModal();
+  renderCurrent();
+
+  const cfg = loadSheetsCfg();
+  const url = normWriteUrl(cfg.writeUrl);
+  if (url && navigator.onLine) {
+    showToast(`Đang ghi phiếu nhập ${cd.short} (+${qty} ${cd.unit}) vào tab Nhap_Kho...`);
+    try {
+      const payload = withExecAuth({
+        action: 'add_stock_import',
+        date: d,
+        code: cd.code,
+        name: cd.name,
+        qty,
+        unit: cd.unit,
+        lot,
+        note,
+        updateLot: !!lot
+      });
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow'
+      });
+      const txt = await res.text();
+      let j = null;
+      try { j = JSON.parse(txt); } catch (_) {}
+      if (j && j.ok) {
+        if (j.totalIn != null && !isNaN(Number(j.totalIn))) {
+          state.inventory[key] = Number(j.totalIn);
+          saveState();
+          renderCurrent();
+        }
+        showToast('✅ ' + (j.message || `Đã nhập ${cd.short} (+${qty} ${cd.unit}) vào Nhap_Kho!`));
+        return;
+      }
+    } catch (e) {}
+  }
+  queueInventoryQtySync(key, nextIn);
+  if (lot) queueInventoryLotSync(key);
+  showToast(`Đã lưu offline +${qty} ${cd.unit} ${cd.short} — sẽ đẩy lên Nhap_Kho khi có mạng`);
 }
 
 function updateInv(key, val) {
@@ -9284,7 +9432,7 @@ function renderMore(A) {
     content = `
       <div class="card" style="padding:9px 12px;margin-bottom:10px">
         <div class="dmy-filter-row">
-          <input type="date" id="pk-filter-date" aria-label="Chọn ngày gửi xe" value="${esc(curPkD)}" onchange="setParkingDateFilter(this.value)" title="Chọn ngày để hiện các điểm đã làm & PDF">
+          <div class="dmy-date-wrap ${!curPkD ? 'is-empty' : ''}"><input type="date" id="pk-filter-date" aria-label="Chọn ngày gửi xe" value="${esc(curPkD)}" onchange="setParkingDateFilter(this.value)" title="Chọn ngày để hiện các điểm đã làm & PDF"><span class="dmy-date-ph">📅 Chọn ngày</span></div>
           <select aria-label="Lọc gửi xe theo tháng năm" onchange="ui.parkingMonth=this.value;ui.parkingDate='';ui.pkSelectedVisitId=null;renderMore(computeAnalytics())" class="month-select">
             ${pkMonths.map(m => `<option value="${m}" ${curPkM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
             <option value="all" ${curPkM==='all'?'selected':''}>Tất cả tháng</option>
@@ -11067,7 +11215,7 @@ function openSheetsConfigModal() {
       <input type="password" id="scfg-token" value="${esc(cfg.apiToken || '')}" placeholder="Dán mã RK-... lấy từ hàm taoMaBaoMatNgauNhien()">
     </div>
     <div class="field">
-      <label>📊 Link file công ty NGUYỄN HUY VINH (chỉ đồng bộ Hóa chất &amp; Gửi xe)</label>
+      <label>📊 Link file công ty NGUYỄN HUY VINH (chỉ đồng bộ Hóa chất dạng phun &amp; Gửi xe)</label>
       <input type="url" id="scfg-nhv" value="${esc(cfg.nhvSheetUrl || '')}" placeholder="Dán link Google Sheets NGUYỄN HUY VINH (tự lưu lên Code.gs)">
     </div>
     <div class="field">
@@ -14669,6 +14817,9 @@ function executeAiAction(action, data) {
       };
     }
     const c = chemCheck.mapped;
+    if ((c.ras || 0) > 0 && !(c.tpc > 0)) {
+      c.tpc = Math.round(c.ras * 20 * 100) / 100;
+    }
     const toMinSafe = (hhmm) => {
       if (!hhmm || !hhmm.includes(':')) return -1;
       const [hh, mm] = hhmm.split(':').map(Number);
@@ -16549,6 +16700,10 @@ async function runAiToolCall(name, args, uiAttachments, callMeta) {
         error: chemCheck.errorMessage
       };
     }
+    // Quy tắc Master: tự động trừ kèm 20g Keo Trapcoll (TPC) cho mỗi 1 Khay Chuột Nhỏ (RAS)
+    if ((chemCheck.mapped.ras || 0) > 0 && !(chemCheck.mapped.tpc > 0)) {
+      chemCheck.mapped.tpc = Math.round(chemCheck.mapped.ras * 20 * 100) / 100;
+    }
     const pD = parseStrictDateISO(args.date);
     if (!pD.ok) return { ok: false, error: pD.error };
     const cleanD = pD.value || (schedTimer.active ? schedTimer.active.d : getTodayISO());
@@ -17147,6 +17302,7 @@ function buildCompactAiSystemPrompt() {
     '8. SỬA / XÓA BIÊN BẢN ĐÃ CHỐT (CHỐNG TRÙNG): Khi Vinh muốn sửa tên, giờ, ca, số hóa chất/bẫy chuột của điểm đã chốt HOẶC xóa biên bản bị lặp -> BẮT BUỘC gọi `query_visits` lấy đúng `#id`, rồi gọi `edit_visit` hoặc `delete_visit` (đều có thẻ xác nhận & Hoàn tác). TUYỆT ĐỐI KHÔNG gọi `complete_visit` thêm lần nữa để đè lên bản cũ!',
     '9. BẮT BUỘC GHI MỐC ĐỒNG BỘ KHI TRẢ LỜI SỐ LIỆU: Mọi câu trả lời có số liệu (tồn kho, số biên bản, tổng giờ, lịch tháng, tiền gửi xe, đối chiếu) PHẢI kèm 1 dòng ngắn ghi rõ mốc đồng bộ theo đúng trường `dataSyncedAsOf` của tool (VD: "(Số liệu tính đến lần đồng bộ từ Sheet lúc 02:15 ngày 29/12/2026)").',
     '10. TÊN HÓA CHẤT LẠ / MƠ HỒ & LỆNH GIỌNG NÓI: Nếu Vinh nói tên hóa chất chung chung/lạ (VD "thuốc gián 30", "thuốc phun 20", "khay chuột 5", "keo đèn 2") hoặc tool trả `needsClarification: true`, TUYỆT ĐỐI KHÔNG tự đoán hay âm thầm bỏ qua — hãy hỏi lại Vinh chọn đúng tên/mã trong danh sách `candidates`. Với lệnh giọng nói có ghi dữ liệu, app tự tạo thẻ Xác nhận: hãy nhắc Vinh kiểm tra lại thông tin rồi bấm Xác nhận.',
+    '11. QUY TẮC MASTER SHEET & FILE CÔNG TY (v103): Toàn bộ các tháng (T12/2026, T01/2027 trở đi) dùng chung 1 Master Sheet duy nhất, phiếu nhập kho ghi vào tab Nhap_Kho để tồn kho chạy liên tục. Mỗi khi sử dụng/trừ Khay Chuột Nhỏ ABS (RAS), hệ thống luôn tự trừ kèm 20g Keo Chuột Trapcoll ABS (TPC) / 1 khay. Riêng file công ty NGUYỄN HUY VINH chỉ đồng bộ nhóm hóa chất dạng phun (Maxxthor, Bithor, Cyper super, Perado) và Gửi xe; các loại bả/keo/khay/bảng keo đèn chỉ tổng hợp trong Master Sheet.',
     '',
     '=== TRÍ NHỚ DÀI HẠN CỦA VINH ===',
     memLines,
