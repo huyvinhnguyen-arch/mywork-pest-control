@@ -2871,6 +2871,7 @@ function openCheckinPrefilled(info) {
     i: info.i || nowHHMM(),
     o: info.o || nowHHMM(),
     sv: info.sv || 'GP, RT',
+    f: info.f || '',
     nt: info.nt || '',
     parkSuggest: hint
   };
@@ -5223,6 +5224,12 @@ function getLowStockItems(A) {
   }).sort((a, b) => a.rem - b.rem);
 }
 
+function isXlpsSchedRaw(raw) {
+  const s = normSearch(String(raw || ''));
+  if (!s) return false;
+  return /\bxlps\b|xu\s*ly\s*phat\s*sinh|phat\s*sinh|khong\s*pdf|\bk\s*pdf\b/.test(s);
+}
+
 function computeDayReconcileDetail(dateIso, A) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(dateIso || '') ? dateIso : getTodayISO();
   const ds = (A.daySummaries || []).find(x => x.d === d) || {
@@ -5235,6 +5242,7 @@ function computeDayReconcileDetail(dateIso, A) {
 
   const matched = [];
   const missing = [];
+  const xlpsNoPdf = [];
   const usedVisitIds = new Set();
   const usedDrivePdfIds = new Set();
 
@@ -5275,7 +5283,13 @@ function computeDayReconcileDetail(dateIso, A) {
         return;
       }
 
-      // 3. Chưa có biên bản & chưa có PDF khớp đúng tên điểm
+      // 3. Nếu là điểm phát sinh không PDF (XLPS) -> tách riêng, KHÔNG báo đỏ thiếu PDF
+      if (isXlpsSchedRaw(trimmed)) {
+        xlpsNoPdf.push({ site: cn, raw, shift: sCode });
+        return;
+      }
+
+      // 4. Chưa có biên bản & chưa có PDF khớp đúng tên điểm
       missing.push({ site: cn, raw, shift: sCode });
     });
   });
@@ -5291,8 +5305,7 @@ function computeDayReconcileDetail(dateIso, A) {
 
   const badTime = vs.filter(v => v._err);
   const missingPdf = vs.filter(v => {
-    const fLow = normSearch(v.f || '');
-    if (/khong pdf|xlps/.test(fLow)) return false;
+    if (isXlpsSchedRaw((v.f || '') + ' ' + (v.sv || '') + ' ' + (v.nt || ''))) return false;
     return !(_localPdfIds.has(String(v.id)) || !!resolveDrivePdfId(v) || !!getVisitPdfDriveUrl(v));
   });
 
@@ -5302,7 +5315,7 @@ function computeDayReconcileDetail(dateIso, A) {
     totalScheduled: matched.length + missing.length,
     totalVisits: vs.length,
     totalDrivePdfs: dayDrivePdfs.length,
-    matched, missing, extra, extraPdfs, badTime, missingPdf
+    matched, missing, xlpsNoPdf, extra, extraPdfs, badTime, missingPdf
   };
 }
 
@@ -5383,7 +5396,14 @@ function renderDayReconcileHtml(dateIso, A, isModal) {
           <button type="button" class="btn btn-teal btn-sm" style="min-height:24px;padding:1px 7px;font-size:11px" data-fid="${esc(pf.id)}" data-fn="${esc(pf.name)}" onclick="openDrivePdfDirect(this.dataset.fid,this.dataset.fn)">📄 PDF</button>
         </div>`).join('')}
       ` : ''}
-      ${(!rec.missing.length && !rec.matched.length && !rec.extra.length && !rec.extraPdfs.length) ? '<div class="muted">Ngày này chưa có lịch và chưa có biên bản PDF.</div>' : ''}
+      ${(rec.xlpsNoPdf && rec.xlpsNoPdf.length) ? `
+        <div style="font-size:11.5px;font-weight:700;color:#0F766E;margin:6px 0 3px">⚡ Phát sinh không PDF — XLPS (${rec.xlpsNoPdf.length}) • bỏ qua cảnh báo thiếu PDF:</div>
+        ${rec.xlpsNoPdf.map(m => `<div class="rec-day-item">
+          <div style="flex:1;min-width:0"><strong>${esc(m.site)}</strong> <span class="muted">(${m.shift === 'T' ? 'Ca tối' : 'Ca ngày'} • XLPS)</span></div>
+          <button type="button" class="btn btn-outline btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" data-d="${rec.d}" data-s="${esc(m.site)}" data-sh="${m.shift}" onclick="${isModal ? 'closeModal();' : ''}openCheckinPrefilled({d:this.dataset.d,s:this.dataset.sh,name:this.dataset.s,sv:'RT (XLPS)',f:'Không PDF (XLPS)',nt:'Xử lý phát sinh (không có file PDF)',applyLastChem:true})">+ Ghi vật tư</button>
+        </div>`).join('')}
+      ` : ''}
+      ${(!rec.missing.length && !rec.matched.length && !rec.extra.length && !rec.extraPdfs.length && !(rec.xlpsNoPdf && rec.xlpsNoPdf.length)) ? '<div class="muted">Ngày này chưa có lịch và chưa có biên bản PDF.</div>' : ''}
     </div>
   `;
 }
@@ -5583,7 +5603,17 @@ function openEndOfDayModal(dateIso) {
           <button type="button" class="btn btn-primary btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" data-d="${d}" data-s="${esc(m.site)}" data-sh="${m.shift}" onclick="closeModal();openCheckinPrefilled({d:this.dataset.d,s:this.dataset.sh,name:this.dataset.s,applyLastChem:true})">+ Check-in</button>
         </div>`).join('')}
       </div>
-    ` : `<div class="smart-pk-hint" style="margin-bottom:10px">✓ Đã đủ biên bản cho toàn bộ điểm hôm nay!</div>`}
+    ` : `<div class="smart-pk-hint" style="margin-bottom:10px">✓ Đã đủ biên bản PDF cho toàn bộ điểm định kỳ hôm nay!</div>`}
+
+    ${(rec.xlpsNoPdf && rec.xlpsNoPdf.length) ? `
+      <div class="rec-day-box" style="border-left:4px solid #0F766E">
+        <div style="font-weight:700;font-size:12px;color:#0F766E;margin-bottom:5px">⚡ Điểm phát sinh không PDF — XLPS (${rec.xlpsNoPdf.length}):</div>
+        ${rec.xlpsNoPdf.map(m => `<div class="rec-day-item">
+          <div style="flex:1;min-width:0"><strong>${esc(m.site)}</strong> <span class="muted">(${m.shift==='T'?'Ca tối':'Ca ngày'} • không báo thiếu PDF)</span></div>
+          <button type="button" class="btn btn-outline btn-sm" style="min-height:26px;padding:2px 8px;font-size:11px" data-d="${d}" data-s="${esc(m.site)}" data-sh="${m.shift}" onclick="closeModal();openCheckinPrefilled({d:this.dataset.d,s:this.dataset.sh,name:this.dataset.s,sv:'RT (XLPS)',f:'Không PDF (XLPS)',nt:'Xử lý phát sinh (không có file PDF)',applyLastChem:true})">+ Ghi vật tư</button>
+        </div>`).join('')}
+      </div>
+    ` : ''}
 
     ${missingPks.length ? `
       <div class="rec-day-box" style="border-left:4px solid #D97706">
@@ -5809,7 +5839,8 @@ function renderOverview(A) {
     <div class="card today-card">
       <div class="card-title">
         <span>Hôm nay đi điểm nào</span>
-        <div style="display:flex;align-items:center;gap:5px">
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end">
+          <button type="button" class="route-opt-btn" onclick="openQuickAddStopModal('${todayIso}')" title="Thêm nhanh cơ sở phát sinh (XLPS không PDF) vào lịch hôm nay">+ Phát sinh</button>
           <button type="button" class="route-opt-btn" onclick="openEndOfDayModal()" title="Kiểm tra PDF thiếu, gửi xe thiếu & đồng bộ cuối ngày">✅ Chốt ngày</button>
           <span class="badge ${shiftBadgeClass(todayObj.type)}">${esc(todayObj.type)}</span>
         </div>
@@ -7110,6 +7141,7 @@ function buildScheduleHtml(A) {
           }).join('')}</ul>
         </div>` : ''}
         <div class="visit-actions" style="margin-top:8px">
+          <button type="button" class="btn btn-teal btn-sm" onclick="openQuickAddStopModal('${d.d}')">+ Phát sinh</button>
           <button class="btn btn-primary btn-sm" style="flex:1" onclick="openEditDayModal('${d.d}')">Sửa lịch ngày</button>
           <button class="btn btn-danger btn-sm" onclick="deleteScheduleDay('${d.d}')">Xóa lịch</button>
         </div>
@@ -7130,6 +7162,7 @@ function buildScheduleHtml(A) {
         <div style="display:flex;gap:5px">
           <button class="btn btn-outline btn-sm" onclick="openShiftCalcModal()" title="Tính chia giờ ca 8 tiếng">⏱ 8h</button>
           ${!isCalView ? `<button class="btn btn-outline btn-sm" onclick="ui.schedDesc=!ui.schedDesc;renderWork(computeAnalytics())">${ui.schedDesc?'↓':'↑'}</button>` : ''}
+          <button type="button" class="btn btn-gold btn-sm" onclick="openQuickAddStopModal('${ui.schedDateFilter || getTodayISO()}')" title="Thêm nhanh 1 điểm phát sinh (XLPS)">+ Phát sinh</button>
           <button class="btn btn-teal btn-sm" onclick="openAddDayModal()">+ Ngày</button>
         </div>
       </div>
@@ -7231,6 +7264,111 @@ function changeShiftType(d, newType) {
   renderWork(computeAnalytics());
   queueScheduleDateSync(d, false);
 }
+function openQuickAddStopModal(targetDate, defaultField) {
+  const dVal = (targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) ? targetDate : getTodayISO();
+  const isToday = dVal === getTodayISO();
+  const autoField = defaultField === 'nt' ? 'nt' : (defaultField === 'dt' ? 'dt' : ((isToday && new Date().getHours() >= 18) ? 'nt' : 'dt'));
+  const custSet = new Set(Object.keys(getKnownCustomers()));
+  Object.values(state.contacts || {}).forEach(c => { if (c && c.name) custSet.add(c.name); });
+  const custNames = Array.from(custSet).sort((a, b) => a.localeCompare(b, 'vi'));
+
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+      <h3 style="margin:0;color:var(--navy)">⚡ Thêm nhanh điểm phát sinh</h3>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <datalist id="qadd-cust-list">
+      ${custNames.map(n => `<option value="${esc(n)}"></option>`).join('')}
+    </datalist>
+    <div class="grid-2">
+      <div class="field"><label>Ngày</label><input type="date" id="qadd-date" value="${dVal}"></div>
+      <div class="field"><label>Buổi / Ca</label>
+        <select id="qadd-field">
+          <option value="dt" ${autoField === 'dt' ? 'selected' : ''}>☀️ Ca ngày</option>
+          <option value="nt" ${autoField === 'nt' ? 'selected' : ''}>🌙 Ca tối</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>Tên cơ sở / khách hàng</label>
+      <input type="text" id="qadd-name" list="qadd-cust-list" placeholder="VD: Phúc Long 1B Nguyễn Hữu Huân..." autocomplete="off">
+    </div>
+    <div class="field">
+      <label>Giờ hẹn / ghi chú ngắn (tùy chọn)</label>
+      <input type="text" id="qadd-time" placeholder="VD: 15h, 19h30, kiểm tra chuột...">
+    </div>
+    <label class="checkbox-row" style="margin-bottom:12px">
+      <input type="checkbox" id="qadd-xlps" checked>
+      <span>Đánh dấu <strong>(XLPS)</strong> — phát sinh không có PDF (tự bỏ qua cảnh báo thiếu PDF)</span>
+    </label>
+    <div class="btn-row" style="margin-bottom:8px">
+      <button type="button" class="btn btn-teal" style="flex:1" onclick="saveQuickAddStop(false)">+ Lưu vào lịch</button>
+      <button type="button" class="btn btn-primary" style="flex:1" onclick="saveQuickAddStop(true)">Lưu &amp; Ghi vật tư</button>
+    </div>
+    <button type="button" class="btn btn-outline btn-block" onclick="closeModal()">Hủy</button>
+  `);
+  setTimeout(() => {
+    const el = document.getElementById('qadd-name');
+    if (el) el.focus();
+  }, 60);
+}
+
+function saveQuickAddStop(openCheckinAfter) {
+  const d = (document.getElementById('qadd-date') ? document.getElementById('qadd-date').value : '').trim();
+  const field = (document.getElementById('qadd-field') ? document.getElementById('qadd-field').value : 'dt') === 'nt' ? 'nt' : 'dt';
+  const rawName = (document.getElementById('qadd-name') ? document.getElementById('qadd-name').value : '').trim();
+  const timeNote = (document.getElementById('qadd-time') ? document.getElementById('qadd-time').value : '').trim();
+  const isXlps = !!(document.getElementById('qadd-xlps') && document.getElementById('qadd-xlps').checked);
+
+  if (!d) return showToast('Vui lòng chọn ngày');
+  if (!rawName) return showToast('Vui lòng nhập tên cơ sở phát sinh');
+
+  const tagParts = [];
+  if (timeNote) tagParts.push(timeNote);
+  if (isXlps && !isXlpsSchedRaw(rawName + ' ' + timeNote)) tagParts.push('XLPS');
+  const entryText = tagParts.length ? `${rawName} (${tagParts.join(', ')})` : rawName;
+
+  let s = state.schedules.find(x => x.d === d);
+  if (!s) {
+    const dtObj = new Date(d + 'T12:00:00');
+    const isWknd = dtObj.getDay() === 0 || dtObj.getDay() === 6;
+    s = {
+      d,
+      wd: getVnWeekday(d),
+      t: isWknd ? 'Cuối tuần (T7/CN)' : 'Lịch ngày (Full ngày)',
+      dt: 'Không có',
+      nt: 'Không có',
+      no: ''
+    };
+    state.schedules.push(s);
+  }
+  const curList = splitLocations(s[field]);
+  const merged = dedupeSchedSites([...curList, entryText]);
+  s[field] = merged.length ? merged.join('; ') : entryText;
+
+  saveState();
+  closeModal();
+  queueScheduleDateSync(d, false);
+
+  if (openCheckinAfter) {
+    openCheckinPrefilled({
+      d,
+      s: field === 'nt' ? 'T' : 'N',
+      name: rawName,
+      sv: isXlps ? 'RT (XLPS)' : 'GP, RT',
+      f: isXlps ? 'Không PDF (XLPS)' : '',
+      nt: isXlps ? 'Xử lý phát sinh (không có file PDF)' : '',
+      applyLastChem: true
+    });
+    return;
+  }
+
+  if (!ui.openSchedDays) ui.openSchedDays = {};
+  ui.openSchedDays[d] = true;
+  renderCurrent();
+  showToast(`Đã thêm "${rawName}" vào ${field === 'nt' ? 'Ca tối' : 'Ca ngày'} ${fmtDate(d)}!`);
+}
+
 function openAddDayModal() {
   openEditDayModal('');
 }
@@ -8107,7 +8245,10 @@ async function saveVisit() {
   } else {
     const nextId = Math.max(0, ...state.visits.map(v => v.id)) + 1;
     savedId = nextId;
-    state.visits.push({ id: nextId, d, s, n, a, sv, i, o, m, f: pdfFile ? getStdPdfName({ d, n, s }) : 'Nhập trên app', nt, c, pdfUrl });
+    const autoNoPdfF = (ui.prefillVisit && ui.prefillVisit.f)
+      ? ui.prefillVisit.f
+      : (isXlpsSchedRaw(sv + ' ' + nt) ? 'Không PDF (XLPS)' : 'Nhập trên app');
+    state.visits.push({ id: nextId, d, s, n, a, sv, i, o, m, f: pdfFile ? getStdPdfName({ d, n, s }) : autoNoPdfF, nt, c, pdfUrl });
     const pkChk = document.getElementById('ci-park-chk');
     if (pkChk && pkChk.checked) {
       const rawFee = parseInt(document.getElementById('ci-park-fee').value, 10);
@@ -10244,6 +10385,7 @@ function computeDynamicReconcile(A, ymFilter) {
         const trimmed = loc.trim();
         if (/^\[hủy\]|^\[chung|^chung\s|^nghỉ|^không có|làm\s*bài\s*đánh\s*giá|thêm\s*thực\s*tế|ảnh\s*ghi:/i.test(trimmed)) return;
         if (/^pdf\s*thực\s*tế:/i.test(trimmed)) return;
+        if (isXlpsSchedRaw(trimmed)) return;
         const cn = cleanSchedSiteName(loc);
         if (!cn || cn.length < 3) return;
         if (!matchSiteInVisits(loc, sCode) && !matchSiteInVisits(loc, '')) {
@@ -10263,8 +10405,7 @@ function computeDynamicReconcile(A, ymFilter) {
     checkList(ds.nt, 'T');
 
     vs.forEach(v => {
-      const fLow = normSearch(v.f || '');
-      const isNoPdf = /khong pdf|xlps/.test(fLow);
+      const isNoPdf = isXlpsSchedRaw((v.f || '') + ' ' + (v.sv || '') + ' ' + (v.nt || ''));
       const hasPdfLink = _localPdfIds.has(String(v.id)) || !!resolveDrivePdfId(v) || !!getVisitPdfDriveUrl(v);
       if (v._err) {
         issues.push({
