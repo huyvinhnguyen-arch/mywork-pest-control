@@ -2304,7 +2304,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v104</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v105</span></h1>
       </div>
       <div class="topbar-right">
         <button type="button" class="theme-btn" id="themeToggleBtn" onclick="cycleThemeMode()" title="Đổi giao diện Sáng / Tối / Tự động ca đêm">🌙</button>
@@ -3032,13 +3032,14 @@ function getVisitPdfDriveUrl(v) {
   return '';
 }
 
-async function syncDrivePdfMapViaExec() {
+async function syncDrivePdfMapViaExec(force) {
   try {
     const cfg = loadSheetsCfg();
     const url = normWriteUrl(cfg.writeUrl);
     if (!url || !navigator.onLine) return false;
     const sep = url.includes('?') ? '&' : '?';
-    const res = await fetch(appendExecToken(url + sep + 'action=list_pdfs&_ts=' + Date.now()), { method: 'GET', redirect: 'follow', cache: 'no-store' });
+    const fTag = force ? '&force=1' : '';
+    const res = await fetch(appendExecToken(url + sep + 'action=list_pdfs' + fTag + '&_ts=' + Date.now()), { method: 'GET', redirect: 'follow', cache: 'no-store' });
     const txt = await res.text();
     let j = null;
     try { j = JSON.parse(txt); } catch (_) {}
@@ -3438,10 +3439,18 @@ function loadState() {
 let _stateRev = 1;
 let _analyticsCache = null;
 let _analyticsCacheSig = '';
+let _knownCustCache = null;
+let _knownCustRev = -1;
+let _siteAddrCache = new Map();
+let _siteAddrRev = -1;
 function invalidateAnalyticsCache() {
   _stateRev++;
   _analyticsCache = null;
   _analyticsCacheSig = '';
+  _knownCustCache = null;
+  _knownCustRev = -1;
+  _siteAddrCache.clear();
+  _siteAddrRev = -1;
 }
 function saveState() {
   invalidateAnalyticsCache();
@@ -4651,7 +4660,7 @@ function getAllSitePdfs(siteQuery) {
 async function refreshSitePdfsAndReopen(siteName, mode) {
   if (!navigator.onLine) return showToast('Đang mất mạng — dùng danh sách PDF đang có trên máy');
   showToast('Đang tải toàn bộ danh sách file PDF từ Drive...');
-  await syncDrivePdfMapViaExec();
+  await syncDrivePdfMapViaExec(true);
   if (mode === 'allPdfs') openCustomerAllPdfsModal(siteName);
   else openCustomerProfileModal(siteName);
 }
@@ -5559,17 +5568,23 @@ function findSiteAddressFromPdf(rawSite) {
   if (!clean) return '';
   const qNorm = expandSiteAbbrev(clean);
   if (!qNorm) return '';
+  if (_siteAddrRev !== _stateRev) {
+    _siteAddrCache.clear();
+    _siteAddrRev = _stateRev;
+  }
+  if (_siteAddrCache.has(qNorm)) return _siteAddrCache.get(qNorm);
 
   // 1. Ưu tiên tìm địa chỉ thực tế từ biên bản PDF (state.visits)
   const known = getKnownCustomers();
   let bestAddr = '';
   let bestScore = 0;
+  const cleanTokens = normSiteTokensForMatch(clean);
 
   const checkCandidate = (name, addr, bonus) => {
     if (!addr || !addr.trim()) return;
     if (!strictSiteNameMatches(clean, name, addr)) return;
     const cNorm = normSiteTokensForMatch(name);
-    const sc = (cNorm === normSiteTokensForMatch(clean) ? 100 : 80) + bonus;
+    const sc = (cNorm === cleanTokens ? 100 : 80) + bonus;
     if (sc > bestScore) { bestScore = sc; bestAddr = addr.trim(); }
   };
 
@@ -5578,7 +5593,9 @@ function findSiteAddressFromPdf(rawSite) {
     if (c && c.name && c.addr) checkCandidate(c.name, c.addr, 0);
   });
 
-  return bestScore >= 50 ? bestAddr : '';
+  const resAddr = bestScore >= 50 ? bestAddr : '';
+  _siteAddrCache.set(qNorm, resAddr);
+  return resAddr;
 }
 function cleanAddressForMaps(addr) {
   if (!addr) return '';
@@ -6867,8 +6884,11 @@ function runShiftCalc() {
 }
 
 function getKnownCustomers() {
+  if (_knownCustCache && _knownCustRev === _stateRev) return _knownCustCache;
   const map = {};
   state.visits.forEach(v => { if (v.n && !map[v.n]) map[v.n] = v.a || ''; });
+  _knownCustCache = map;
+  _knownCustRev = _stateRev;
   return map;
 }
 
@@ -7370,16 +7390,6 @@ function buildCheckinHtml(A) {
   `;
 }
 
-function toggleCiForm() { ui.ciFormOpen = !ui.ciFormOpen; if (!ui.ciFormOpen) { ui.editVisitId = null; ui.prefillVisit = null; } renderWork(computeAnalytics()); }
-let _ciSearchTimer = null;
-function onCiSearch(val) {
-  ui.ciSearch = val;
-  clearTimeout(_ciSearchTimer);
-  _ciSearchTimer = setTimeout(() => {
-    const box = document.getElementById('ci-results');
-    if (box) box.innerHTML = buildCheckinListHtml(computeAnalytics());
-  }, 120);
-}
 function autofillAddr(name) {
   const map = getKnownCustomers();
   const aEl = document.getElementById('ci-addr');
@@ -8452,10 +8462,21 @@ function renderChem(A) {
   `;
 }
 
+function applyServerNhapKhoResponse(j) {
+  if (!j || typeof j !== 'object') return;
+  if (Array.isArray(j.nhapKho)) state.nhapKho = j.nhapKho;
+  if (j.inventoryTotals && typeof j.inventoryTotals === 'object') {
+    CHEM_DEFS.forEach(cd => {
+      const v = j.inventoryTotals[cd.code.toUpperCase()];
+      if (v != null && !isNaN(Number(v))) state.inventory[cd.key] = Math.max(0, Number(v));
+    });
+  }
+}
+
 function buildNhapKhoHistoryHtml() {
   const list = Array.isArray(state.nhapKho) ? [...state.nhapKho] : [];
   list.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || ((Number(b.stt) || 0) - (Number(a.stt) || 0)));
-  const shown = list.slice(0, 30);
+  const shown = list.slice(0, 35);
   return `
     <details class="card acc-card acc-tool" style="margin-bottom:12px">
       <summary>
@@ -8471,6 +8492,7 @@ function buildNhapKhoHistoryHtml() {
                   <th>Ngày</th>
                   <th>Sản phẩm</th>
                   <th class="num">SL nhập</th>
+                  <th style="width:54px"></th>
                 </tr>
               </thead>
               <tbody>
@@ -8481,6 +8503,10 @@ function buildNhapKhoHistoryHtml() {
                     ${(it.lot || it.note) ? `<div class="muted" style="font-size:11px">${[it.lot ? ('Lô/Seri: ' + it.lot) : '', it.note].filter(Boolean).map(esc).join(' • ')}</div>` : ''}
                   </td>
                   <td class="num ${Number(it.qty) < 0 ? 'neg' : 'pos'}" style="white-space:nowrap">${Number(it.qty) > 0 ? '+' : ''}${fmtNum(it.qty)} ${esc(it.unit)}</td>
+                  <td style="white-space:nowrap;text-align:right">
+                    <button type="button" class="lot-mini-btn" onclick="openEditStockImportModal(${Number(it.stt) || 0})" title="Sửa phiếu nhập #${Number(it.stt) || 0}">✏️</button>
+                    <button type="button" class="lot-mini-btn del-backup" onclick="deleteStockImportItem(${Number(it.stt) || 0})" title="Xóa phiếu nhập #${Number(it.stt) || 0}">×</button>
+                  </td>
                 </tr>`).join('')}
               </tbody>
             </table>
@@ -8490,6 +8516,139 @@ function buildNhapKhoHistoryHtml() {
       </div>
     </details>
   `;
+}
+
+function openEditStockImportModal(stt) {
+  const rec = (state.nhapKho || []).find(x => Number(x.stt) === Number(stt));
+  if (!rec) return showToast('Không tìm thấy phiếu nhập kho #' + stt);
+  const curCd = CHEM_DEFS.find(c => c.code.toUpperCase() === String(rec.code || '').toUpperCase());
+  const curKey = curCd ? curCd.key : 'mxt';
+  const opts = CHEM_DEFS.map(cd =>
+    `<option value="${cd.key}" ${cd.key === curKey ? 'selected' : ''}>${esc(cd.short)} (${cd.code}) — ${cd.unit}</option>`
+  ).join('');
+  openModal(`
+    <h3 style="margin:0 0 8px;color:var(--navy)">✏️ Sửa phiếu Nhập kho #${Number(rec.stt)}</h3>
+    <div class="muted" style="margin-bottom:10px">Cập nhật trực tiếp trên tab <code>Nhap_Kho</code> — công thức tồn kho tự tính lại ngay.</div>
+    <input type="hidden" id="eimp-stt" value="${Number(rec.stt)}">
+    <div class="grid-2">
+      <div class="field"><label>Ngày nhập</label><input type="date" id="eimp-date" value="${esc(normDateISO(rec.date) || getTodayISO())}"></div>
+      <div class="field"><label>Số lượng nhập</label><input type="number" step="any" id="eimp-qty" value="${esc(rec.qty)}"></div>
+    </div>
+    <div class="field">
+      <label>Hóa chất / Vật tư</label>
+      <select id="eimp-key">${opts}</select>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>Số lô / Phiếu xuất</label><input type="text" id="eimp-lot" value="${esc(rec.lot || '')}"></div>
+      <div class="field"><label>Ghi chú</label><input type="text" id="eimp-note" value="${esc(rec.note || '')}"></div>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-primary" style="flex:1" onclick="submitEditStockImportModal()">💾 Lưu thay đổi</button>
+      <button type="button" class="btn btn-danger btn-sm" onclick="closeModal();deleteStockImportItem(${Number(rec.stt)})">Xóa</button>
+      <button type="button" class="btn btn-outline" onclick="closeModal()">Hủy</button>
+    </div>
+  `);
+}
+
+async function submitEditStockImportModal() {
+  const stt = parseInt(document.getElementById('eimp-stt').value, 10);
+  const rec = (state.nhapKho || []).find(x => Number(x.stt) === stt);
+  if (!rec) return closeModal();
+  const d = (document.getElementById('eimp-date').value || '').trim() || rec.date;
+  const key = (document.getElementById('eimp-key').value || '').trim();
+  const qty = parseFloat(document.getElementById('eimp-qty').value);
+  const lot = (document.getElementById('eimp-lot').value || '').trim();
+  const note = (document.getElementById('eimp-note').value || '').trim();
+  const cd = CHEM_DEFS.find(c => c.key === key);
+  if (!cd || isNaN(qty) || qty === 0) return showToast('Vui lòng nhập số lượng hợp lệ (khác 0)');
+
+  const oldSnapshot = { oldDate: rec.date, oldCode: rec.code, oldQty: rec.qty };
+  const oldCd = CHEM_DEFS.find(c => c.code.toUpperCase() === String(rec.code || '').toUpperCase());
+  if (oldCd) state.inventory[oldCd.key] = Math.max(0, (Number(state.inventory[oldCd.key]) || 0) - (Number(rec.qty) || 0));
+  state.inventory[cd.key] = Math.max(0, (Number(state.inventory[cd.key]) || 0) + qty);
+  Object.assign(rec, { date: d, code: cd.code, name: cd.name, qty, unit: cd.unit, lot, note });
+  saveState();
+  closeModal();
+  renderCurrent();
+
+  const cfg = loadSheetsCfg();
+  const url = normWriteUrl(cfg.writeUrl);
+  if (url && navigator.onLine) {
+    showToast(`Đang cập nhật phiếu nhập kho #${stt}...`);
+    try {
+      const payload = withExecAuth({
+        action: 'edit_stock_import',
+        stt,
+        date: d,
+        code: cd.code,
+        name: cd.name,
+        qty,
+        unit: cd.unit,
+        lot,
+        note,
+        ...oldSnapshot
+      });
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload),
+        redirect: 'follow'
+      });
+      const j = JSON.parse(await res.text());
+      if (j && j.ok) {
+        applyServerNhapKhoResponse(j);
+        saveState();
+        renderCurrent();
+        showToast('✅ ' + (j.message || 'Đã sửa phiếu nhập kho!'));
+        return;
+      }
+      showToast('⚠️ ' + ((j && j.error) || 'Chưa sửa được trên Sheet — cần cập nhật Code.gs v105'));
+    } catch (e) {
+      showToast('⚠️ Lỗi kết nối khi sửa phiếu nhập kho');
+    }
+  } else {
+    showToast('Đang offline — vui lòng bấm đồng bộ khi có mạng để cập nhật tab Nhap_Kho');
+  }
+}
+
+async function deleteStockImportItem(stt) {
+  const rec = (state.nhapKho || []).find(x => Number(x.stt) === Number(stt));
+  if (!rec) return showToast('Không tìm thấy phiếu nhập kho #' + stt);
+  if (!confirm(`Xóa phiếu nhập kho #${rec.stt}: ${rec.name} (${rec.qty} ${rec.unit}, ngày ${fmtDate(rec.date)})?`)) return;
+
+  const oldSnapshot = { stt: rec.stt, oldDate: rec.date, oldCode: rec.code, oldQty: rec.qty };
+  const oldCd = CHEM_DEFS.find(c => c.code.toUpperCase() === String(rec.code || '').toUpperCase());
+  if (oldCd) state.inventory[oldCd.key] = Math.max(0, (Number(state.inventory[oldCd.key]) || 0) - (Number(rec.qty) || 0));
+  state.nhapKho = (state.nhapKho || []).filter(x => Number(x.stt) !== Number(stt));
+  saveState();
+  renderCurrent();
+
+  const cfg = loadSheetsCfg();
+  const url = normWriteUrl(cfg.writeUrl);
+  if (url && navigator.onLine) {
+    showToast(`Đang xóa phiếu nhập #${stt} trên Master Sheet...`);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(withExecAuth({ action: 'delete_stock_import', ...oldSnapshot })),
+        redirect: 'follow'
+      });
+      const j = JSON.parse(await res.text());
+      if (j && j.ok) {
+        applyServerNhapKhoResponse(j);
+        saveState();
+        renderCurrent();
+        showToast('✅ ' + (j.message || 'Đã xóa phiếu nhập kho!'));
+        return;
+      }
+      showToast('⚠️ ' + ((j && j.error) || 'Chưa xóa được trên Sheet — cần cập nhật Code.gs v105'));
+    } catch (e) {
+      showToast('⚠️ Lỗi kết nối khi xóa phiếu nhập kho');
+    }
+  } else {
+    showToast('Đang offline — mở lại khi có mạng để đồng bộ xóa trên Nhap_Kho');
+  }
 }
 
 // --- MODAL QUÉT & THÊM SỐ LÔ HÓA CHẤT (HỖ TRỢ DỰ PHÒNG / THAY THẾ) ---
@@ -8791,11 +8950,10 @@ async function submitStockImportModal() {
       let j = null;
       try { j = JSON.parse(txt); } catch (_) {}
       if (j && j.ok) {
-        if (j.totalIn != null && !isNaN(Number(j.totalIn))) {
-          state.inventory[key] = Number(j.totalIn);
-          saveState();
-          renderCurrent();
-        }
+        applyServerNhapKhoResponse(j);
+        if (j.totalIn != null && !isNaN(Number(j.totalIn))) state.inventory[key] = Number(j.totalIn);
+        saveState();
+        renderCurrent();
         showToast('✅ ' + (j.message || `Đã nhập ${cd.short} (+${qty} ${cd.unit}) vào Nhap_Kho!`));
         return;
       }
@@ -9861,6 +10019,7 @@ function renderMore(A) {
           </div>
           <button type="button" class="btn btn-primary btn-sm btn-block" style="margin-bottom:8px" onclick="triggerSyncNhvFromUi('all')">📊 Đồng bộ cả Hóa chất &amp; Gửi xe → File công ty NGUYỄN HUY VINH</button>
           <button class="btn btn-primary btn-sm btn-block" style="margin-bottom:8px" onclick="openSheetsConfigModal()">🔗 Cài đặt đồng bộ 2 chiều Google Sheets</button>
+          <button type="button" class="btn btn-outline btn-sm btn-block" style="margin-bottom:8px" onclick="triggerManualMasterBackup()">💾 Sao lưu Master Sheet vào Drive (Rentokil/Backup)</button>
           <button class="btn btn-gold btn-sm btn-block" style="margin-bottom:8px" onclick="pushAllToGoogleSheets()">⬆ Đẩy toàn bộ dữ liệu trên máy lên Sheet</button>
           <button class="btn btn-danger btn-sm btn-block" onclick="resetOriginalData()">🗑️ Xóa bộ nhớ đệm máy &amp; tải lại từ Sheet</button>
         </div>
@@ -10698,11 +10857,12 @@ function isUserEditingForm() {
   return false;
 }
 
-async function fetchAllSheetsPrivateViaExec(cfg) {
+async function fetchAllSheetsPrivateViaExec(cfg, skipPdfs) {
   const url = normWriteUrl(cfg.writeUrl);
   if (!url) return null;
   const sep = url.includes('?') ? '&' : '?';
-  const reqUrl = appendExecToken(`${url}${sep}action=read_all&_ts=${Date.now()}`);
+  const pdfFlag = skipPdfs ? '&skipPdfs=1' : '';
+  const reqUrl = appendExecToken(`${url}${sep}action=read_all${pdfFlag}&_ts=${Date.now()}`);
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), 22000) : null;
   let res;
@@ -10792,7 +10952,8 @@ async function syncFromGoogleSheets(isManual) {
   try {
     if (hasWrite) {
       try {
-        const privRes = await fetchAllSheetsPrivateViaExec(cfg);
+        const canSkipPdfs = !isManual && Array.isArray(state.drivePdfList) && state.drivePdfList.length > 0;
+        const privRes = await fetchAllSheetsPrivateViaExec(cfg, canSkipPdfs);
         if (privRes && privRes.sheets) {
           privateSheets = privRes.sheets;
           if (Array.isArray(privRes.pdfs) && privRes.pdfs.length) {
@@ -12012,6 +12173,27 @@ async function syncNhvViaExec(mode, fromDateIso) {
   if (json.ok && !json.notConfigured) _lastServerNhvConfigured = true;
   if (json.notConfigured) _lastServerNhvConfigured = false;
   return json;
+}
+
+async function triggerManualMasterBackup() {
+  const cfg = loadSheetsCfg();
+  const url = normWriteUrl(cfg.writeUrl);
+  if (!url) { openSheetsConfigModal(); return showToast('Chưa gắn link Apps Script (/exec)'); }
+  if (!navigator.onLine) return showToast('Đang mất mạng — chưa thể sao lưu lên Google Drive');
+  showToast('Đang tạo bản sao lưu Master Sheet vào Rentokil/Backup...');
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(withExecAuth({ action: 'backup_now' })),
+      redirect: 'follow'
+    });
+    const j = JSON.parse(await res.text());
+    if (j && j.ok) showToast('✅ ' + (j.message || 'Đã sao lưu Master Sheet!'));
+    else showToast('⚠️ ' + ((j && j.error) || 'Cần cập nhật Code.gs v105 để dùng sao lưu tự động'));
+  } catch (e) {
+    showToast('⚠️ Lỗi gọi sao lưu: ' + (e.message || e));
+  }
 }
 
 async function triggerSyncNhvFromUi(mode) {
@@ -13748,140 +13930,6 @@ async function showSiteInfo(site) {
   say(lines.join('\n'), buildGoogleMapsUrl(addr, raw));
 }
 
-// Smart Context Pruning (chỉ bơm phần dữ liệu liên quan câu hỏi để AI phản hồi nhanh & tiết kiệm quota!)
-function buildSmartContextForQuery(userText) {
-  const A = computeAnalytics();
-  const today = getTodayISO();
-  const tomorrow = new Date(Date.now() + 86400000).toLocaleDateString('sv-SE');
-  const curYm = today.slice(0, 7);
-  const qNorm = normSearch(userText || '');
-
-  const dayStr = d => {
-    const s = state.schedules.find(x => x.d === d);
-    return s ? `${s.t} | Ngày:[${s.dt}] | Tối:[${s.nt}]${s.no ? ' | GC:' + s.no : ''}` : 'chưa có lịch';
-  };
-
-  const act = schedTimer.active;
-  const activeTimerTxt = act
-    ? `ĐỒNG HỒ ĐANG CHẠY: ${cleanSchedSiteName(act.name) || act.name} (ngày ${act.d}, ${act.field === 'nt' ? 'ca tối' : 'ca ngày'}, bắt đầu ${act.startHHMM}, đã chạy ${fmtHMS(Math.floor((Date.now() - act.startMs) / 1000))}).`
-    : 'Đồng hồ bấm giờ: đang tắt.';
-
-  const invLines = CHEM_DEFS.map(cd => {
-    const inp = Number(state.inventory[cd.key]) || 0;
-    const used = Number(A.chemTotals[cd.key]) || 0;
-    const lots = getChemLotList(cd.key);
-    const loTxt = lots.length ? `,Lô=${lots[0]}${lots.length > 1 ? '(Dự phòng:' + lots.slice(1).join(',') + ')' : ''}` : '';
-    return `${cd.code}(${cd.short}):Nhập=${inp},Dùng=${used},Tồn=${inp - used}${cd.unit}${loTxt}`;
-  }).join(' ; ');
-
-  const pkMonth = state.parking.filter(p => (p.d || '').startsWith(curYm));
-  const pkMonthSum = pkMonth.reduce((a, b) => a + (Number(b.fee) || 0), 0);
-
-  const blocks = [
-    `NGUỒN: Đã đồng bộ 2 chiều Google Sheet "${MASTER_SHEET_NAME}" (6 tab chính + Liên hệ). KHÔNG nói "không có quyền Google Sheet".`,
-    `Hôm nay: ${today} (${getVnWeekday(today)}), giờ máy: ${nowHHMM()}.`,
-    activeTimerTxt,
-    `HÔM NAY (${today}): ${dayStr(today)}`,
-    `NGÀY MAI (${tomorrow}): ${dayStr(tomorrow)}`,
-    `Tổng quan toàn bộ: ${A.totalPdf} PDF (${A.totalDayPdf} ngày/${A.totalNightPdf} tối), ${fmtNum(A.totalValidHrs, 2)}h hợp lệ, ${A.otConfirmedDays} buổi tăng ca tối. Gửi xe ${curYm}: ${pkMonth.length} lượt (${fmtVnd(pkMonthSum)}).`,
-    `TỒN KHO: ${invLines}`
-  ];
-
-  const isAudioOrEmpty = !qNorm;
-  const wantsHistory = isAudioOrEmpty || /(ngay|thang|mung|lich|du lieu|pdf|bien ban|check.?in|gio|sheet|bang tinh|bao cao|tong|hoa chat|tang ca|canh bao|\d{1,2}\/\d{1,2}|\d{1,2}\s*thang)/.test(qNorm);
-  const wantsParking = isAudioOrEmpty || /(gui xe|ve xe|phi|tien xe|parking)/.test(qNorm);
-  const wantsContacts = isAudioOrEmpty || /(goi|sdt|so dien thoai|lien he|quan ly|dia chi|map|duong|chi duong|dan duong)/.test(qNorm);
-  const wantsRecs = /(khuyen nghi|ghi chu|ve sinh|chuot|gian|kien|ruoi|muoi|an toan|cach ly|bao cao dich vu|moi|rep|bo chet|than lan|them moi)/.test(qNorm);
-
-  // Schedules: full list if history/schedule asked, else recent 7 days
-  const schedList = [...state.schedules].sort((a, b) => a.d.localeCompare(b.d));
-  const schedSlice = wantsHistory ? schedList : schedList.slice(-7);
-  blocks.push(`\n=== LỊCH CA (${schedSlice.length}/${schedList.length} ngày) ===\n` +
-    schedSlice.map(s => `${s.d}(${s.wd},${s.t}): N=[${s.dt}] | T=[${s.nt}]`).join('\n'));
-
-  // Visits: only include matching or full when needed (keeps fast prompts tiny!)
-  if (wantsHistory) {
-    // Try extracting a specific day like "ngay 1 thang 12" or "07/12"
-    let matchedVisits = state.visits;
-    const dm1 = qNorm.match(/(?:ngay|mung)\s*(\d{1,2})(?:\s*thang\s*(\d{1,2}))?/);
-    const dm2 = qNorm.match(/\b(\d{1,2})\/(\d{1,2})\b/);
-    const mDay = dm1 ? dm1[1] : (dm2 ? dm2[1] : '');
-    const mMon = (dm1 && dm1[2]) ? dm1[2] : (dm2 ? dm2[2] : '');
-    if (mDay && !/(tat ca|ca thang|tong hop|toan bo)/.test(qNorm)) {
-      const dd = mDay.padStart(2, '0');
-      const sub = state.visits.filter(v => v.d.endsWith('-' + dd) && (!mMon || v.d.slice(5, 7) === mMon.padStart(2, '0')));
-      if (sub.length) matchedVisits = sub;
-    }
-    blocks.push(`\n=== BIÊN BẢN CHECK-IN (${matchedVisits.length} dòng) ===\n` +
-      matchedVisits.map(v => `${v.d}[${v.s}] ${v.n} (${v.i}-${v.o},${v._mins||0}p)${chemListText(v.c) ? ' | ' + chemListText(v.c) : ''}`).join('\n'));
-  }
-
-  if (wantsParking) {
-    blocks.push(`\n=== GỬI XE (${state.parking.length} lượt) ===\n` +
-      state.parking.map(p => `${p.d} | ${p.site} | ${p.i}-${p.o} | ${p.fee}đ`).join('\n'));
-  }
-
-  if (wantsContacts) {
-    const sites = new Map();
-    Object.entries(getKnownCustomers()).forEach(([n, a]) => sites.set(normSearch(n), `${n} | ${a}`));
-    Object.values(state.contacts || {}).forEach(c => c && c.name && sites.set(normSearch(c.name), `${c.name} | ${c.addr || ''} | QL:${c.manager || ''} | ${c.phone || ''}`));
-    let arr = [...sites.values()];
-    if (!isAudioOrEmpty && arr.length > 35) {
-      const words = qNorm.split(/\s+/).filter(w => w.length >= 2);
-      const hits = arr.filter(line => words.some(w => normSearch(line).includes(w)));
-      if (hits.length) arr = hits.slice(0, 35);
-      else arr = arr.slice(0, 35);
-    }
-    blocks.push(`\n=== CƠ SỞ & LIÊN HỆ (${arr.length}) ===\n` + arr.join('\n'));
-  }
-
-  if (wantsRecs) {
-    const words = qNorm.split(/\s+/).filter(w => w.length >= 2);
-    const hits = state.recs.filter(r => words.some(w => normSearch(r.cat + ' ' + r.t + ' ' + r.site).includes(w))).slice(0, 20);
-    const pick = hits.length ? hits : state.recs.slice(0, 15);
-    blocks.push(`\n=== KHUYẾN NGHỊ HIỆN CÓ (Tổng ${state.recs.length} mục | Nhóm: ${getAllRecCategories().join(', ')}) ===\n` +
-      pick.map(r => `#${r.id} [${r.cat}|${r.pri||'Cao'}|${r.site||''}] ${r.t}: ${r.ds}`).join('\n'));
-  }
-
-  if (/(canh bao|loi|thieu pdf|doi chieu)/.test(qNorm) && state.alerts && state.alerts.length) {
-    blocks.push(`\n=== CẢNH BÁO ===\n` + state.alerts.map(a => `[${a.sv}] ${a.d} ${a.t}: ${a.ds}`).join('\n'));
-  }
-
-  // Tiêm tình hình việc hôm nay + Trí nhớ dài hạn & Thói quen đã học để Bot chủ động hiểu Vinh cần gì!
-  const brief = buildTodaySmartBriefing();
-  const mem = loadAiMemory();
-  const todayPlanLines = [
-    `Khung giờ hiện tại: ${getSlotLabelVN(brief.slot)}.`,
-    `Tiến độ hôm nay: Đã chốt ${brief.doneCount}/${brief.allCount} điểm.` + (brief.pendingLocs.length ? ` Còn chưa làm: ${brief.pendingLocs.map(x => x.raw).join(' ; ')}.` : ' Đã hoàn thành hết các điểm trong lịch!'),
-    brief.missingParkToday.length ? `Điểm hôm nay chưa ghi vé gửi xe: ${brief.missingParkToday.map(x => `${x.site} (thường ${fmtVnd(x.suggestFee)})`).join(', ')}.` : '',
-    brief.missingPdfToday.length ? `Biên bản hôm nay chưa có PDF: ${brief.missingPdfToday.map(x => x.site).join(', ')}.` : '',
-    brief.lowStock.length ? `Vật tư/hóa chất tồn thấp hoặc âm: ${brief.lowStock.map(c => c.short).join(', ')}.` : ''
-  ].filter(Boolean);
-  blocks.push('\n=== TÌNH HÌNH THỰC TẾ HÔM NAY (DÙNG ĐỂ CHỦ ĐỘNG GỢI Ý) ===\n' + todayPlanLines.join('\n'));
-
-  const memLines = [];
-  if (mem.facts.length) {
-    memLines.push('Các quy tắc & ghi nhớ Vinh đã dặn:\n' + mem.facts.map((f, idx) => `${idx + 1}. [${f.cat || 'Quy tắc'}] ${f.text}`).join('\n'));
-  }
-  if (brief.topSlotActs.length) {
-    memLines.push(`Thói quen Vinh hay làm vào ${getSlotLabelVN(brief.slot)}: ${brief.topSlotActs.join(', ')}.`);
-  }
-  if (mem.recentIntents.length) {
-    memLines.push('5 yêu cầu gần nhất của Vinh: ' + mem.recentIntents.slice(-5).map(x => `"${x.text}" (${x.ts})`).join(' | '));
-  }
-  if (memLines.length) {
-    blocks.push('\n=== TRÍ NHỚ DÀI HẠN & THÓI QUEN CỦA VINH ===\n' + memLines.join('\n'));
-  }
-
-  const extraSheets = getExtraSheetsCache();
-  if (extraSheets.length) {
-    blocks.push('\n=== GOOGLE SHEET BỔ SUNG ===\n' + extraSheets.map(s =>
-      s.ok ? `--- Sheet #${s.idx} ---\n${s.text}` : `--- Sheet #${s.idx}: LỖI (${s.error}) ---`
-    ).join('\n'));
-  }
-
-  return blocks.join('\n');
-}
 
 // Smart Jump to Exact Tab + Sub-tab + Date
 function navigateToAiTarget(data) {
@@ -15550,6 +15598,33 @@ const AI_TOOL_DECLARATIONS = [
     }
   },
   {
+    name: 'query_nhap_kho',
+    description: 'Tra cứu lịch sử các phiếu nhập kho từ tab Nhap_Kho (ngày nhập, sản phẩm, số lượng nhập, số lô/Seri, ghi chú) theo tháng, ngày hoặc tên/mã hóa chất.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        month: { type: 'STRING', description: 'Tháng YYYY-MM (vd 2027-01)' },
+        date: { type: 'STRING', description: 'Ngày YYYY-MM-DD' },
+        code: { type: 'STRING', description: 'Mã hoặc tên hóa chất/vật tư' }
+      }
+    }
+  },
+  {
+    name: 'add_stock_import',
+    description: 'Ghi nhận 1 phiếu nhập kho mới vào tab Nhap_Kho trên Master Sheet (luôn hiện thẻ xác nhận). Dùng khi Vinh báo vừa nhận thêm hàng / nhập kho mới kèm ngày, số lượng, số lô/Seri.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        code: { type: 'STRING', description: 'Mã hoặc tên hóa chất/vật tư (VD: MXT, KCS, RAS, LMC...)' },
+        qty: { type: 'NUMBER', description: 'Số lượng nhập thêm theo đơn vị chuẩn (ml / g / pcs)' },
+        date: { type: 'STRING', description: 'Ngày nhập YYYY-MM-DD (mặc định hôm nay)' },
+        lot: { type: 'STRING', description: 'Số lô / Số Seri phiếu xuất (nếu có)' },
+        note: { type: 'STRING', description: 'Ghi chú đợt nhập (nếu có)' }
+      },
+      required: ['code', 'qty']
+    }
+  },
+  {
     name: 'query_parking',
     description: 'Tra cứu lượt gửi xe và tự tính tổng tiền theo ngày, khoảng ngày, tháng hoặc tên cơ sở.',
     parameters: {
@@ -16310,6 +16385,96 @@ async function runAiToolCall(name, args, uiAttachments, callMeta) {
       list = list.filter(x => lowKeys.has(x.code));
     }
     return { ok: true, dataSyncedAsOf: syncInfo.note, count: list.length, items: list };
+  }
+
+  if (name === 'query_nhap_kho') {
+    const pD = parseStrictDateISO(args.date);
+    const pM = parseStrictMonthYM(args.month);
+    if (!pD.ok) return { ok: false, error: pD.error, dataSyncedAsOf: syncInfo.note };
+    if (!pM.ok) return { ok: false, error: pM.error, dataSyncedAsOf: syncInfo.note };
+    let list = Array.isArray(state.nhapKho) ? [...state.nhapKho] : [];
+    if (pD.value) list = list.filter(x => (x.date || '') === pD.value);
+    else if (pM.value) list = list.filter(x => (x.date || '').startsWith(pM.value));
+    if (args.code) {
+      const cRes = resolveChemDefStrict(args.code);
+      if (cRes.status !== 'exact') {
+        return {
+          ok: false, needsClarification: true, candidates: cRes.candidates || [], dataSyncedAsOf: syncInfo.note,
+          error: `Chưa rõ tên hóa chất "${args.code}": ${(cRes.candidates || []).join(' / ')}`
+        };
+      }
+      list = list.filter(x => String(x.code || '').toUpperCase() === cRes.def.code.toUpperCase());
+    }
+    list.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || ((Number(b.stt) || 0) - (Number(a.stt) || 0)));
+    const totalsByCode = {};
+    list.forEach(x => {
+      const c = String(x.code || '').toUpperCase();
+      totalsByCode[c] = Math.round(((totalsByCode[c] || 0) + (Number(x.qty) || 0)) * 100) / 100;
+    });
+    return { ok: true, dataSyncedAsOf: syncInfo.note, count: list.length, totalsByCode, items: list.slice(0, 30) };
+  }
+
+  if (name === 'add_stock_import') {
+    const cResImp = resolveChemDefStrict(args.code || '');
+    if (cResImp.status !== 'exact') {
+      return {
+        ok: false, needsClarification: true, candidates: cResImp.candidates || [],
+        error: cResImp.status === 'ambiguous'
+          ? `Tên "${args.code}" chưa rõ là loại nào: ${(cResImp.candidates || []).join(' / ')}.`
+          : `Không tìm thấy mã hóa chất/vật tư "${args.code}".`
+      };
+    }
+    const cd = cResImp.def;
+    const qtyNum = Number(args.qty);
+    if (!isFinite(qtyNum) || qtyNum <= 0) return { ok: false, error: `Số lượng nhập "${args.qty}" phải lớn hơn 0.` };
+    const pD = parseStrictDateISO(args.date);
+    if (!pD.ok) return { ok: false, error: pD.error };
+    const dImp = pD.value || getTodayISO();
+    const lotImp = String(args.lot || '').trim();
+    const noteImp = String(args.note || ('Nhập kho qua Trợ lý AI (' + fmtDate(dImp) + ')')).trim();
+    const curIn = Number(state.inventory[cd.key]) || 0;
+    const newIn = Math.round((curIn + qtyNum) * 100) / 100;
+    const preview = `Ghi phiếu Nhập kho (Nhap_Kho): +${fmtNum(qtyNum)} ${cd.unit} ${cd.short} (${cd.code}) ngày ${fmtDate(dImp)}${lotImp ? ' • Lô/Seri: ' + lotImp : ''} • Tổng nhập: ${fmtNum(curIn)} → ${fmtNum(newIn)} ${cd.unit}`;
+    const cId = createPendingConfirmation(name, args, preview, () => {
+      const undoId = createUndoSnapshot(preview, ['inventory']);
+      state.inventory[cd.key] = newIn;
+      if (lotImp) {
+        const lots = getChemLotList(cd.key);
+        if (!lots.some(x => x.toLowerCase() === lotImp.toLowerCase())) {
+          lots.push(lotImp);
+          setChemLotList(cd.key, lots);
+        }
+      }
+      if (!Array.isArray(state.nhapKho)) state.nhapKho = [];
+      const nextStt = Math.max(0, ...state.nhapKho.map(x => Number(x.stt) || 0)) + 1;
+      state.nhapKho.push({ stt: nextStt, date: dImp, code: cd.code, name: cd.name, qty: qtyNum, unit: cd.unit, lot: lotImp, note: noteImp });
+      saveState();
+      renderCurrent();
+      const cfg = loadSheetsCfg();
+      const url = normWriteUrl(cfg.writeUrl);
+      if (url && navigator.onLine) {
+        fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(withExecAuth({
+            action: 'add_stock_import', date: dImp, code: cd.code, name: cd.name,
+            qty: qtyNum, unit: cd.unit, lot: lotImp, note: noteImp, updateLot: !!lotImp
+          })),
+          redirect: 'follow'
+        }).then(r => r.text()).then(t => {
+          try {
+            const j = JSON.parse(t);
+            if (j && j.ok) { applyServerNhapKhoResponse(j); saveState(); renderCurrent(); }
+          } catch (_) {}
+        }).catch(() => { queueInventoryQtySync(cd.key, newIn); });
+      } else {
+        queueInventoryQtySync(cd.key, newIn);
+        if (lotImp) queueInventoryLotSync(cd.key);
+      }
+      return { ok: true, undoId, message: `Đã ghi phiếu nhập kho +${fmtNum(qtyNum)} ${cd.unit} ${cd.short} (${cd.code}) ngày ${fmtDate(dImp)} vào tab Nhap_Kho.` };
+    });
+    pushConfirmId(cId);
+    return { ok: true, applied: false, status: 'AWAITING_USER_CONFIRMATION', preview, message: 'Đang chờ Vinh bấm Xác nhận trên thẻ để ghi phiếu vào tab Nhap_Kho.' };
   }
 
   if (name === 'query_parking') {
@@ -17427,7 +17592,7 @@ function buildCompactAiSystemPrompt() {
     '8. SỬA / XÓA BIÊN BẢN ĐÃ CHỐT (CHỐNG TRÙNG): Khi Vinh muốn sửa tên, giờ, ca, số hóa chất/bẫy chuột của điểm đã chốt HOẶC xóa biên bản bị lặp -> BẮT BUỘC gọi `query_visits` lấy đúng `#id`, rồi gọi `edit_visit` hoặc `delete_visit` (đều có thẻ xác nhận & Hoàn tác). TUYỆT ĐỐI KHÔNG gọi `complete_visit` thêm lần nữa để đè lên bản cũ!',
     '9. BẮT BUỘC GHI MỐC ĐỒNG BỘ KHI TRẢ LỜI SỐ LIỆU: Mọi câu trả lời có số liệu (tồn kho, số biên bản, tổng giờ, lịch tháng, tiền gửi xe, đối chiếu) PHẢI kèm 1 dòng ngắn ghi rõ mốc đồng bộ theo đúng trường `dataSyncedAsOf` của tool (VD: "(Số liệu tính đến lần đồng bộ từ Sheet lúc 02:15 ngày 29/12/2026)").',
     '10. TÊN HÓA CHẤT LẠ / MƠ HỒ & LỆNH GIỌNG NÓI: Nếu Vinh nói tên hóa chất chung chung/lạ (VD "thuốc gián 30", "thuốc phun 20", "khay chuột 5", "keo đèn 2") hoặc tool trả `needsClarification: true`, TUYỆT ĐỐI KHÔNG tự đoán hay âm thầm bỏ qua — hãy hỏi lại Vinh chọn đúng tên/mã trong danh sách `candidates`. Với lệnh giọng nói có ghi dữ liệu, app tự tạo thẻ Xác nhận: hãy nhắc Vinh kiểm tra lại thông tin rồi bấm Xác nhận.',
-    '11. QUY TẮC MASTER SHEET & FILE CÔNG TY (v104): Toàn bộ các tháng (T12/2026, T01/2027 trở đi) dùng chung 1 Master Sheet duy nhất, phiếu nhập kho ghi vào tab Nhap_Kho để tồn kho chạy liên tục. Mỗi khi sử dụng/trừ Khay Chuột Nhỏ ABS (RAS), hệ thống luôn tự trừ kèm 20g Keo Chuột Trapcoll ABS (TPC) / 1 khay. Riêng file công ty NGUYỄN HUY VINH chỉ đồng bộ nhóm hóa chất dạng phun có PDF (Maxxthor, Bithor, Cyper super, Perado) và Gửi xe; tuyệt đối KHÔNG đồng bộ bả/keo/vật tư khác cũng như các mục phát sinh kiểm kê thực tế hoặc XLPS không PDF (chỉ tổng hợp trong Master Sheet).',
+    '11. QUY TẮC MASTER SHEET & FILE CÔNG TY (v105): Toàn bộ các tháng (T12/2026, T01/2027 trở đi) dùng chung 1 Master Sheet duy nhất, phiếu nhập kho ghi vào tab Nhap_Kho để tồn kho chạy liên tục (dùng tool `query_nhap_kho` để tra các đợt nhập và `add_stock_import` khi Vinh báo nhận thêm hàng). Mỗi khi sử dụng/trừ Khay Chuột Nhỏ ABS (RAS), hệ thống luôn tự trừ kèm 20g Keo Chuột Trapcoll ABS (TPC) / 1 khay. Riêng file công ty NGUYỄN HUY VINH chỉ đồng bộ nhóm hóa chất dạng phun có PDF (Maxxthor, Bithor, Cyper super, Perado) và Gửi xe (tự tạo tab tháng mới khi sang tháng); tuyệt đối KHÔNG đồng bộ bả/keo/vật tư khác cũng như các mục phát sinh kiểm kê thực tế hoặc XLPS không PDF (chỉ tổng hợp trong Master Sheet).',
     '',
     '=== TRÍ NHỚ DÀI HẠN CỦA VINH ===',
     memLines,
