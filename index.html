@@ -2444,6 +2444,154 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
 [data-theme="dark"] .ai-img-preview-bar { background: #132544; border-color: #1D4ED8; color: #BFDBFE; }
 [data-theme="dark"] .st-row input { background: #0B1220 !important; color: #F1F5F9 !important; border-color: #334155 !important; }
 
+
+/* === v108: UNIFIED CALENDAR BAR, MONTH-YEAR PICKER & BALANCED TOOLBAR === */
+.ucal-card { padding: 8px 10px; margin-bottom: 10px; }
+.ucal-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ucal-nav-btn {
+  width: 32px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: var(--navy);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-family: inherit;
+}
+.ucal-nav-btn:active { background: #E2E8F0; }
+.ucal-title-btn {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid #CBD5E1;
+  background: #F8FAFC;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: inherit;
+}
+.ucal-title-btn:active { background: #E2E8F0; }
+.ucal-day-btn {
+  height: 34px;
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1px solid #99F6E4;
+  background: #F0FDFA;
+  color: #0F766E;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: inherit;
+}
+.ucal-day-btn.active { background: #0F766E; color: #fff; border-color: #0F766E; }
+.ucal-clear-btn {
+  width: 30px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid #FECACA;
+  background: #FEF2F2;
+  color: #DC2626;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+}
+.myp-year-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.myp-year-lbl {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--navy);
+}
+.myp-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.myp-cell {
+  height: 40px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: #F8FAFC;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-family: inherit;
+}
+.myp-cell.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+.myp-cell.now { border: 2px solid #0284C7; }
+.myp-dot { width: 5px; height: 5px; border-radius: 50%; background: #059669; }
+.myp-cell.active .myp-dot { background: #6EE7B7; }
+.sched-tb-view {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+.sched-tb-acts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.sched-tb-acts.with-sort {
+  grid-template-columns: 38px 1fr 1fr 1fr;
+}
+.sched-tb-view .btn, .sched-tb-acts .btn {
+  width: 100%;
+  padding: 5px 6px;
+  min-height: 34px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+[data-theme="dark"] .ucal-nav-btn,
+[data-theme="dark"] .ucal-title-btn,
+[data-theme="dark"] .myp-cell { background: #0F1A2C; border-color: #334155; color: #E2E8F0; }
+[data-theme="dark"] .myp-cell.active { background: #0284C7; border-color: #38BDF8; color: #fff; }
+[data-theme="dark"] .ucal-day-btn { background: #0B2E2B; border-color: #0F766E; color: #5EEAD4; }
+[data-theme="dark"] .ucal-day-btn.active { background: #0F766E; color: #fff; }
+[data-theme="dark"] .ucal-clear-btn { background: #450A0A; border-color: #991B1B; color: #FCA5A5; }
+
 </style>
 <script>try{var _tm=localStorage.getItem('rentokil_vinh_theme_mode_v1')||'auto';var _hr=new Date().getHours();if(_tm==='dark'||(_tm==='auto'&&(_hr>=19||_hr<6)))document.documentElement.setAttribute('data-theme','dark');}catch(_e){}</script>
 </head>
@@ -2833,11 +2981,18 @@ function saveSchedTimer() {
 }
 let schedTimer = loadSchedTimer();
 
-function getShiftTargetSec(shiftType) {
-  if (shiftType === 'Lịch ngày (Full ngày)') return 6 * 3600; // 6 tiếng
-  if (shiftType === 'Sáng đêm' || shiftType === 'Chiều đêm') return 3 * 3600; // 3 tiếng
+function getShiftTargetMin(shiftType) {
+  if (shiftType === 'Lịch ngày (Full ngày)') return 330; // 5,5 tiếng
+  if (shiftType === 'Sáng đêm' || shiftType === 'Chiều đêm') return 150; // 2,5 tiếng
   if (shiftType === 'Nghỉ') return 0;
-  return 3 * 3600; // Cuối tuần mặc định 3 tiếng
+  return 150; // Cuối tuần tham khảo 2,5 tiếng
+}
+function getShiftTargetSec(shiftType) {
+  return getShiftTargetMin(shiftType) * 60;
+}
+function fmtTargetHrs(sec) {
+  const h = (Number(sec) || 0) / 3600;
+  return (Math.round(h * 10) / 10).toString().replace('.', ',');
 }
 function fmtHMS(totalSec) {
   const s = Math.max(0, Math.floor(totalSec));
@@ -2917,7 +3072,7 @@ function toggleSiteTimer(d, field, idx, autoCheckinOnStop) {
       }, 0);
     const cdNow = getDayCountdownInfo({ d, type: s ? s.t : 'Lịch ngày (Full ngày)', validMin });
     const statusSuffix = cdNow.targetSec > 0
-      ? (cdNow.remSec === 0 ? ` • ✓ Đã đủ ${cdNow.targetSec / 3600}h!` : ` • Còn ${fmtHMS(cdNow.remSec)}`)
+      ? (cdNow.remSec === 0 ? ` • ✓ Đã đủ ${fmtTargetHrs(cdNow.targetSec)}h!` : ` • Còn ${fmtHMS(cdNow.remSec)}`)
       : '';
     showToast(`⏹ Xong (+${fmtHMS(elapsed)})${statusSuffix}`);
   } else {
@@ -3004,12 +3159,13 @@ function tickSchedTimerUI() {
       return m <= 180 ? sum + m : sum;
     }, 0);
   const cd = getDayCountdownInfo({ d: act.d, type: s ? s.t : 'Lịch ngày (Full ngày)', validMin });
+  const tgtLbl = fmtTargetHrs(cd.targetSec);
   const txtStr = cd.remSec === 0
-    ? `✓ Đã đủ ${cd.targetSec / 3600}h`
-    : `Còn ${fmtHMS(cd.remSec)} / ${cd.targetSec / 3600}h`;
+    ? `✓ Đã đủ ${tgtLbl}h`
+    : `Còn ${fmtHMS(cd.remSec)} / ${tgtLbl}h`;
   const barClr = cd.remSec === 0 ? '#059669' : '#2563EB';
 
-  const doneStr = `Đã làm: <strong>${fmtHMS(cd.totalDoneSec)}</strong> / ${cd.targetSec / 3600}h${cd.remSec === 0 ? ' • ✓ Đủ giờ làm việc' : ''}`;
+  const doneStr = `Đã làm: <strong>${fmtHMS(cd.totalDoneSec)}</strong> / ${tgtLbl}h${cd.remSec === 0 ? ' • ✓ Đủ chỉ tiêu' : ''}`;
   ['cd', 'ov-cd'].forEach(prefix => {
     const txtEl = document.getElementById(`${prefix}-txt-${act.d}`);
     const barEl = document.getElementById(`${prefix}-bar-${act.d}`);
@@ -3493,7 +3649,9 @@ let ui = {
   prefillVisit: null,
   schedFilter: 'all',
   schedDateFilter: '',
-  schedViewMode: 'list',
+  schedViewMode: 'calendar',
+  pdfCalOpen: false,
+  pkCalOpen: false,
   openSchedDays: {},
   schedDesc: true,
   ciSearch: '',
@@ -3732,9 +3890,14 @@ function shiftBadgeClass(t) {
 function status55(min, shiftType, count) {
   if (count === 0) return { label: 'Chưa có PDF', cls: 'b-gray', key: 'none' };
   if (shiftType === 'Cuối tuần (T7/CN)') return { label: 'Ca cuối tuần', cls: 'b-orange', key: 'weekend' };
-  if (min >= 330) return { label: `ĐẠT (+${fmtNum((min-330)/60,2)}h)`, cls: 'b-green', key: 'pass' };
-  if (min >= 270) return { label: `SẮP ĐỦ (-${330-min}p)`, cls: 'b-amber', key: 'near' };
-  return { label: `THIẾU (-${330-min}p)`, cls: 'b-red', key: 'low' };
+  if (shiftType === 'Sáng đêm' || shiftType === 'Chiều đêm') {
+    if (min >= 150) return { label: `ĐẠT 2,5h (+${fmtNum((min - 150) / 60, 2)}h)`, cls: 'b-green', key: 'pass' };
+    if (min >= 120) return { label: `SẮP ĐỦ 2,5h (-${150 - min}p)`, cls: 'b-amber', key: 'near' };
+    return { label: `THIẾU 2,5h (-${150 - min}p)`, cls: 'b-red', key: 'low' };
+  }
+  if (min >= 330) return { label: `ĐẠT 5,5h (+${fmtNum((min - 330) / 60, 2)}h)`, cls: 'b-green', key: 'pass' };
+  if (min >= 270) return { label: `SẮP ĐỦ 5,5h (-${330 - min}p)`, cls: 'b-amber', key: 'near' };
+  return { label: `THIẾU 5,5h (-${330 - min}p)`, cls: 'b-red', key: 'low' };
 }
 function getTimeSortVal(hhmm, isNight) {
   if (!hhmm || !hhmm.includes(':')) return 0;
@@ -3837,8 +4000,17 @@ function computeAnalytics() {
       otStatus = vs.length > 0 ? 'Tăng ca cuối tuần' : 'Chờ PDF / Chung';
       otCls = vs.length > 0 ? 'b-orange' : 'b-gray';
     } else if (s.t === 'Sáng đêm' || s.t === 'Chiều đêm') {
-      otStatus = 'KHÔNG (Trong ca)';
-      otCls = 'b-gray';
+      const hasNightPlan = !!(s.nt && s.nt !== 'Không có' && !s.nt.startsWith('Chưa có'));
+      if (nightVs.length > 0) {
+        otStatus = 'Hỗ trợ ca đêm (Không OT)';
+        otCls = 'b-blue';
+      } else if (hasNightPlan) {
+        otStatus = 'Trong ca • Chờ PDF đêm';
+        otCls = 'b-gray';
+      } else {
+        otStatus = 'Trong ca (Không OT)';
+        otCls = 'b-gray';
+      }
     }
 
     const validIns = dayVs.length
@@ -5464,7 +5636,7 @@ function buildMonthCloseData(ym, A) {
     `BÁO CÁO CHỐT THÁNG ${fmtMonthVN(targetYm).toUpperCase()} — NGUYỄN HUY VINH (RENTOKIL HÀ NỘI)`,
     `--------------------------------------------------`,
     `• Ngày làm việc: ${workDays} ngày | Tổng biên bản PDF: ${visits.length} (${dayPdf} ca ngày / ${nightPdf} ca tối)`,
-    `• Tăng ca tối: ${otDays} buổi | Tổng giờ hợp lệ: ${fmtNum(validMin / 60, 2)}h (${validMin} phút) | Đạt ≥5,5h: ${passDays} ngày`,
+    `• Tăng ca tối (Full ngày): ${otDays} buổi | Tổng giờ hợp lệ: ${fmtNum(validMin / 60, 2)}h (${validMin} phút) | Đạt chỉ tiêu (5,5h/2,5h): ${passDays} ngày`,
     `• Tổng tiền gửi xe: ${fmtVnd(parkingSum)} (${parking.length} lượt)`,
     `--- TIÊU THỤ HÓA CHẤT & VẬT TƯ TRONG THÁNG ---`
   ];
@@ -5512,7 +5684,7 @@ function openMonthCloseModal(ym) {
       </div>
       <div class="cust-kpi-box">
         <div class="cust-kpi-num">${fmtNum(mc.validHrs, 1)}h</div>
-        <div class="cust-kpi-lbl">${mc.passDays} ngày ≥5,5h</div>
+        <div class="cust-kpi-lbl">${mc.passDays} ngày đạt KPI</div>
       </div>
       <div class="cust-kpi-box">
         <div class="cust-kpi-num">${fmtVnd(mc.parkingSum)}</div>
@@ -5680,6 +5852,7 @@ function renderOverview(A) {
   const monthValidMin = monthVisits.filter(v => !v._err).reduce((a, b) => a + (b._mins || 0), 0);
   const monthValidHrs = monthValidMin / 60;
   const monthOtDays = monthDays.filter(x => x.otStatus === 'CÓ - Tăng ca tối').length;
+  const monthNightSupportDays = monthDays.filter(x => x.otStatus === 'Hỗ trợ ca đêm (Không OT)').length;
   const monthFullDays = monthDays.filter(x => x.type === 'Lịch ngày (Full ngày)').length;
   const monthSplitDays = monthDays.filter(x => x.type === 'Sáng đêm' || x.type === 'Chiều đêm').length;
   const monthWkWithPdf = monthDays.filter(x => x.totalCount > 0 && x.type !== 'Cuối tuần (T7/CN)' && x.type !== 'Nghỉ');
@@ -5705,6 +5878,7 @@ function renderOverview(A) {
   const svgW = Math.max(360, padL + padR + chartDays.length * (bw + gap));
   const svgH = padT + plotH + padB;
   const y55 = padT + plotH - (5.5 / maxH) * plotH;
+  const y25 = padT + plotH - (2.5 / maxH) * plotH;
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
   const axisClr = isDark ? '#334155' : '#CBD5E1';
   const lblClr = isDark ? '#CBD5E1' : '#334155';
@@ -5839,8 +6013,7 @@ function renderOverview(A) {
     <div class="card today-card">
       <div class="card-title">
         <span>Hôm nay đi điểm nào</span>
-        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end">
-          <button type="button" class="route-opt-btn" onclick="openQuickAddStopModal('${todayIso}')" title="Thêm nhanh cơ sở phát sinh (XLPS không PDF) vào lịch hôm nay">+ Phát sinh</button>
+        <div style="display:flex;align-items:center;gap:5px">
           <button type="button" class="route-opt-btn" onclick="openEndOfDayModal()" title="Kiểm tra PDF thiếu, gửi xe thiếu & đồng bộ cuối ngày">✅ Chốt ngày</button>
           <span class="badge ${shiftBadgeClass(todayObj.type)}">${esc(todayObj.type)}</span>
         </div>
@@ -5851,13 +6024,7 @@ function renderOverview(A) {
       ${todayObj.no ? `<div class="muted" style="margin-top:7px">${esc(todayObj.no)}</div>` : ''}
     </div>
 
-    <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
-      <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Thống kê tháng:</span>
-      <select aria-label="Lọc thống kê tổng quan theo tháng" onchange="ui.overviewMonth=this.value;ui.selectedBarDate='';renderOverview(computeAnalytics())" class="month-select">
-        ${availMonths.map(m => `<option value="${m}" ${curOvM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
-        <option value="all" ${curOvM==='all'?'selected':''}>Tất cả các tháng</option>
-      </select>
-    </div>
+    <div class="card ucal-card">${buildUnifiedCalBarHtml('overview', { prefix: 'Thống kê' })}</div>
 
     <div class="kpi-grid">
       <div class="kpi-card">
@@ -5868,7 +6035,7 @@ function renderOverview(A) {
       <div class="kpi-card green">
         <div class="kpi-label">Tăng ca tối (${monthShortTag})</div>
         <div class="kpi-val">${monthOtDays} buổi</div>
-        <div class="kpi-sub">${monthFullDays} ngày Full • ${monthSplitDays} Sáng/Chiều đêm</div>
+        <div class="kpi-sub">Chỉ Full ngày (${monthFullDays}) • ${monthNightSupportDays ? `${monthNightSupportDays} hỗ trợ đêm` : `${monthSplitDays} S/C đêm`}</div>
       </div>
       <div class="kpi-card amber">
         <div class="kpi-label">Giờ hợp lệ (${monthShortTag})</div>
@@ -5910,8 +6077,8 @@ function renderOverview(A) {
 
     <div class="card">
       <div class="card-title">
-        <span>Giờ check-in (${monthShortTag}) vs mốc 5,5h</span>
-        <span class="badge b-red">Mốc 5,5h</span>
+        <span>Giờ check-in (${monthShortTag}) vs chỉ tiêu</span>
+        <span style="display:inline-flex;gap:4px"><span class="badge b-red">Full 5,5h</span><span class="badge b-blue">Đêm 2,5h</span></span>
       </div>
       ${chartDays.length ? `
         <div class="chart-scroll">
@@ -5923,6 +6090,8 @@ function renderOverview(A) {
             ${barsSvg}
             <line x1="${padL}" y1="${y55}" x2="${svgW-padR}" y2="${y55}" stroke="#DC2626" stroke-width="1.5" stroke-dasharray="4,3"/>
             <text x="${svgW-padR-2}" y="${y55-3}" text-anchor="end" font-size="9" font-weight="bold" fill="#DC2626">5,5h</text>
+            <line x1="${padL}" y1="${y25}" x2="${svgW-padR}" y2="${y25}" stroke="#2563EB" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.85"/>
+            <text x="${svgW-padR-2}" y="${y25-3}" text-anchor="end" font-size="9" font-weight="bold" fill="#2563EB">2,5h</text>
           </svg>
         </div>
         ${selDay ? `<div class="chart-tip">
@@ -5966,22 +6135,211 @@ function setSchedDateFilter(dVal) {
   renderWork(computeAnalytics());
 }
 
+
+function getScopeYmValue(scope) {
+  if (scope === 'overview') return ui.overviewMonth || getTodayISO().slice(0, 7);
+  if (scope === 'schedule' || scope === 'pdf') return ui.workMonth || getTodayISO().slice(0, 7);
+  if (scope === 'chem') return ui.chemMonth || 'all';
+  if (scope === 'parking') return ui.parkingMonth || getTodayISO().slice(0, 7);
+  if (scope === 'report') return ui.reportMonth || getTodayISO().slice(0, 7);
+  return getTodayISO().slice(0, 7);
+}
+
+function getScopeSelectedDate(scope) {
+  if (scope === 'schedule') return ui.schedDateFilter || '';
+  if (scope === 'pdf') return ui.ciDateFilter || '';
+  if (scope === 'parking') return ui.parkingDate || '';
+  return '';
+}
+
+function applyScopeYm(scope, ym) {
+  const val = ym || 'all';
+  if (scope === 'overview') {
+    ui.overviewMonth = val;
+    ui.selectedBarDate = '';
+    renderOverview(computeAnalytics());
+  } else if (scope === 'schedule') {
+    ui.workMonth = val;
+    ui.schedDateFilter = '';
+    renderWork(computeAnalytics());
+  } else if (scope === 'pdf') {
+    ui.workMonth = val;
+    ui.ciDateFilter = '';
+    ui.ciLimit = 40;
+    renderWork(computeAnalytics());
+  } else if (scope === 'chem') {
+    ui.chemMonth = val;
+    renderChem(computeAnalytics());
+  } else if (scope === 'parking') {
+    ui.parkingMonth = val;
+    ui.parkingDate = '';
+    ui.pkSelectedVisitId = null;
+    renderMore(computeAnalytics());
+  } else if (scope === 'report') {
+    onReportMonthChange(val);
+  }
+}
+
+function shiftScopeMonth(scope, delta) {
+  let cur = getScopeYmValue(scope);
+  if (!/^\d{4}-\d{2}$/.test(cur)) cur = getTodayISO().slice(0, 7);
+  const [y, m] = cur.split('-').map(Number);
+  const dt = new Date(y, (m - 1) + delta, 1);
+  const nextYm = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+  applyScopeYm(scope, nextYm);
+}
+
+let _mypYear = new Date().getFullYear();
+let _mypScope = 'schedule';
+function openMonthYearPickerModal(scope, forceYear) {
+  _mypScope = scope || 'schedule';
+  const cur = getScopeYmValue(_mypScope);
+  const todayYm = getTodayISO().slice(0, 7);
+  if (forceYear != null) _mypYear = Number(forceYear);
+  else _mypYear = /^\d{4}-\d{2}$/.test(cur) ? parseInt(cur.slice(0, 4), 10) : parseInt(todayYm.slice(0, 4), 10);
+
+  const dataMonths = new Set();
+  state.schedules.forEach(s => { if (s && s.d && s.d.length >= 7) dataMonths.add(s.d.slice(0, 7)); });
+  state.visits.forEach(v => { if (v && v.d && v.d.length >= 7) dataMonths.add(v.d.slice(0, 7)); });
+  state.parking.forEach(p => { if (p && p.d && p.d.length >= 7) dataMonths.add(p.d.slice(0, 7)); });
+
+  const cells = [];
+  for (let m = 1; m <= 12; m++) {
+    const ym = `${_mypYear}-${String(m).padStart(2, '0')}`;
+    const isAct = cur === ym;
+    const isNow = todayYm === ym;
+    const hasData = dataMonths.has(ym);
+    cells.push(`<button type="button" class="myp-cell ${isAct ? 'active' : ''} ${isNow ? 'now' : ''}" onclick="closeModal();applyScopeYm('${_mypScope}','${ym}')">
+      <span>Tháng ${m}</span>
+      ${hasData ? '<span class="myp-dot"></span>' : ''}
+    </button>`);
+  }
+  const allLbl = _mypScope === 'chem' ? 'Tổng cộng dồn' : 'Tất cả các tháng';
+  openModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h3 style="margin:0;color:var(--navy);font-size:15px">📅 Chọn Tháng / Năm</h3>
+      <button type="button" class="btn btn-outline btn-sm" onclick="closeModal()">✕</button>
+    </div>
+    <div class="myp-year-row">
+      <button type="button" class="ucal-nav-btn" onclick="openMonthYearPickerModal('${_mypScope}', ${_mypYear - 1})">‹</button>
+      <span class="myp-year-lbl">Năm ${_mypYear}</span>
+      <button type="button" class="ucal-nav-btn" onclick="openMonthYearPickerModal('${_mypScope}', ${_mypYear + 1})">›</button>
+    </div>
+    <div class="myp-grid">${cells.join('')}</div>
+    <div class="btn-row">
+      <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="closeModal();applyScopeYm('${_mypScope}','${todayYm}')">Hôm nay (${fmtMonthVN(todayYm)})</button>
+      <button type="button" class="btn ${cur === 'all' ? 'btn-navy' : 'btn-outline'} btn-sm" style="flex:1" onclick="closeModal();applyScopeYm('${_mypScope}','all')">${allLbl}</button>
+    </div>
+  `);
+}
+
+function buildUnifiedCalBarHtml(scope, opts) {
+  opts = opts || {};
+  const cur = getScopeYmValue(scope);
+  const selDate = getScopeSelectedDate(scope);
+  const prefix = opts.prefix ? (opts.prefix + ' ') : '';
+  const allTxt = scope === 'chem' ? 'Tổng cộng dồn' : 'Tất cả các tháng';
+  const titleTxt = selDate
+    ? `${prefix}${fmtDate(selDate)}`
+    : (cur === 'all' ? `${prefix}${allTxt}` : `${prefix}${fmtMonthVN(cur)}`);
+
+  let extraBtn = '';
+  if (scope === 'pdf') {
+    extraBtn = `<button type="button" class="ucal-day-btn ${ui.pdfCalOpen ? 'active' : ''}" onclick="ui.pdfCalOpen=!ui.pdfCalOpen;renderWork(computeAnalytics())">📆 ${selDate ? 'Đổi ngày' : 'Lịch ngày'}</button>`;
+    if (selDate) extraBtn += `<button type="button" class="ucal-clear-btn" onclick="setCiDateFilter('')" title="Bỏ lọc ngày">✕</button>`;
+  } else if (scope === 'parking') {
+    extraBtn = `<button type="button" class="ucal-day-btn ${ui.pkCalOpen ? 'active' : ''}" onclick="ui.pkCalOpen=!ui.pkCalOpen;renderMore(computeAnalytics())">📆 ${selDate ? 'Đổi ngày' : 'Lịch ngày'}</button>`;
+    if (selDate) extraBtn += `<button type="button" class="ucal-clear-btn" onclick="setParkingDateFilter('')" title="Bỏ lọc ngày">✕</button>`;
+  } else if (scope === 'schedule' && selDate) {
+    extraBtn = `<button type="button" class="ucal-clear-btn" onclick="setSchedDateFilter('')" title="Bỏ lọc ngày">✕</button>`;
+  }
+
+  return `<div class="ucal-bar">
+    <button type="button" class="ucal-nav-btn" onclick="shiftScopeMonth('${scope}', -1)" title="Tháng trước" aria-label="Tháng trước">‹</button>
+    <button type="button" class="ucal-title-btn" onclick="openMonthYearPickerModal('${scope}')" title="Chạm để đổi Tháng / Năm">📅 ${esc(titleTxt)} ▾</button>
+    <button type="button" class="ucal-nav-btn" onclick="shiftScopeMonth('${scope}', 1)" title="Tháng sau" aria-label="Tháng sau">›</button>
+    ${extraBtn}
+  </div>`;
+}
+
+function buildScopeCalendarGridHtml(scope, A) {
+  const curM = getScopeYmValue(scope);
+  const ym = (curM && /^\d{4}-\d{2}$/.test(curM)) ? curM : getTodayISO().slice(0, 7);
+  const [yStr, mStr] = ym.split('-');
+  const year = parseInt(yStr, 10), month = parseInt(mStr, 10);
+  const firstDow = new Date(year, month - 1, 1).getDay();
+  const padStart = firstDow === 0 ? 6 : (firstDow - 1);
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const todayIso = getTodayISO();
+  const selDate = getScopeSelectedDate(scope);
+
+  const countByDate = {};
+  if (scope === 'pdf') {
+    state.visits.forEach(v => { if (v && v.d) countByDate[v.d] = (countByDate[v.d] || 0) + 1; });
+  } else if (scope === 'parking') {
+    state.parking.forEach(p => { if (p && p.d) countByDate[p.d] = (countByDate[p.d] || 0) + 1; });
+  }
+  const visitCountByDate = {};
+  state.visits.forEach(v => { if (v && v.d) visitCountByDate[v.d] = (visitCountByDate[v.d] || 0) + 1; });
+
+  const cells = [];
+  for (let i = 0; i < padStart; i++) cells.push('<div class="cal-cell empty"></div>');
+  for (let d = 1; d <= daysInMonth; d++) {
+    const iso = `${yStr}-${mStr}-${String(d).padStart(2, '0')}`;
+    const isToday = iso === todayIso;
+    const isSel = selDate === iso;
+    const cnt = countByDate[iso] || 0;
+    const vCnt = visitCountByDate[iso] || 0;
+    let dotHtml = '';
+    let miniTxt = '';
+    if (scope === 'pdf') {
+      if (cnt > 0) { dotHtml = '<span class="cal-dot full"></span>'; miniTxt = `${cnt}p`; }
+    } else if (scope === 'parking') {
+      if (cnt > 0) { dotHtml = '<span class="cal-dot full"></span>'; miniTxt = `${cnt}xe`; }
+      else if (vCnt > 0) { dotHtml = '<span class="cal-dot split"></span>'; miniTxt = `${vCnt}đ`; }
+    }
+    const fn = scope === 'pdf' ? `onPdfCalDayClick('${iso}')` : `onPkCalDayClick('${iso}')`;
+    cells.push(`<button type="button" class="cal-cell ${isToday ? 'today' : ''} ${isSel ? 'selected' : ''}" onclick="${fn}">
+      <span class="cal-day-num">${d}</span>
+      <span class="cal-dots">${dotHtml}</span>
+      <span class="cal-mini-cnt">${miniTxt}</span>
+    </button>`);
+  }
+  return `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)">
+    <div class="cal-weekdays"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
+    <div class="cal-grid">${cells.join('')}</div>
+  </div>`;
+}
+
+function onPdfCalDayClick(iso) {
+  if (ui.ciDateFilter === iso) {
+    setCiDateFilter('');
+  } else {
+    ui.ciDateFilter = iso;
+    ui.workMonth = iso.slice(0, 7);
+    ui.ciSearch = '';
+    ui.pdfCalOpen = false;
+    renderWork(computeAnalytics());
+  }
+}
+
+function onPkCalDayClick(iso) {
+  if (ui.parkingDate === iso) {
+    setParkingDateFilter('');
+  } else {
+    ui.parkingDate = iso;
+    ui.parkingMonth = iso.slice(0, 7);
+    ui.pkSelectedVisitId = null;
+    ui.pkCalOpen = false;
+    renderMore(computeAnalytics());
+  }
+}
+
 function renderWork(A) {
   const curM = ui.workMonth || getTodayISO().slice(0, 7);
   const months = getAvailableWorkMonths(A);
 
-  const monthBarHtml = ui.workSubTab === 'schedule' ? `
-    <div class="card" style="padding:9px 12px;margin-bottom:10px">
-      <div class="dmy-filter-row">
-        <div class="dmy-date-wrap ${!ui.schedDateFilter ? 'is-empty' : ''}"><input type="date" id="sched-date-filter" aria-label="Lọc lịch ca theo ngày" value="${esc(ui.schedDateFilter || '')}" onchange="setSchedDateFilter(this.value)" title="Chọn ngày cụ thể"><span class="dmy-date-ph">📅 Chọn ngày</span></div>
-        <select aria-label="Lọc lịch ca theo tháng năm" onchange="ui.workMonth=this.value;ui.schedDateFilter='';renderWork(computeAnalytics())" class="month-select">
-          ${months.map(m => `<option value="${m}" ${curM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
-          <option value="all" ${curM==='all'?'selected':''}>Tất cả tháng</option>
-        </select>
-        ${ui.schedDateFilter ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:36px;padding:0 9px;flex-shrink:0" onclick="setSchedDateFilter('')" title="Bỏ lọc ngày">✕</button>` : ''}
-      </div>
-    </div>
-  ` : '';
+  const monthBarHtml = '';
 
   const subHtml = `
     <div class="subtabs three">
@@ -7013,7 +7371,7 @@ function buildScheduleHtml(A) {
     ['full','Full ngày'],
     ['ot','Tăng ca tối'],
     ['split','Sáng/Chiều đêm'],
-    ['pass','Đạt ≥5,5h'],
+    ['pass','Đạt chỉ tiêu'],
     ['short','Thiếu/Sắp đủ']
   ];
   const curM = ui.workMonth || getTodayISO().slice(0, 7);
@@ -7028,7 +7386,8 @@ function buildScheduleHtml(A) {
   if (ui.schedDesc) list.reverse();
 
   const cardsHtml = list.map(d => {
-    const pct = Math.min(100, (d.validMin / 330) * 100);
+    const targetMin = getShiftTargetMin(d.type) || 330;
+    const pct = Math.min(100, (d.validMin / targetMin) * 100);
     const barClr = d.st55.key === 'pass' ? '#059669' : (d.st55.key === 'near' ? '#D97706' : (d.st55.key === 'weekend' ? '#EA580C' : '#DC2626'));
     const cardCls = d.type === 'Lịch ngày (Full ngày)' ? 'full' : (d.type === 'Cuối tuần (T7/CN)' ? 'weekend' : (d.type === 'Nghỉ' ? 'rest' : 'night-shift'));
     const isDayOpen = !!(ui.schedDateFilter || (ui.openSchedDays && ui.openSchedDays[d.d]));
@@ -7051,7 +7410,7 @@ function buildScheduleHtml(A) {
         ${(() => {
           const cd = getDayCountdownInfo(d);
           if (!cd.targetSec) return '';
-          const hrsLbl = cd.targetSec / 3600;
+          const hrsLbl = fmtTargetHrs(cd.targetSec);
           const loggedSec = Number(schedTimer.daySec[d.d]) || 0;
           const hasManual = cd.isRunningDay || loggedSec > 0;
           const boxCls = cd.remSec === 0 ? 'done' : (cd.isRunningDay ? 'running' : '');
@@ -7141,7 +7500,6 @@ function buildScheduleHtml(A) {
           }).join('')}</ul>
         </div>` : ''}
         <div class="visit-actions" style="margin-top:8px">
-          <button type="button" class="btn btn-teal btn-sm" onclick="openQuickAddStopModal('${d.d}')">+ Phát sinh</button>
           <button class="btn btn-primary btn-sm" style="flex:1" onclick="openEditDayModal('${d.d}')">Sửa lịch ngày</button>
           <button class="btn btn-danger btn-sm" onclick="deleteScheduleDay('${d.d}')">Xóa lịch</button>
         </div>
@@ -7153,20 +7511,19 @@ function buildScheduleHtml(A) {
   const calGridHtml = isCalView ? buildScheduleMonthGridHtml(A, curM) : '';
 
   return `
-    <div class="card" style="padding:10px 12px">
-      <div class="btn-row" style="justify-content:space-between;align-items:center">
-        <div style="display:flex;gap:5px">
-          <button type="button" class="btn ${!isCalView ? 'btn-navy' : 'btn-outline'} btn-sm" onclick="ui.schedViewMode='list';renderWork(computeAnalytics())">📋 Danh sách</button>
-          <button type="button" class="btn ${isCalView ? 'btn-navy' : 'btn-outline'} btn-sm" onclick="ui.schedViewMode='calendar';renderWork(computeAnalytics())">📅 Lịch tháng</button>
-        </div>
-        <div style="display:flex;gap:5px">
-          <button class="btn btn-outline btn-sm" onclick="openShiftCalcModal()" title="Tính chia giờ ca 8 tiếng">⏱ 8h</button>
-          ${!isCalView ? `<button class="btn btn-outline btn-sm" onclick="ui.schedDesc=!ui.schedDesc;renderWork(computeAnalytics())">${ui.schedDesc?'↓':'↑'}</button>` : ''}
-          <button type="button" class="btn btn-gold btn-sm" onclick="openQuickAddStopModal('${ui.schedDateFilter || getTodayISO()}')" title="Thêm nhanh 1 điểm phát sinh (XLPS)">+ Phát sinh</button>
-          <button class="btn btn-teal btn-sm" onclick="openAddDayModal()">+ Ngày</button>
-        </div>
+    <div class="card" style="padding:9px 10px;margin-bottom:10px">
+      <div class="sched-tb-view">
+        <button type="button" class="btn ${!isCalView ? 'btn-navy' : 'btn-outline'} btn-sm" onclick="ui.schedViewMode='list';renderWork(computeAnalytics())">📋 Danh sách</button>
+        <button type="button" class="btn ${isCalView ? 'btn-navy' : 'btn-outline'} btn-sm" onclick="ui.schedViewMode='calendar';renderWork(computeAnalytics())">📅 Lịch tháng</button>
+      </div>
+      <div class="sched-tb-acts ${!isCalView ? 'with-sort' : ''}">
+        ${!isCalView ? `<button class="btn btn-outline btn-sm" onclick="ui.schedDesc=!ui.schedDesc;renderWork(computeAnalytics())" title="Đổi thứ tự ngày">${ui.schedDesc?'↓':'↑'}</button>` : ''}
+        <button class="btn btn-outline btn-sm" onclick="openShiftCalcModal()" title="Tính chia giờ chỉ tiêu 5,5h (Full) hoặc 2,5h (Sáng/Chiều đêm)">⏱ Chia giờ</button>
+        <button type="button" class="btn btn-gold btn-sm" onclick="openQuickAddStopModal('${ui.schedDateFilter || getTodayISO()}')" title="Thêm nhanh 1 điểm phát sinh (XLPS)">+ Phát sinh</button>
+        <button class="btn btn-teal btn-sm" onclick="openAddDayModal()">+ Ngày</button>
       </div>
     </div>
+    ${!isCalView ? `<div class="card ucal-card">${buildUnifiedCalBarHtml('schedule', { prefix: 'Lịch' })}</div>` : ''}
     ${calGridHtml}
     ${!isCalView ? `<div class="chips">
       ${filters.map(([k, lbl]) => `<button class="chip ${ui.schedFilter===k?'active':''}" onclick="ui.schedFilter='${k}';renderWork(computeAnalytics())">${lbl}</button>`).join('')}
@@ -7218,10 +7575,7 @@ function buildScheduleMonthGridHtml(A, curM) {
 
   return `
     <div class="card cal-grid-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px">
-        <strong style="font-size:13px;color:var(--navy)">📅 Lịch ${fmtMonthVN(ym)}</strong>
-        ${ui.schedDateFilter ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:24px;padding:1px 8px;font-size:11px" onclick="setSchedDateFilter('')">Xem cả tháng</button>` : '<span class="muted" style="font-size:11px">Chạm ô ngày để lọc</span>'}
-      </div>
+      <div style="margin-bottom:8px">${buildUnifiedCalBarHtml('schedule', { prefix: 'Lịch' })}</div>
       <div class="cal-weekdays"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
       <div class="cal-grid">${cells.join('')}</div>
       <div class="cal-legend">
@@ -7478,35 +7832,126 @@ function confirmDeleteScheduleDay(d) {
 }
 function openShiftCalcModal() {
   openModal(`
-    <h3 style="margin:0 0 8px;color:var(--navy)">Tính chia giờ ca 8 tiếng</h3>
-    <div class="muted" style="margin-bottom:10px">Chuẩn: <strong>6 tiếng check-in (360 phút)</strong> + <strong>2 tiếng di chuyển (120 phút)</strong>.</div>
+    <h3 style="margin:0 0 8px;color:var(--navy)">Tính chia giờ theo chỉ tiêu ca</h3>
+    <div class="muted" style="margin-bottom:10px">Chỉ tiêu công ty: <strong>Full ngày ≥5,5h (330p)</strong> • <strong>Sáng đêm / Chiều đêm ≥2,5h (150p)</strong>.</div>
+    <div class="field">
+      <label>Loại ca làm việc</label>
+      <select id="calc-mode" onchange="onShiftCalcModeChange()">
+        <option value="full" selected>Lịch ngày — Full ngày (chỉ tiêu 5,5h + 1h nghỉ trưa)</option>
+        <option value="split">Sáng đêm / Chiều đêm (chỉ tiêu 2,5h — hỗ trợ ca đêm)</option>
+      </select>
+    </div>
     <div class="grid-2">
       <div class="field"><label>Số điểm khách hàng</label><input type="number" id="calc-n" value="5" min="1" max="15" oninput="runShiftCalc()"></div>
       <div class="field"><label>Giờ bắt đầu</label><input type="time" id="calc-start" value="09:00" oninput="runShiftCalc()"></div>
     </div>
-    <div id="calc-out" style="background:#F8FAFC;border:1px solid #CBD5E1;border-radius:10px;padding:10px;font-size:13px;margin-bottom:12px"></div>
+    <div class="grid-2">
+      <div class="field"><label>Nghỉ trưa (phút)</label><input type="number" id="calc-lunch" value="60" min="0" max="180" step="15" oninput="runShiftCalc()"></div>
+      <div class="field"><label>Nghỉ trưa sau</label>
+        <select id="calc-lunch-after" onchange="runShiftCalc()">
+          <option value="auto" selected>Tự động (~12h)</option>
+        </select>
+      </div>
+    </div>
+    <div id="calc-out" class="rec-day-box" style="font-size:13px;margin-bottom:12px"></div>
     <button class="btn btn-primary btn-block" onclick="closeModal()">Đóng</button>
   `);
   runShiftCalc();
 }
-function runShiftCalc() {
-  const n = Math.max(1, Math.min(15, parseInt(document.getElementById('calc-n').value) || 1));
-  const st = document.getElementById('calc-start').value || '09:00';
-  const perVisit = Math.round(360 / n);
-  const travel = n > 1 ? Math.round(120 / (n - 1)) : 0;
-  let [sh, sm] = st.split(':').map(Number);
-  let cur = sh * 60 + sm;
-  const rows = [];
-  for (let k = 1; k <= n; k++) {
-    const t1 = `${String(Math.floor(cur/60)%24).padStart(2,'0')}:${String(cur%60).padStart(2,'0')}`;
-    cur += perVisit;
-    const t2 = `${String(Math.floor(cur/60)%24).padStart(2,'0')}:${String(cur%60).padStart(2,'0')}`;
-    rows.push(`<div>Điểm ${k}: <strong>${t1} – ${t2}</strong> (${perVisit}p check-in)</div>`);
-    if (k < n) cur += travel;
+function onShiftCalcModeChange() {
+  const mode = document.getElementById('calc-mode') ? document.getElementById('calc-mode').value : 'full';
+  const lunchEl = document.getElementById('calc-lunch');
+  const nEl = document.getElementById('calc-n');
+  if (mode === 'split') {
+    if (lunchEl) lunchEl.value = '0';
+    if (nEl && parseInt(nEl.value, 10) > 4) nEl.value = '3';
+  } else {
+    if (lunchEl && (!lunchEl.value || lunchEl.value === '0')) lunchEl.value = '60';
+    if (nEl && parseInt(nEl.value, 10) < 3) nEl.value = '5';
   }
+  runShiftCalc();
+}
+function runShiftCalc() {
+  const mode = document.getElementById('calc-mode') ? document.getElementById('calc-mode').value : 'full';
+  const targetCheckinMin = mode === 'split' ? 150 : 330; // 2,5h hoặc 5,5h
+  const totalTravelBudget = mode === 'split' ? 60 : 120; // 1h hoặc 2h di chuyển
+  const n = Math.max(1, Math.min(15, parseInt(document.getElementById('calc-n').value, 10) || 1));
+  const st = document.getElementById('calc-start').value || '09:00';
+  const rawLunch = parseInt(document.getElementById('calc-lunch') ? document.getElementById('calc-lunch').value : '60', 10);
+  const lunchMin = isNaN(rawLunch) ? (mode === 'split' ? 0 : 60) : Math.max(0, Math.min(180, rawLunch));
+  const selEl = document.getElementById('calc-lunch-after');
+  const prevSel = selEl ? selEl.value : 'auto';
+  if (selEl) {
+    const opts = ['<option value="auto">Tự động (~12h)</option>'];
+    for (let j = 1; j < n; j++) {
+      opts.push(`<option value="${j}">Sau điểm ${j}</option>`);
+    }
+    selEl.innerHTML = opts.join('');
+    const validPrev = prevSel === 'auto' || (parseInt(prevSel, 10) >= 1 && parseInt(prevSel, 10) < n);
+    selEl.value = validPrev ? prevSel : 'auto';
+    selEl.disabled = (lunchMin <= 0 || n <= 1);
+  }
+
+  const perVisit = Math.ceil(targetCheckinMin / n);
+  const travel = n > 1 ? Math.round(totalTravelBudget / (n - 1)) : 0;
+  let [sh, sm] = st.split(':').map(Number);
+  const startMin = sh * 60 + sm;
+  const fmtHM = (mins) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+
+  let lunchAfter = 0;
+  if (lunchMin > 0 && n > 1) {
+    const chosen = selEl ? selEl.value : 'auto';
+    if (chosen !== 'auto') {
+      lunchAfter = Math.max(1, Math.min(n - 1, parseInt(chosen, 10) || 1));
+    } else if (startMin >= 750) {
+      lunchAfter = Math.max(1, Math.floor(n / 2));
+    } else {
+      let bestK = 1, bestDiff = Infinity;
+      for (let k = 1; k < n; k++) {
+        const endK = startMin + k * perVisit + (k - 1) * travel;
+        const diff = Math.abs(endK - 720);
+        if (diff < bestDiff) { bestDiff = diff; bestK = k; }
+      }
+      lunchAfter = bestK;
+    }
+  }
+
+  let cur = startMin;
+  const rows = [];
+  if (n === 1 && lunchMin > 0) {
+    const half = Math.round(perVisit / 2);
+    const t1 = fmtHM(cur); cur += half; const t2 = fmtHM(cur);
+    rows.push(`<div>Điểm 1 (Sáng): <strong>${t1} – ${t2}</strong> (${half}p check-in)</div>`);
+    const l1 = fmtHM(cur); cur += lunchMin; const l2 = fmtHM(cur);
+    rows.push(`<div style="color:#B45309;font-weight:700;margin:4px 0">🍽️ Nghỉ trưa: ${l1} – ${l2} (${lunchMin}p)</div>`);
+    const t3 = fmtHM(cur); cur += (perVisit - half); const t4 = fmtHM(cur);
+    rows.push(`<div>Điểm 1 (Chiều): <strong>${t3} – ${t4}</strong> (${perVisit - half}p check-in)</div>`);
+  } else {
+    for (let k = 1; k <= n; k++) {
+      const t1 = fmtHM(cur);
+      cur += perVisit;
+      const t2 = fmtHM(cur);
+      rows.push(`<div>Điểm ${k}: <strong>${t1} – ${t2}</strong> (${perVisit}p check-in)</div>`);
+      if (k === lunchAfter && lunchMin > 0) {
+        const l1 = fmtHM(cur);
+        cur += lunchMin;
+        const l2 = fmtHM(cur);
+        rows.push(`<div style="color:#B45309;font-weight:700;margin:4px 0">🍽️ Nghỉ trưa: ${l1} – ${l2} (${lunchMin}p)</div>`);
+      }
+      if (k < n) cur += travel;
+    }
+  }
+  const totalCheckin = perVisit * n;
+  const totalSpanMin = cur - startMin;
+  const spanH = Math.floor(totalSpanMin / 60);
+  const spanM = totalSpanMin % 60;
+  const spanTxt = spanM ? `${spanH}h${String(spanM).padStart(2, '0')}p` : `${spanH}h`;
+  const lunchTag = lunchMin > 0 ? ` • Nghỉ trưa <strong>${lunchMin}p</strong>` : '';
+  const kpiTag = mode === 'split' ? 'Chỉ tiêu 2,5h (150p)' : 'Chỉ tiêu 5,5h (330p)';
   document.getElementById('calc-out').innerHTML = `
-    <div style="margin-bottom:6px;color:var(--navy)"><strong>~${perVisit} phút/điểm</strong> • Di chuyển ~<strong>${travel} phút</strong>/chặng</div>
+    <div style="margin-bottom:6px;color:var(--navy)"><strong>${perVisit} phút/điểm</strong> (${kpiTag}) • Di chuyển ~<strong>${travel}p</strong>/chặng${lunchTag}</div>
     ${rows.join('')}
+    <div class="muted" style="margin-top:7px;padding-top:6px;border-top:1px dashed var(--border)">Tổng check-in: <strong>${fmtNum(totalCheckin / 60, 2)}h (${totalCheckin}p)</strong> • Khung giờ: <strong>${fmtHM(startMin)} – ${fmtHM(cur)}</strong> (${spanTxt})</div>
   `;
 }
 
@@ -8071,14 +8516,8 @@ function buildCheckinHtml(A) {
     ${editFormCardHtml}
 
     <div class="card" style="padding:10px 12px">
-      <div class="dmy-filter-row">
-        <div class="dmy-date-wrap ${!ui.ciDateFilter ? 'is-empty' : ''}"><input type="date" id="ci-date-filter" aria-label="Lọc PDF theo ngày" value="${esc(ui.ciDateFilter || '')}" onchange="setCiDateFilter(this.value)" title="Chọn ngày cụ thể"><span class="dmy-date-ph">📅 Chọn ngày</span></div>
-        <select aria-label="Lọc PDF theo tháng năm" onchange="ui.workMonth=this.value;ui.ciDateFilter='';ui.ciLimit=40;renderWork(computeAnalytics())" class="month-select">
-          ${months.map(m => `<option value="${m}" ${curM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
-          <option value="all" ${curM==='all'?'selected':''}>Tất cả tháng</option>
-        </select>
-        ${(ui.ciDateFilter || ui.ciSearch) ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:36px;padding:0 9px;flex-shrink:0" onclick="clearCiDateFilter()" title="Bỏ lọc">✕</button>` : ''}
-      </div>
+      ${buildUnifiedCalBarHtml('pdf', { prefix: 'PDF' })}
+      ${ui.pdfCalOpen ? buildScopeCalendarGridHtml('pdf', A) : ''}
       <div class="field" style="margin:8px 0 0">
         <input type="search" id="ci-search-input" value="${esc(ui.ciSearch || '')}" placeholder="🔍 Tìm nhanh tên khách hàng, địa chỉ hoặc tên file PDF..." oninput="onPdfSearchInput(this.value)">
       </div>
@@ -9339,13 +9778,7 @@ function renderChem(A) {
       <button class="subtab ${ui.chemFilter==='chem'?'active':''}" onclick="ui.chemFilter='chem';renderChem(computeAnalytics())">Hóa chất</button>
       <button class="subtab ${ui.chemFilter==='supply'?'active':''}" onclick="ui.chemFilter='supply';renderChem(computeAnalytics())">Vật tư khác</button>
     </div>
-    <div class="card" style="padding:8px 11px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px">
-      <span style="font-size:12px;font-weight:700;color:var(--navy);white-space:nowrap">Tiêu thụ kỳ:</span>
-      <select aria-label="Chọn tháng xem tiêu thụ hóa chất" class="month-select" onchange="ui.chemMonth=this.value;renderChem(computeAnalytics())">
-        <option value="all" ${curChemM==='all'?'selected':''}>Tổng cộng dồn</option>
-        ${availMonths.map(m => `<option value="${m}" ${curChemM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
-      </select>
-    </div>
+    <div class="card ucal-card" style="margin-bottom:8px">${buildUnifiedCalBarHtml('chem', { prefix: 'Tiêu thụ:' })}</div>
     <div class="btn-row" style="margin-bottom:8px">
       <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="openStockImportModal()">+ Nhập kho</button>
       <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="openChemMixCalcModal()">🧪 Pha thuốc</button>
@@ -10659,16 +11092,10 @@ function renderMore(A) {
     const defaultPkDate = editP ? editP.d : (curPkD || (curPkM !== 'all' && !getTodayISO().startsWith(curPkM) ? (curPkM + '-01') : getTodayISO()));
     const dayPickerHtml = buildParkingDayPdfPickerHtml(curPkD);
     content = `
-      <div class="card" style="padding:9px 12px;margin-bottom:10px">
-        <div class="dmy-filter-row">
-          <div class="dmy-date-wrap ${!curPkD ? 'is-empty' : ''}"><input type="date" id="pk-filter-date" aria-label="Chọn ngày gửi xe" value="${esc(curPkD)}" onchange="setParkingDateFilter(this.value)" title="Chọn ngày để hiện các điểm đã làm & PDF"><span class="dmy-date-ph">📅 Chọn ngày</span></div>
-          <select aria-label="Lọc gửi xe theo tháng năm" onchange="ui.parkingMonth=this.value;ui.parkingDate='';ui.pkSelectedVisitId=null;renderMore(computeAnalytics())" class="month-select">
-            ${pkMonths.map(m => `<option value="${m}" ${curPkM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
-            <option value="all" ${curPkM==='all'?'selected':''}>Tất cả tháng</option>
-          </select>
-          ${curPkD ? `<button type="button" class="btn btn-outline btn-sm" style="min-height:36px;padding:0 9px;flex-shrink:0" onclick="setParkingDateFilter('')" title="Bỏ lọc ngày">✕</button>` : ''}
-        </div>
-        ${!curPkD ? `<div class="muted" style="margin-top:6px;font-size:11.5px">💡 Chọn <strong>Ngày</strong> ở ô bên trái để tự hiện các điểm đã làm &amp; gửi PDF trong ngày đó.</div>` : ''}
+      <div class="card ucal-card">
+        ${buildUnifiedCalBarHtml('parking', { prefix: 'Gửi xe' })}
+        ${ui.pkCalOpen ? buildScopeCalendarGridHtml('parking', A) : ''}
+        ${!curPkD && !ui.pkCalOpen ? `<div class="muted" style="margin-top:6px;font-size:11.5px">💡 Bấm <strong>📆 Lịch ngày</strong> để chọn nhanh ngày có điểm đã làm &amp; gửi PDF.</div>` : ''}
       </div>
       ${dayPickerHtml}
       <div class="month-total-bar">
@@ -10881,13 +11308,7 @@ function renderMore(A) {
         </div>
         <button type="button" class="btn btn-gold btn-sm" style="white-space:nowrap" onclick="openMonthCloseModal('${curRepM === 'all' ? getTodayISO().slice(0,7) : curRepM}')">Chốt tháng</button>
       </div>
-      <div class="card" style="padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px">
-        <span style="font-size:12.5px;font-weight:700;color:var(--navy);white-space:nowrap">Lọc tháng / năm (1–5):</span>
-        <select aria-label="Lọc báo cáo theo tháng năm" onchange="onReportMonthChange(this.value)" class="month-select">
-          ${repMonths.map(m => `<option value="${m}" ${curRepM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
-          <option value="all" ${curRepM==='all'?'selected':''}>Tất cả các tháng</option>
-        </select>
-      </div>
+      <div class="card ucal-card">${buildUnifiedCalBarHtml('report', { prefix: 'Báo cáo' })}</div>
 
       ${(() => {
         const dynList = computeDynamicReconcile(A, curRepM);
@@ -18758,6 +19179,8 @@ function buildCompactAiSystemPrompt() {
     '9. BẮT BUỘC GHI MỐC ĐỒNG BỘ KHI TRẢ LỜI SỐ LIỆU: Mọi câu trả lời có số liệu (tồn kho, số biên bản, tổng giờ, lịch tháng, tiền gửi xe, đối chiếu) PHẢI kèm 1 dòng ngắn ghi rõ mốc đồng bộ theo đúng trường `dataSyncedAsOf` của tool (VD: "(Số liệu tính đến lần đồng bộ từ Sheet lúc 02:15 ngày 29/12/2026)").',
     '10. TÊN HÓA CHẤT LẠ / MƠ HỒ & LỆNH GIỌNG NÓI: Nếu Vinh nói tên hóa chất chung chung/lạ (VD "thuốc gián 30", "thuốc phun 20", "khay chuột 5", "keo đèn 2") hoặc tool trả `needsClarification: true`, TUYỆT ĐỐI KHÔNG tự đoán hay âm thầm bỏ qua — hãy hỏi lại Vinh chọn đúng tên/mã trong danh sách `candidates`. Với lệnh giọng nói có ghi dữ liệu, app tự tạo thẻ Xác nhận: hãy nhắc Vinh kiểm tra lại thông tin rồi bấm Xác nhận.',
     '11. QUY TẮC MASTER SHEET & FILE CÔNG TY (v107): Toàn bộ các tháng (T12/2026, T01/2027 trở đi) dùng chung 1 Master Sheet duy nhất, phiếu nhập kho ghi vào tab Nhap_Kho để tồn kho chạy liên tục (dùng tool `query_nhap_kho` để tra các đợt nhập và `add_stock_import` khi Vinh báo nhận thêm hàng). Mỗi khi sử dụng/trừ Khay Chuột Nhỏ ABS (RAS), hệ thống luôn tự trừ kèm 20g Keo Chuột Trapcoll ABS (TPC) / 1 khay. Riêng file công ty NGUYỄN HUY VINH chỉ đồng bộ nhóm hóa chất dạng phun có PDF (Maxxthor, Bithor, Cyper super, Perado) và Gửi xe (tự tạo tab tháng mới khi sang tháng); tuyệt đối KHÔNG đồng bộ bả/keo/vật tư khác cũng như các mục phát sinh kiểm kê thực tế hoặc XLPS không PDF (chỉ tổng hợp trong Master Sheet).',
+    '',
+    'QUY ĐỊNH CHỈ TIÊU GIỜ & TĂNG CA CÔNG TY: Chỉ tiêu check-in hợp lệ là 5,5 tiếng (330 phút) cho ca Lịch ngày (Full ngày) và 2,5 tiếng (150 phút) cho ca Sáng đêm / Chiều đêm. CHỈ ca Lịch ngày (Full ngày) làm thêm buổi tối mới được tính Tăng ca tối (OT); còn ca Sáng đêm và Chiều đêm khi làm đêm là trong ca nên KHÔNG tính tăng ca (chỉ được công ty hỗ trợ thêm 1 khoản phụ cấp ca đêm).',
     '',
     '=== TRÍ NHỚ DÀI HẠN CỦA VINH ===',
     memLines,
