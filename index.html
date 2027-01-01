@@ -2304,7 +2304,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   <header class="topbar">
     <div class="topbar-row">
       <div>
-        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v103</span></h1>
+        <h1>Xin chào, Vinh <span style="font-size:10px;opacity:0.75;font-weight:400">v104</span></h1>
       </div>
       <div class="topbar-right">
         <button type="button" class="theme-btn" id="themeToggleBtn" onclick="cycleThemeMode()" title="Đổi giao diện Sáng / Tối / Tự động ca đêm">🌙</button>
@@ -2665,8 +2665,18 @@ function loadSchedTimer() {
   } catch (e) {}
   return { active: null, daySec: {}, itemSec: {} };
 }
+let _schedTimerTickId = null;
+function syncSchedTimerTicker() {
+  if (schedTimer && schedTimer.active) {
+    if (!_schedTimerTickId) _schedTimerTickId = setInterval(tickSchedTimerUI, 1000);
+  } else if (_schedTimerTickId) {
+    clearInterval(_schedTimerTickId);
+    _schedTimerTickId = null;
+  }
+}
 function saveSchedTimer() {
   try { localStorage.setItem(SCHED_TIMER_KEY, JSON.stringify(schedTimer)); } catch (e) {}
+  syncSchedTimerTicker();
 }
 let schedTimer = loadSchedTimer();
 
@@ -2857,7 +2867,7 @@ function tickSchedTimerUI() {
     if (boxEl && cd.remSec === 0) { boxEl.classList.remove('running'); boxEl.classList.add('done'); }
   });
 }
-setInterval(tickSchedTimerUI, 1000);
+syncSchedTimerTicker();
 const MASTER_SHEET_NAME = 'Tong_Hop_Cong_Viec_Rentokil_T12_2026_Nguyen_Huy_Vinh';
 const PDF_IDB_NAME = 'rentokil_pdf_files_v1';
 const PDF_IDB_STORE = 'pdfs';
@@ -3310,6 +3320,7 @@ let ui = {
   ciDateFilter: '',
   ciShift: 'all',
   ciDesc: true,
+  ciLimit: 40,
   ciFormOpen: false,
   editVisitId: null,
   chemFilter: 'all',
@@ -3317,6 +3328,7 @@ let ui = {
   recSearch: '',
   recVenues: [],
   recZones: [],
+  recLimit: 30,
   recAreaOpen: false,
   recFormOpen: false,
   editRecId: null,
@@ -3356,6 +3368,7 @@ function defaultState() {
     recs: deepClone(INITIAL_RECS),
     checkedAlerts: {},
     contacts: deepClone(INITIAL_CONTACTS),
+    nhapKho: [],
     visitPdfUrls: {},
     _recsSeeded: true,
     _contactsSeeded: true
@@ -3410,6 +3423,7 @@ function loadState() {
           inventory: { ...def.inventory, ...(parsed.inventory || {}) },
           chemLots: (parsed.chemLots && typeof parsed.chemLots === 'object') ? parsed.chemLots : def.chemLots,
           contacts: mergedContacts,
+          nhapKho: Array.isArray(parsed.nhapKho) ? parsed.nhapKho : [],
           recs: mergedRecs,
           visitPdfUrls: (parsed.visitPdfUrls && typeof parsed.visitPdfUrls === 'object') ? parsed.visitPdfUrls : {},
           _recsSeeded: true,
@@ -3421,7 +3435,16 @@ function loadState() {
   return defaultState();
 }
 
+let _stateRev = 1;
+let _analyticsCache = null;
+let _analyticsCacheSig = '';
+function invalidateAnalyticsCache() {
+  _stateRev++;
+  _analyticsCache = null;
+  _analyticsCacheSig = '';
+}
 function saveState() {
+  invalidateAnalyticsCache();
   try {
     state._recsSeeded = true;
     state._contactsSeeded = true;
@@ -3557,6 +3580,8 @@ function dedupeSchedSites(list) {
 // DYNAMIC CORE CALCULATIONS
 // ------------------------------------------------------------------
 function computeAnalytics() {
+  const _sig = `${_stateRev}|${state.visits.length}|${state.schedules.length}|${state.parking.length}`;
+  if (_analyticsCache && _analyticsCacheSig === _sig) return _analyticsCache;
   const schedByDate = {};
   state.schedules.forEach(s => { schedByDate[s.d] = s; });
 
@@ -3643,7 +3668,7 @@ function computeAnalytics() {
 
   const parkingTotal = state.parking.reduce((a, b) => a + (Number(b.fee) || 0), 0);
 
-  return {
+  const _res = {
     daySummaries, visitsByDate, schedByDate,
     totalPdf: state.visits.length, totalDayPdf, totalNightPdf,
     totalValidMin, totalValidHrs: totalValidMin / 60, errorCount,
@@ -3653,6 +3678,9 @@ function computeAnalytics() {
     chemTotals, chemCounts,
     parkingTotal, parkingCount: state.parking.length
   };
+  _analyticsCache = _res;
+  _analyticsCacheSig = _sig;
+  return _res;
 }
 
 function findChemDefFuzzy(q) {
@@ -7151,8 +7179,18 @@ function buildCheckinListHtml(A) {
 
   const grp = {};
   filtered.forEach(v => { (grp[v.d] = grp[v.d] || []).push(v); });
-  const dates = Object.keys(grp).sort();
-  if (ui.ciDesc) dates.reverse();
+  const allDates = Object.keys(grp).sort();
+  if (ui.ciDesc) allDates.reverse();
+
+  const maxVisits = Math.max(20, Number(ui.ciLimit) || 40);
+  const dates = [];
+  let shownVisits = 0;
+  for (let di = 0; di < allDates.length; di++) {
+    dates.push(allDates[di]);
+    shownVisits += grp[allDates[di]].length;
+    if (shownVisits >= maxVisits && !ui.ciDateFilter && !rawQ) break;
+  }
+  const remainingVisits = Math.max(0, filtered.length - shownVisits);
 
   const filterBanner = (ui.ciDateFilter || rawQ) ? `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--blue-bg);color:var(--blue-tx);border-radius:10px;padding:7px 10px;margin-bottom:10px;font-size:12px;font-weight:700">
@@ -7205,7 +7243,11 @@ function buildCheckinListHtml(A) {
         <span>${fmtNum(dayFullValid/60,2)}h (${dayFullValid}p) • <span class="badge ${st.cls}">${esc(st.label)}</span></span>
       </div>
     </div>`;
-  }).join('') || '<div class="card muted">Không tìm thấy biên bản nào.</div>');
+  }).join('') || '<div class="card muted">Không tìm thấy biên bản nào.</div>') + (remainingVisits > 0 ? `
+    <div style="margin:6px 0 12px">
+      <button type="button" class="btn btn-outline btn-block" onclick="ui.ciLimit=(Number(ui.ciLimit)||40)+40;const b=document.getElementById('ci-results');if(b)b.innerHTML=buildCheckinListHtml(computeAnalytics());">Xem thêm biên bản (còn ${remainingVisits} / ${filtered.length})</button>
+    </div>
+  ` : '');
 }
 
 function setCiDateFilter(dVal) {
@@ -7308,7 +7350,7 @@ function buildCheckinHtml(A) {
     <div class="card" style="padding:10px 12px">
       <div class="dmy-filter-row">
         <div class="dmy-date-wrap ${!ui.ciDateFilter ? 'is-empty' : ''}"><input type="date" id="ci-date-filter" aria-label="Lọc PDF theo ngày" value="${esc(ui.ciDateFilter || '')}" onchange="setCiDateFilter(this.value)" title="Chọn ngày cụ thể"><span class="dmy-date-ph">📅 Chọn ngày</span></div>
-        <select aria-label="Lọc PDF theo tháng năm" onchange="ui.workMonth=this.value;ui.ciDateFilter='';ui.ciSearch='';renderWork(computeAnalytics())" class="month-select">
+        <select aria-label="Lọc PDF theo tháng năm" onchange="ui.workMonth=this.value;ui.ciDateFilter='';ui.ciSearch='';ui.ciLimit=40;renderWork(computeAnalytics())" class="month-select">
           ${months.map(m => `<option value="${m}" ${curM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
           <option value="all" ${curM==='all'?'selected':''}>Tất cả tháng</option>
         </select>
@@ -8405,7 +8447,48 @@ function renderChem(A) {
       Chạm vào tên sản phẩm để xem 3D &amp; cách pha; bấm <strong>+ Nhập kho mới</strong> khi nhận thêm hàng để ghi trực tiếp vào tab <code>Nhap_Kho</code>.
     </div>
     ${cards}
+    ${buildNhapKhoHistoryHtml()}
     <button class="btn btn-primary btn-block" onclick="copyChemSummary()">Copy báo cáo Tồn kho Hóa chất &amp; Vật tư</button>
+  `;
+}
+
+function buildNhapKhoHistoryHtml() {
+  const list = Array.isArray(state.nhapKho) ? [...state.nhapKho] : [];
+  list.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || ((Number(b.stt) || 0) - (Number(a.stt) || 0)));
+  const shown = list.slice(0, 30);
+  return `
+    <details class="card acc-card acc-tool" style="margin-bottom:12px">
+      <summary>
+        <span>📦 Lịch sử Nhập kho (Nhap_Kho)</span>
+        <span class="acc-right"><span class="badge b-teal">${list.length} phiếu</span><span class="acc-chev">▼</span></span>
+      </summary>
+      <div class="acc-body">
+        ${shown.length ? `
+          <div class="table-wrap">
+            <table class="data-tbl">
+              <thead>
+                <tr>
+                  <th>Ngày</th>
+                  <th>Sản phẩm</th>
+                  <th class="num">SL nhập</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${shown.map(it => `<tr>
+                  <td style="white-space:nowrap">${esc(fmtDate(it.date))}</td>
+                  <td>
+                    <strong>${esc(it.code)}</strong> • ${esc(it.name)}
+                    ${(it.lot || it.note) ? `<div class="muted" style="font-size:11px">${[it.lot ? ('Lô/Seri: ' + it.lot) : '', it.note].filter(Boolean).map(esc).join(' • ')}</div>` : ''}
+                  </td>
+                  <td class="num ${Number(it.qty) < 0 ? 'neg' : 'pos'}" style="white-space:nowrap">${Number(it.qty) > 0 ? '+' : ''}${fmtNum(it.qty)} ${esc(it.unit)}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          ${list.length > shown.length ? `<div class="muted" style="margin-top:6px">Đang hiển thị ${shown.length} phiếu gần nhất trên tổng số ${list.length} phiếu.</div>` : ''}
+        ` : `<div class="muted">Chưa tải lịch sử Nhập kho — bấm <strong>↻ Đồng bộ</strong> ở góc trên để tải từ tab <code>Nhap_Kho</code>.</div>`}
+      </div>
+    </details>
   `;
 }
 
@@ -8675,6 +8758,9 @@ async function submitStockImportModal() {
       setChemLotList(key, lots);
     }
   }
+  if (!Array.isArray(state.nhapKho)) state.nhapKho = [];
+  const nextNkStt = Math.max(0, ...state.nhapKho.map(x => Number(x.stt) || 0)) + 1;
+  state.nhapKho.push({ stt: nextNkStt, date: d, code: cd.code, name: cd.name, qty, unit: cd.unit, lot, note });
   saveState();
   closeModal();
   renderCurrent();
@@ -8780,14 +8866,28 @@ const REC_ZONE_FILTERS = [
   { id: 'bayphun', label: 'Bẫy bả / Phun / PPE',   kws: ['dat bay', 'ba gel', 'tram ba', 'hoihoi', 'phun', 'cach ly', 'ppe', 'phin loc', 'binh phun', 'msds', 'keo chuot'] }
 ];
 
-function recHasWord(hay, kw) {
-  const escKw = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp('(?:^|[^a-z0-9])' + escKw + '(?:$|[^a-z0-9])').test(hay);
+// Tiền biên dịch RegExp 1 lần lúc khởi động (tối ưu v104 — không tạo new RegExp trong vòng lặp lọc)
+[REC_VENUE_FILTERS, REC_ZONE_FILTERS].forEach(arr => {
+  arr.forEach(def => {
+    def._res = def.kws.map(kw => {
+      const escKw = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp('(?:^|[^a-z0-9])' + escKw + '(?:$|[^a-z0-9])');
+    });
+  });
+});
+
+function getRecHay(r) {
+  const rawKey = (r.site || '') + ' | ' + (r.t || '');
+  if (r._hayRaw !== rawKey) {
+    r._hayRaw = rawKey;
+    r._hay = normSearch(rawKey);
+  }
+  return r._hay;
 }
 
 function recMatchesDef(r, def) {
-  const hay = normSearch((r.site || '') + ' | ' + (r.t || ''));
-  return def.kws.some(k => recHasWord(hay, k));
+  const hay = getRecHay(r);
+  return def._res.some(re => re.test(hay));
 }
 
 function getFilteredRecs() {
@@ -8808,12 +8908,14 @@ function toggleRecArea(type, id) {
   const idx = arr.indexOf(id);
   if (idx >= 0) arr.splice(idx, 1);
   else arr.push(id);
+  ui.recLimit = 30;
   renderRecs();
 }
 
 function clearRecAreas() {
   ui.recVenues = [];
   ui.recZones = [];
+  ui.recLimit = 30;
   renderRecs();
 }
 
@@ -8855,7 +8957,7 @@ function renderRecs() {
   );
 
   const tabsHtml = `<div class="rec-tabs">
-    ${tabItems.map(([k, lbl]) => `<button class="rec-tab-btn ${ui.recFilter===k?'active':''}" onclick="ui.recFilter='${esc(k)}';renderRecs()">${esc(lbl)}</button>`).join('')}
+    ${tabItems.map(([k, lbl]) => `<button class="rec-tab-btn ${ui.recFilter===k?'active':''}" onclick="ui.recFilter='${esc(k)}';ui.recLimit=30;renderRecs()">${esc(lbl)}</button>`).join('')}
   </div>`;
 
   const renderChkCol = (type, list, selectedArr) => list.map(f => {
@@ -8894,26 +8996,7 @@ function renderRecs() {
     </div>
   `;
 
-  const cardsHtml = filtered.map(r => {
-    const st = recCatStyle(r.cat);
-    const pri = r.pri || 'Cao';
-    return `<div class="rec-card ${st.card}">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px">
-        <div style="display:flex;gap:5px;align-items:center">
-          <span class="badge ${st.badge}">${esc(r.cat)}</span>
-          <span class="badge ${priBadgeCls(pri)}">Ưu tiên: ${esc(pri)}</span>
-        </div>
-        <span class="muted">${esc(r.site || '')}</span>
-      </div>
-      <div style="font-weight:700;color:var(--navy);font-size:13.5px;margin-bottom:4px">${esc(r.t)}</div>
-      <div style="font-size:13px;color:var(--text);margin-bottom:8px">${esc(r.ds)}</div>
-      <div class="visit-actions" style="margin-top:0">
-        <button class="btn btn-primary btn-sm" onclick="copyRec(${r.id})">Copy nội dung</button>
-        <button class="btn btn-outline btn-sm" onclick="startEditRec(${r.id})">Sửa</button>
-        <button class="btn btn-danger btn-sm" onclick="deleteRec(${r.id})">Xóa</button>
-      </div>
-    </div>`;
-  }).join('');
+  const cardsHtml = buildRecCardsOnlyHtml(filtered);
 
   const curCatSel = editR ? (editR.cat || 'Vệ sinh') : (ui.recFilter !== 'all' ? ui.recFilter : 'Vệ sinh');
   document.getElementById('tab-recs').innerHTML = `
@@ -8973,7 +9056,13 @@ function renderRecs() {
 }
 
 function buildRecCardsOnlyHtml(list) {
-  return list.map(r => {
+  if (!list || !list.length) {
+    return '<div class="card muted">Không có khuyến nghị nào khớp bộ lọc. Hãy thử bỏ bớt ô đang tích chọn.</div>';
+  }
+  const lim = Math.max(20, Number(ui.recLimit) || 30);
+  const shown = list.slice(0, lim);
+  const remain = Math.max(0, list.length - shown.length);
+  const htmlItems = shown.map(r => {
     const st = recCatStyle(r.cat);
     const pri = r.pri || 'Cao';
     return `<div class="rec-card ${st.card}">
@@ -8992,13 +9081,18 @@ function buildRecCardsOnlyHtml(list) {
         <button class="btn btn-danger btn-sm" onclick="deleteRec(${r.id})">Xóa</button>
       </div>
     </div>`;
-  }).join('') || '<div class="card muted">Không có khuyến nghị nào khớp bộ lọc. Hãy thử bỏ bớt ô đang tích chọn.</div>';
+  }).join('');
+  const moreBtn = remain > 0
+    ? `<div style="margin:6px 0 12px"><button type="button" class="btn btn-outline btn-block" onclick="ui.recLimit=(Number(ui.recLimit)||30)+30;const b=document.getElementById('rec-results');if(b)b.innerHTML=buildRecCardsOnlyHtml(getFilteredRecs());">Xem thêm khuyến nghị (còn ${remain} / ${list.length})</button></div>`
+    : '';
+  return htmlItems + moreBtn;
 }
 
 function toggleRecForm() { ui.recFormOpen = !ui.recFormOpen; if (!ui.recFormOpen) ui.editRecId = null; renderRecs(); }
 let _recSearchTimer = null;
 function onRecSearch(val) {
   ui.recSearch = val;
+  ui.recLimit = 30;
   clearTimeout(_recSearchTimer);
   _recSearchTimer = setTimeout(() => {
     const filtered = getFilteredRecs();
@@ -11148,6 +11242,32 @@ async function syncFromGoogleSheets(isManual) {
       }
     } catch (e) {}
 
+    // 9. Lịch sử Nhập kho (tab Nhap_Kho — Master Sheet v104)
+    try {
+      const nkRows = privateSheets && Array.isArray(privateSheets.nhapKho) ? privateSheets.nhapKho : null;
+      if (nkRows && nkRows.length > 1) {
+        const parsedNk = [];
+        for (let ri = 1; ri < nkRows.length; ri++) {
+          const r = nkRows[ri];
+          if (!r || !r[0] || !/^\d+$/.test(String(r[0]).trim())) continue;
+          const qty = parseVnNum(r[4]);
+          const code = String(r[2] || '').trim().toUpperCase();
+          if (!code) continue;
+          parsedNk.push({
+            stt: parseInt(String(r[0]).trim(), 10),
+            date: normDateISO(r[1]) || String(r[1] || '').trim(),
+            code,
+            name: String(r[3] || code).trim(),
+            qty,
+            unit: String(r[5] || '').trim(),
+            lot: String(r[6] || '').trim(),
+            note: String(r[7] || '').trim()
+          });
+        }
+        if (parsedNk.length > 0) state.nhapKho = parsedNk;
+      }
+    } catch (e) {}
+
     const now = new Date();
     const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
     saveState();
@@ -11170,6 +11290,11 @@ async function syncFromGoogleSheets(isManual) {
   }
 }
 
+let _resumeSyncTimer = null;
+function scheduleResumeAutoSync(delayMs) {
+  clearTimeout(_resumeSyncTimer);
+  _resumeSyncTimer = setTimeout(triggerResumeAutoSync, delayMs || 450);
+}
 function triggerResumeAutoSync() {
   if (!navigator.onLine || _isSyncingSheets) return;
   if (Date.now() - _lastSheetsSyncMs < 20000 && !loadOutbox().length) return;
@@ -11178,11 +11303,11 @@ function triggerResumeAutoSync() {
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
     try { updateHeaderSub(); fetchLiveHeaderWeather(false); } catch (_) {}
-    setTimeout(triggerResumeAutoSync, 350);
+    scheduleResumeAutoSync(400);
   }
 });
 window.addEventListener('focus', () => {
-  setTimeout(triggerResumeAutoSync, 450);
+  scheduleResumeAutoSync(450);
 });
 
 function openSheetsConfigModal() {
@@ -17302,7 +17427,7 @@ function buildCompactAiSystemPrompt() {
     '8. SỬA / XÓA BIÊN BẢN ĐÃ CHỐT (CHỐNG TRÙNG): Khi Vinh muốn sửa tên, giờ, ca, số hóa chất/bẫy chuột của điểm đã chốt HOẶC xóa biên bản bị lặp -> BẮT BUỘC gọi `query_visits` lấy đúng `#id`, rồi gọi `edit_visit` hoặc `delete_visit` (đều có thẻ xác nhận & Hoàn tác). TUYỆT ĐỐI KHÔNG gọi `complete_visit` thêm lần nữa để đè lên bản cũ!',
     '9. BẮT BUỘC GHI MỐC ĐỒNG BỘ KHI TRẢ LỜI SỐ LIỆU: Mọi câu trả lời có số liệu (tồn kho, số biên bản, tổng giờ, lịch tháng, tiền gửi xe, đối chiếu) PHẢI kèm 1 dòng ngắn ghi rõ mốc đồng bộ theo đúng trường `dataSyncedAsOf` của tool (VD: "(Số liệu tính đến lần đồng bộ từ Sheet lúc 02:15 ngày 29/12/2026)").',
     '10. TÊN HÓA CHẤT LẠ / MƠ HỒ & LỆNH GIỌNG NÓI: Nếu Vinh nói tên hóa chất chung chung/lạ (VD "thuốc gián 30", "thuốc phun 20", "khay chuột 5", "keo đèn 2") hoặc tool trả `needsClarification: true`, TUYỆT ĐỐI KHÔNG tự đoán hay âm thầm bỏ qua — hãy hỏi lại Vinh chọn đúng tên/mã trong danh sách `candidates`. Với lệnh giọng nói có ghi dữ liệu, app tự tạo thẻ Xác nhận: hãy nhắc Vinh kiểm tra lại thông tin rồi bấm Xác nhận.',
-    '11. QUY TẮC MASTER SHEET & FILE CÔNG TY (v103): Toàn bộ các tháng (T12/2026, T01/2027 trở đi) dùng chung 1 Master Sheet duy nhất, phiếu nhập kho ghi vào tab Nhap_Kho để tồn kho chạy liên tục. Mỗi khi sử dụng/trừ Khay Chuột Nhỏ ABS (RAS), hệ thống luôn tự trừ kèm 20g Keo Chuột Trapcoll ABS (TPC) / 1 khay. Riêng file công ty NGUYỄN HUY VINH chỉ đồng bộ nhóm hóa chất dạng phun (Maxxthor, Bithor, Cyper super, Perado) và Gửi xe; các loại bả/keo/khay/bảng keo đèn chỉ tổng hợp trong Master Sheet.',
+    '11. QUY TẮC MASTER SHEET & FILE CÔNG TY (v104): Toàn bộ các tháng (T12/2026, T01/2027 trở đi) dùng chung 1 Master Sheet duy nhất, phiếu nhập kho ghi vào tab Nhap_Kho để tồn kho chạy liên tục. Mỗi khi sử dụng/trừ Khay Chuột Nhỏ ABS (RAS), hệ thống luôn tự trừ kèm 20g Keo Chuột Trapcoll ABS (TPC) / 1 khay. Riêng file công ty NGUYỄN HUY VINH chỉ đồng bộ nhóm hóa chất dạng phun có PDF (Maxxthor, Bithor, Cyper super, Perado) và Gửi xe; tuyệt đối KHÔNG đồng bộ bả/keo/vật tư khác cũng như các mục phát sinh kiểm kê thực tế hoặc XLPS không PDF (chỉ tổng hợp trong Master Sheet).',
     '',
     '=== TRÍ NHỚ DÀI HẠN CỦA VINH ===',
     memLines,
