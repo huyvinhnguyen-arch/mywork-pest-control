@@ -2484,7 +2484,7 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
     <!-- TAB 4: KHUYẾN NGHỊ -->
     <section id="tab-recs" class="tab-pane"></section>
 
-    <!-- TAB 5: GỬI XE & THÊM -->
+    <!-- TAB 5: TIỆN ÍCH (GỬI XE, MÃ QR & BÁO CÁO) -->
     <section id="tab-more" class="tab-pane"></section>
   </main>
 
@@ -2506,8 +2506,8 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
       <span>Khuyến nghị</span>
     </button>
     <button class="nav-btn" data-tab="more" onclick="switchTab('more')">
-      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 17h14M6 17l1.5-6h9L18 17M8 11l1.2-3.5h5.6L16 11"/><circle cx="8" cy="17" r="1.3"/><circle cx="16" cy="17" r="1.3"/></svg>
-      <span>Gửi xe</span>
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.8"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.8"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.8"/></svg>
+      <span>Tiện ích</span>
     </button>
   </nav>
 </div>
@@ -3503,7 +3503,7 @@ let ui = {
   ciFormOpen: false,
   editVisitId: null,
   chemFilter: 'all',
-  chemMonth: getTodayISO().slice(0, 7),
+  chemMonth: 'all',
   recFilter: 'all',
   recSearch: '',
   recVenues: [],
@@ -4438,7 +4438,7 @@ const MAIN_TAB_LABELS = {
   work: 'Lịch làm việc',
   chem: 'Hóa chất',
   recs: 'Khuyến nghị',
-  more: 'Gửi xe & Thêm'
+  more: 'Tiện ích'
 };
 let _tabNavStack = [];
 let _modalHistoryPushed = false;
@@ -8937,12 +8937,7 @@ function buildInvTableCard(title, badgeText, badgeCls, items, A, monthChemMap, c
                 <td><button type="button" class="chem-name-3d-btn" onclick="openChem3dModal('${cd.key}')" title="Chạm để xem mô hình 3D &amp; thông tin cho khách hàng"><span>${esc(cd.short)}</span><span class="chem-3d-tag ${has3d ? '' : 'empty'}">${has3d ? '🧊 3D' : '🧊'}</span></button><div class="muted">${esc(sub)}</div>${lotHtml}</td>
                 <td class="num"><input type="number" class="inv-input" value="${inp}" onchange="updateInv('${cd.key}', this.value)" aria-label="Tổng nhập ${esc(cd.short)}"></td>
                 <td class="num"><strong>${fmtNum(usedMonth)}</strong>${isMonthMode ? `<div class="muted" style="font-size:10px;line-height:1.2">Tổng: ${fmtNum(used)}</div>` : ''}</td>
-                <td class="num ${rem < 0 ? 'neg' : (rem > 0 ? 'pos' : '')}">${fmtNum(rem)}${(() => {
-                  const fc = forecastMap && forecastMap[cd.key];
-                  if (!fc || rem <= 0 || fc.daysLeft == null) return '';
-                  const cls = fc.daysLeft <= 5 ? 'crit' : (fc.daysLeft <= 10 ? 'warn' : 'ok');
-                  return `<div><span class="burn-pill ${cls}" title="Tốc độ dùng 30 ngày qua: ~${fmtNum(fc.perDay, 1)} ${cd.unit}/ngày">~${fc.daysLeft}d</span></div>`;
-                })()}</td>
+                <td class="num ${rem < 0 ? 'neg' : (rem > 0 ? 'pos' : '')}">${fmtNum(rem)}</td>
               </tr>`;
             }).join('')}
           </tbody>
@@ -9162,7 +9157,7 @@ async function submitStocktakeModal() {
 }
 
 function renderChem(A) {
-  const curChemM = ui.chemMonth || getTodayISO().slice(0, 7);
+  const curChemM = ui.chemMonth || 'all';
   const availMonths = getAvailableWorkMonths(A);
   const monthChemMap = curChemM === 'all' ? A.chemTotals : computeMonthlyChemTotals(curChemM);
   const fc = computeChemBurnForecast(A);
@@ -9206,18 +9201,17 @@ function renderChem(A) {
     <div class="card" style="padding:8px 11px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;gap:8px">
       <span style="font-size:12px;font-weight:700;color:var(--navy);white-space:nowrap">Tiêu thụ kỳ:</span>
       <select aria-label="Chọn tháng xem tiêu thụ hóa chất" class="month-select" onchange="ui.chemMonth=this.value;renderChem(computeAnalytics())">
-        ${availMonths.map(m => `<option value="${m}" ${curChemM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
         <option value="all" ${curChemM==='all'?'selected':''}>Tổng cộng dồn</option>
+        ${availMonths.map(m => `<option value="${m}" ${curChemM===m?'selected':''}>${fmtMonthVN(m)}</option>`).join('')}
       </select>
     </div>
     <div class="btn-row" style="margin-bottom:8px">
       <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="openStockImportModal()">+ Nhập kho</button>
-      <button type="button" class="btn btn-primary btn-sm" onclick="openChemMixCalcModal()">🧪 Pha thuốc</button>
-      <button type="button" class="btn btn-gold btn-sm" onclick="openStocktakeModal()">⚖️ Kiểm kê</button>
-      <button type="button" class="btn btn-outline btn-sm" onclick="copyAllChemLots()">📋 Lô</button>
+      <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="openChemMixCalcModal()">🧪 Pha thuốc</button>
+      <button type="button" class="btn btn-gold btn-sm" style="flex:1" onclick="openStocktakeModal()">⚖️ Kiểm kê</button>
     </div>
     <div class="muted" style="margin:-2px 2px 10px">
-      Chạm tên sản phẩm xem 3D &amp; cách pha • Nhãn <code>~Xd</code> là dự báo số ngày còn đủ dùng theo nhịp 30 ngày qua.
+      Chạm tên sản phẩm để xem 3D &amp; cách pha • Tồn dư luôn tính liên tục trên toàn bộ Master Sheet.
     </div>
     ${forecastBannerHtml}
     ${cards}
@@ -9706,20 +9700,6 @@ async function saveChemLotFromModal(mode) {
   closeModal();
   renderChem(computeAnalytics());
   queueInventoryLotSync(key);
-}
-
-function copyAllChemLots() {
-  const lines = ['DANH SÁCH SỐ LÔ HÓA CHẤT ĐANG SỬ DỤNG:'];
-  let cnt = 0;
-  CHEM_DEFS.forEach(cd => {
-    const lots = getChemLotList(cd.key);
-    if (lots.length) {
-      cnt++;
-      lines.push(`- ${cd.short} (${cd.code}): ${lots[0]}${lots.length > 1 ? ' (Dự phòng: ' + lots.slice(1).join(', ') + ')' : ''}`);
-    }
-  });
-  if (!cnt) return showToast('Chưa có số lô nào được lưu');
-  copyText(lines.join('\n'));
 }
 
 function openStockImportModal(presetKey) {
@@ -11291,7 +11271,7 @@ function initSwipeAndBackGuards() {
         switchTab(nextTab, { slideDir: 'right' });
         showToast('→ ' + (MAIN_TAB_LABELS[nextTab] || nextTab));
       } else {
-        showToast('Đang ở trang cuối (Gửi xe) • Vuốt phải để quay lại');
+        showToast('Đang ở trang cuối (Tiện ích) • Vuốt phải để quay lại');
       }
     } else {
       // Vuốt sang phải -> quay lại trang trước
