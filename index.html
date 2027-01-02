@@ -6010,12 +6010,86 @@ function renderOverview(A) {
     </g>`;
   }).join('');
 
+  function computeOverviewInvSnapshot(ym) {
+    const isMonthMode = !!(ym && /^\d{4}-\d{2}$/.test(ym));
+    const snap = {};
+    if (!isMonthMode) {
+      CHEM_DEFS.forEach(cd => {
+        const inp = Number(state.inventory[cd.key]) || 0;
+        const used = Number(A.chemTotals[cd.key]) || 0;
+        snap[cd.key] = { inp, used, rem: Math.round((inp - used) * 100) / 100 };
+      });
+      return { snap, isMonthMode: false, endLabel: '' };
+    }
+    const [yStr, mStr] = ym.split('-');
+    const lastDay = new Date(parseInt(yStr, 10), parseInt(mStr, 10), 0).getDate();
+    const cutoffIso = `${yStr}-${mStr}-${String(lastDay).padStart(2, '0')}`;
+    const endLabel = `${String(lastDay).padStart(2, '0')}/${mStr}/${yStr}`;
+
+    const codeToKey = {};
+    CHEM_DEFS.forEach(cd => {
+      codeToKey[cd.code.toUpperCase()] = cd.key;
+      codeToKey[cd.key.toUpperCase()] = cd.key;
+    });
+
+    const nkAll = {};
+    const nkAsOf = {};
+    let earliestYm = '';
+    const considerDate = (dStr) => {
+      if (dStr && /^\d{4}-\d{2}/.test(dStr)) {
+        const ymCur = dStr.slice(0, 7);
+        if (!earliestYm || ymCur < earliestYm) earliestYm = ymCur;
+      }
+    };
+
+    (Array.isArray(state.nhapKho) ? state.nhapKho : []).forEach(rec => {
+      if (!rec) return;
+      const dStr = String(rec.date || '').trim();
+      considerDate(dStr);
+      const codeUp = String(rec.code || '').trim().toUpperCase();
+      let k = codeToKey[codeUp];
+      if (!k && rec.name) {
+        const def = findChemDefFuzzy(rec.name);
+        if (def) k = def.key;
+      }
+      if (!k) return;
+      const q = Number(rec.qty) || 0;
+      nkAll[k] = (nkAll[k] || 0) + q;
+      if (dStr && dStr <= cutoffIso) nkAsOf[k] = (nkAsOf[k] || 0) + q;
+    });
+
+    const usedAsOf = {};
+    (state.visits || []).forEach(v => {
+      if (!v || !v.d) return;
+      considerDate(v.d);
+      if (v.d > cutoffIso || !v.c) return;
+      Object.entries(v.c).forEach(([k, val]) => {
+        const n = Number(val) || 0;
+        if (n > 0) usedAsOf[k] = (usedAsOf[k] || 0) + n;
+      });
+    });
+
+    const effectiveOpeningYm = earliestYm || todayIso.slice(0, 7);
+    const includeOpening = ym >= effectiveOpeningYm;
+
+    CHEM_DEFS.forEach(cd => {
+      const totalInv = Number(state.inventory[cd.key]) || 0;
+      const unloggedOpening = totalInv - (nkAll[cd.key] || 0);
+      const inp = Math.round(((nkAsOf[cd.key] || 0) + (includeOpening ? unloggedOpening : 0)) * 100) / 100;
+      const used = Math.round((usedAsOf[cd.key] || 0) * 100) / 100;
+      snap[cd.key] = { inp, used, rem: Math.round((inp - used) * 100) / 100 };
+    });
+    return { snap, isMonthMode: true, endLabel };
+  }
+
+  const ovInv = computeOverviewInvSnapshot(curOvM);
+
   function renderMiniInvList(catKey) {
     const list = CHEM_DEFS.filter(c => c.cat === catKey);
     return list.map(cd => {
-      const inp = Number(state.inventory[cd.key]) || 0;
-      const used = Number(A.chemTotals[cd.key]) || 0;
-      const rem = inp - used;
+      const row = ovInv.snap[cd.key] || { inp: 0, used: 0, rem: 0 };
+      const inp = row.inp;
+      const rem = row.rem;
       const pct = inp > 0 ? Math.max(0, Math.min(100, (rem / inp) * 100)) : 0;
       const barColor = rem < 0 ? '#DC2626' : (rem === 0 ? '#94A3B8' : (pct < 25 ? '#D97706' : '#059669'));
       const valCls = rem < 0 ? 'neg' : (rem === 0 ? 'muted' : 'pos');
@@ -6029,7 +6103,7 @@ function renderOverview(A) {
     }).join('');
   }
 
-  const negItems = CHEM_DEFS.filter(cd => (Number(state.inventory[cd.key]) || 0) - (Number(A.chemTotals[cd.key]) || 0) < 0);
+  const negItems = CHEM_DEFS.filter(cd => ((ovInv.snap[cd.key] && ovInv.snap[cd.key].rem) || 0) < 0);
 
   const todayDrivePdfs = getDrivePdfsForDate(todayIso);
   const isStopDoneToday = (rawLoc) => {
@@ -6180,7 +6254,7 @@ function renderOverview(A) {
 
     <div class="card">
       <div class="card-title">
-        <span>Tồn kho Hóa chất &amp; Vật tư</span>
+        <span>Tồn kho Hóa chất &amp; Vật tư${ovInv.endLabel ? ` <span class="muted" style="font-weight:700;font-size:11.5px">(đến ${ovInv.endLabel})</span>` : ''}</span>
         <button class="btn btn-outline btn-sm" onclick="switchTab('chem')">Chi tiết kho</button>
       </div>
       <div class="inv-split-grid">
