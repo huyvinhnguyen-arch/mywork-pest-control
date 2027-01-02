@@ -5897,15 +5897,13 @@ function markDayClosed(dateIso) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(dateIso || '') ? dateIso : getTodayISO();
   const all = loadClosedDays();
   all[d] = { closedAt: nowHHMM(), ts: Date.now() };
+  ui.peekClosedDate = '';
   try { localStorage.setItem(CLOSED_DAYS_KEY, JSON.stringify(all)); } catch (e) {}
 }
-function reopenClosedDay(dateIso) {
+function togglePeekClosedDay(dateIso) {
   const d = /^\d{4}-\d{2}-\d{2}$/.test(dateIso || '') ? dateIso : getTodayISO();
-  const all = loadClosedDays();
-  delete all[d];
-  try { localStorage.setItem(CLOSED_DAYS_KEY, JSON.stringify(all)); } catch (e) {}
+  ui.peekClosedDate = (ui.peekClosedDate === d) ? '' : d;
   renderCurrent();
-  showToast('Đã mở lại lịch ngày ' + fmtDate(d));
 }
 
 async function runEndOfDayFullSync(dateIso) {
@@ -6088,12 +6086,14 @@ function renderOverview(A) {
   };
 
   const todayClosed = getClosedDayInfo(todayIso);
-  const routeSubHtml = (!todayClosed && totalStopsToday > 0)
+  const isPeekingClosed = !!(todayClosed && ui.peekClosedDate === todayIso);
+  const showClosedBanner = !!(todayClosed && !isPeekingClosed);
+  const routeSubHtml = (!showClosedBanner && totalStopsToday > 0)
     ? `<div class="ov-route-sub">🤖 ${hasSavedAiRoute ? 'Lộ trình AI đã lập' : 'AI tối ưu tuyến đường &amp; giờ hẹn'} • Tách riêng Ca ngày &amp; Ca tối</div>`
     : '';
 
   let todayStopsHtml = '';
-  if (todayClosed) {
+  if (showClosedBanner) {
     todayStopsHtml = `
       <div class="today-block" style="margin-bottom:0;border-left:4px solid #059669;background:var(--green-bg);border-color:rgba(5,150,105,0.28)">
         <div style="font-weight:700;font-size:14px;color:var(--green-tx);margin-bottom:4px">🎉 Hôm nay đã hoàn thành hết công việc!</div>
@@ -6104,7 +6104,7 @@ function renderOverview(A) {
           📱 Nhắc quan trọng: Đừng quên vào <u>App công ty Rentokil</u> bấm <strong>Kết thúc ngày</strong> nhé!
         </div>
         <div style="display:flex;justify-content:flex-end">
-          <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;font-size:11.5px" onclick="reopenClosedDay('${todayIso}')">↺ Mở lại lịch hôm nay</button>
+          <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;font-size:11.5px" onclick="togglePeekClosedDay('${todayIso}')">👁️ Xem lại lịch hôm nay</button>
         </div>
       </div>
     `;
@@ -6150,7 +6150,7 @@ function renderOverview(A) {
       ${routeSubHtml}
       ${todayStopsHtml}
       ${ovMapBtnHtml}
-      ${(!todayClosed && todayObj.no) ? `<div class="muted" style="margin-top:7px">${esc(todayObj.no)}</div>` : ''}
+      ${(!showClosedBanner && todayObj.no) ? `<div class="muted" style="margin-top:7px">${esc(todayObj.no)}</div>` : ''}
     </div>
 
     <div class="card ucal-card">${buildUnifiedCalBarHtml('overview', { prefix: 'Thống kê' })}</div>
@@ -12131,6 +12131,10 @@ function renderHeaderSyncPill() {
 }
 
 function onHeaderSyncPillClick() {
+  if (ui.peekClosedDate) {
+    ui.peekClosedDate = '';
+    if (ui.tab === 'overview') renderOverview(computeAnalytics());
+  }
   if (!navigator.onLine) {
     const meta = typeof loadLastSyncMeta === 'function' ? loadLastSyncMeta() : {};
     showToast(meta.lastAtStr ? ('Đang mất mạng • Đồng bộ gần nhất: ' + meta.lastAtStr) : 'Đang mất mạng • Dùng dữ liệu trên máy');
@@ -12479,6 +12483,10 @@ async function fetchAllSheetsPrivateViaExec(cfg, skipPdfs, isManual) {
 }
 
 async function syncFromGoogleSheets(isManual) {
+  if (isManual && ui.peekClosedDate) {
+    ui.peekClosedDate = '';
+    if (ui.tab === 'overview') renderOverview(computeAnalytics());
+  }
   if (_isSyncingSheets) return;
   if (state._localRestoreHold) {
     if (!isManual) {
