@@ -5881,18 +5881,58 @@ function openEndOfDayModal(dateIso) {
   `);
 }
 
+const CLOSED_DAYS_KEY = 'rentokil_vinh_closed_days_v1';
+function loadClosedDays() {
+  try {
+    const obj = JSON.parse(localStorage.getItem(CLOSED_DAYS_KEY) || '{}');
+    return (obj && typeof obj === 'object') ? obj : {};
+  } catch (e) { return {}; }
+}
+function getClosedDayInfo(dateIso) {
+  if (!dateIso) return null;
+  const all = loadClosedDays();
+  return all[dateIso] || null;
+}
+function markDayClosed(dateIso) {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(dateIso || '') ? dateIso : getTodayISO();
+  const all = loadClosedDays();
+  all[d] = { closedAt: nowHHMM(), ts: Date.now() };
+  try { localStorage.setItem(CLOSED_DAYS_KEY, JSON.stringify(all)); } catch (e) {}
+}
+function reopenClosedDay(dateIso) {
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(dateIso || '') ? dateIso : getTodayISO();
+  const all = loadClosedDays();
+  delete all[d];
+  try { localStorage.setItem(CLOSED_DAYS_KEY, JSON.stringify(all)); } catch (e) {}
+  renderCurrent();
+  showToast('Đã mở lại lịch ngày ' + fmtDate(d));
+}
+
 async function runEndOfDayFullSync(dateIso) {
-  if (!navigator.onLine) return showToast('Đang mất mạng — dữ liệu đã lưu offline, mở lại khi có mạng');
-  showToast('Đang đồng bộ cuối ngày lên Master Sheet & File NHV...');
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(dateIso || '') ? dateIso : getTodayISO();
+  markDayClosed(d);
+  if (schedTimer && schedTimer.active && schedTimer.active.d === d) {
+    stopDayTimer(d);
+  }
+  if (!navigator.onLine) {
+    closeModal();
+    renderCurrent();
+    showToast('✅ Đã chốt xong ngày! (Đang mất mạng — sẽ đồng bộ khi có mạng)');
+    return;
+  }
+  showToast('Đang chốt ngày & đồng bộ lên Master Sheet + File NHV...');
   try {
     if (loadOutbox().length) await flushWriteQueue(false);
     await syncFromGoogleSheets(false);
-    const nhvRes = await syncNhvViaExec('all', dateIso || getTodayISO());
+    const nhvRes = await syncNhvViaExec('all', d);
     closeModal();
-    if (nhvRes && nhvRes.ok) showToast('✅ Chốt cuối ngày xong! ' + (nhvRes.message || 'Đã đồng bộ Master + NHV.'));
-    else showToast('✅ Đã đồng bộ Master Sheet!' + (nhvRes && nhvRes.error ? ' (' + nhvRes.error + ')' : ''));
+    renderCurrent();
+    if (nhvRes && nhvRes.ok) showToast('✅ Chốt cuối ngày xong! Nhớ bấm Kết thúc ngày trên app công ty nhé.');
+    else showToast('✅ Đã chốt ngày & đồng bộ Master Sheet!' + (nhvRes && nhvRes.error ? ' (' + nhvRes.error + ')' : ''));
   } catch (e) {
-    showToast('⚠️ Lỗi đồng bộ cuối ngày: ' + (e.message || e));
+    closeModal();
+    renderCurrent();
+    showToast('✅ Đã chốt ngày trên app (lỗi đồng bộ: ' + (e.message || e) + ')');
   }
 }
 
@@ -6047,12 +6087,28 @@ function renderOverview(A) {
     </div>`;
   };
 
-  const routeSubHtml = totalStopsToday > 0
+  const todayClosed = getClosedDayInfo(todayIso);
+  const routeSubHtml = (!todayClosed && totalStopsToday > 0)
     ? `<div class="ov-route-sub">🤖 ${hasSavedAiRoute ? 'Lộ trình AI đã lập' : 'AI tối ưu tuyến đường &amp; giờ hẹn'} • Tách riêng Ca ngày &amp; Ca tối</div>`
     : '';
 
   let todayStopsHtml = '';
-  if (totalStopsToday === 0) {
+  if (todayClosed) {
+    todayStopsHtml = `
+      <div class="today-block" style="margin-bottom:0;border-left:4px solid #059669;background:var(--green-bg);border-color:rgba(5,150,105,0.28)">
+        <div style="font-weight:700;font-size:14px;color:var(--green-tx);margin-bottom:4px">🎉 Hôm nay đã hoàn thành hết công việc!</div>
+        <div style="font-size:12.5px;color:var(--text);line-height:1.45;margin-bottom:8px">
+          Đã chốt sổ lúc <strong>${esc(todayClosed.closedAt || '')}</strong>. Chúc anh nghỉ ngơi thật tốt để nạp năng lượng cho ngày mai!
+        </div>
+        <div style="background:var(--amber-bg);color:var(--amber-tx);border:1px solid rgba(217,119,6,0.35);border-radius:9px;padding:8px 10px;font-size:12.5px;font-weight:700;margin-bottom:8px">
+          📱 Nhắc quan trọng: Đừng quên vào <u>App công ty Rentokil</u> bấm <strong>Kết thúc ngày</strong> nhé!
+        </div>
+        <div style="display:flex;justify-content:flex-end">
+          <button type="button" class="btn btn-outline btn-sm" style="min-height:28px;font-size:11.5px" onclick="reopenClosedDay('${todayIso}')">↺ Mở lại lịch hôm nay</button>
+        </div>
+      </div>
+    `;
+  } else if (totalStopsToday === 0) {
     todayStopsHtml = `<div class="muted" style="padding:4px 0">Hôm nay chưa có điểm làm việc nào trong lịch.</div>`;
   } else {
     if (dayPlan.items.length) {
@@ -6085,14 +6141,16 @@ function renderOverview(A) {
       <div class="card-title">
         <span>Hôm nay đi điểm nào</span>
         <div style="display:flex;align-items:center;gap:5px">
-          <button type="button" class="route-opt-btn" onclick="openEndOfDayModal()" title="Kiểm tra PDF thiếu, gửi xe thiếu & đồng bộ cuối ngày">✅ Chốt ngày</button>
+          ${todayClosed
+            ? `<span class="badge b-green">✓ Đã chốt</span>`
+            : `<button type="button" class="route-opt-btn" onclick="openEndOfDayModal()" title="Kiểm tra PDF thiếu, gửi xe thiếu & đồng bộ cuối ngày">✅ Chốt ngày</button>`}
           <span class="badge ${shiftBadgeClass(todayObj.type)}">${esc(todayObj.type)}</span>
         </div>
       </div>
       ${routeSubHtml}
       ${todayStopsHtml}
       ${ovMapBtnHtml}
-      ${todayObj.no ? `<div class="muted" style="margin-top:7px">${esc(todayObj.no)}</div>` : ''}
+      ${(!todayClosed && todayObj.no) ? `<div class="muted" style="margin-top:7px">${esc(todayObj.no)}</div>` : ''}
     </div>
 
     <div class="card ucal-card">${buildUnifiedCalBarHtml('overview', { prefix: 'Thống kê' })}</div>
