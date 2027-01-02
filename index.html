@@ -470,6 +470,11 @@ table.data-tbl input.inv-input {
   padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px));
   max-height: 85vh;
   overflow-y: auto;
+  overflow-x: hidden;
+  isolation: isolate;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 .toast {
   position: fixed;
@@ -1369,6 +1374,21 @@ details.acc-card.acc-tool { border-left: 4px solid var(--teal); }
   background: #fff;
   display: block;
   margin-bottom: 10px;
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+.pdf-android-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #F8FAFC;
+  padding: 18px 14px;
+  text-align: center;
+  margin-bottom: 10px;
+}
+[data-theme="dark"] .pdf-android-card {
+  background: #0F1A2C;
+  border-color: #243249;
 }
 [data-theme="dark"] .month-select,
 [data-theme="dark"] .field input,
@@ -3445,6 +3465,8 @@ function showPdfBlobInModal(v, blob, stdName, driveUrl, sourceNote, extraSiteNam
   }
   _lastOpenPdfBlobUrl = URL.createObjectURL(blob);
   const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  const isAndroid = /Android/i.test(navigator.userAgent || '');
+  const sizeKb = blob && blob.size ? Math.max(1, Math.round(blob.size / 1024)) : 0;
   const siteForAll = (v && v.n) || extraSiteName || (parseDrivePdfFilenameMeta(stdName || '').site) || '';
   const allSitePdfs = siteForAll ? getAllSitePdfs(siteForAll) : [];
   const curNameNorm = normSearch(stdName || '');
@@ -3476,7 +3498,14 @@ function showPdfBlobInModal(v, blob, stdName, driveUrl, sourceNote, extraSiteNam
   openModal(`
     <h3 style="margin:0 0 4px;color:var(--navy);font-size:14.5px">📄 ${esc(v ? v.n : stdName)}</h3>
     <div class="muted" style="margin-bottom:8px">${v ? `${fmtDate(v.d)} • ${v.i || '?'}–${v.o || '?'} • ` : ''}${esc(sourceNote || 'Sẵn sàng xem offline')}</div>
-    <iframe class="pdf-viewer-frame" src="${_lastOpenPdfBlobUrl}" title="${esc(stdName)}"></iframe>
+    ${isAndroid ? `
+      <div class="pdf-android-card">
+        <div style="font-size:34px;line-height:1;margin-bottom:8px">📄</div>
+        <div style="font-weight:700;font-size:13.5px;color:var(--navy);word-break:break-word;margin-bottom:4px">${esc(stdName || 'Bien_Ban.pdf')}</div>
+        <div class="muted" style="margin-bottom:12px">${sizeKb ? `${sizeKb} KB • ` : ''}Đã sẵn sàng xem trên trình đọc PDF của máy</div>
+        <a class="btn btn-teal btn-block" style="text-decoration:none" href="${_lastOpenPdfBlobUrl}" target="_blank" rel="noopener">📄 Mở xem file PDF ngay</a>
+      </div>
+    ` : `<iframe class="pdf-viewer-frame" src="${_lastOpenPdfBlobUrl}" title="${esc(stdName)}"></iframe>`}
     ${isIOS ? `<div class="muted" style="margin-bottom:8px;font-size:11.5px">Mẹo iPhone: nếu khung xem chỉ hiện trang 1, bấm <strong>Mở toàn màn hình</strong> để cuộn đủ mọi trang PDF.</div>` : ''}
     ${sitePdfSwitcherHtml}
     <div class="btn-row" style="margin-bottom:8px">
