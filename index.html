@@ -4544,7 +4544,10 @@ function openEnvDetailModal() {
   const wi = w ? wmoWeatherInfo(w.code, isNight) : null;
   const isAndDirect = /Android/i.test(navigator.userAgent || '') && !isAndroidWebView();
   const [lat, lng] = getTodayRouteGeoCenter();
-  const liveTrafficMapUrl = `https://www.google.com/maps/@${lat},${lng},14z/data=!5m1!1e1`;
+  const liveTrafficWebUrl = `https://maps.google.com/maps?ll=${lat},${lng}&z=14&layer=t`;
+  const liveTrafficMapUrl = isAndDirect
+    ? `intent://maps.google.com/maps?ll=${lat},${lng}&z=14&layer=t#Intent;scheme=https;action=android.intent.action.VIEW;package=com.google.android.apps.maps;end`
+    : liveTrafficWebUrl;
 
   const wCardHtml = w ? `
     <div class="chem-spec-card">
@@ -4598,7 +4601,7 @@ function openEnvDetailModal() {
       ${corHtml}
     </div>
     <div class="btn-row" style="margin-bottom:8px">
-      <a class="btn btn-teal btn-sm" data-native-map="1" style="flex:1;text-decoration:none" href="${esc(liveTrafficMapUrl)}" target="_blank" rel="noopener">🗺️ Xem lớp giao thông trực tiếp Maps</a>
+      <a class="btn btn-teal btn-sm" data-native-map="1" style="flex:1;text-decoration:none" href="${esc(liveTrafficMapUrl)}" ${isAndDirect ? '' : 'target="_blank" rel="noopener"'}>🗺️ Xem lớp giao thông trực tiếp Maps</a>
     </div>
     <div class="btn-row">
       <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="fetchLiveHeaderWeather(true).then(()=>{openEnvDetailModal();showToast('Đã cập nhật thời tiết & giao thông mới nhất');})">↻ Cập nhật lại</button>
