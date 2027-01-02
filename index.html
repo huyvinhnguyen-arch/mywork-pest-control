@@ -3463,10 +3463,7 @@ let _curPdfViewer = null;
 function openCurrentPdfBlob(preferDownload) {
   const cur = _curPdfViewer;
   if (!cur || !cur.blobUrl) return showToast('Không tìm thấy dữ liệu PDF');
-  const isAndroid = /Android/i.test(navigator.userAgent || '');
-  if (preferDownload || isAndroid) {
-    // Trên Android PWA, link blob + target=_blank + noopener bị chặn;
-    // dùng tải trực tiếp (0.1s từ RAM) sẽ bật ngay thanh "Mở" bằng trình đọc PDF của máy!
+  if (preferDownload) {
     const a = document.createElement('a');
     a.href = cur.blobUrl;
     a.download = cur.stdName || 'Bien_Ban.pdf';
@@ -3474,11 +3471,19 @@ function openCurrentPdfBlob(preferDownload) {
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { try { a.remove(); } catch (_) {} }, 1000);
-    showToast('Đang mở file PDF...');
     return;
   }
+  // Mở trực tiếp blob URL không kèm noopener để trình duyệt xem toàn màn hình luôn, không bắt tải lại
   const w = window.open(cur.blobUrl, '_blank');
-  if (!w) window.location.href = cur.blobUrl;
+  if (!w) {
+    const a = document.createElement('a');
+    a.href = cur.blobUrl;
+    a.target = '_blank';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { try { a.remove(); } catch (_) {} }, 1000);
+  }
 }
 function showPdfBlobInModal(v, blob, stdName, driveUrl, sourceNote, extraSiteName) {
   if (_lastOpenPdfBlobUrl) {
@@ -3525,7 +3530,7 @@ function showPdfBlobInModal(v, blob, stdName, driveUrl, sourceNote, extraSiteNam
         <div style="font-size:34px;line-height:1;margin-bottom:8px">📄</div>
         <div style="font-weight:700;font-size:13.5px;color:var(--navy);word-break:break-word;margin-bottom:4px">${esc(stdName || 'Bien_Ban.pdf')}</div>
         <div class="muted" style="margin-bottom:12px">${sizeKb ? `${sizeKb} KB • ` : ''}Đã sẵn sàng xem trên trình đọc PDF của máy</div>
-        <button type="button" class="btn btn-teal btn-block" onclick="openCurrentPdfBlob(true)">📄 Mở xem file PDF ngay</button>
+        <button type="button" class="btn btn-teal btn-block" onclick="openCurrentPdfBlob(false)">📄 Mở xem file PDF ngay</button>
       </div>
     ` : `<iframe class="pdf-viewer-frame" src="${_lastOpenPdfBlobUrl}" title="${esc(stdName)}"></iframe>`}
     ${isIOS ? `<div class="muted" style="margin-bottom:8px;font-size:11.5px">Mẹo iPhone: nếu khung xem chỉ hiện trang 1, bấm <strong>Mở toàn màn hình</strong> để cuộn đủ mọi trang PDF.</div>` : ''}
