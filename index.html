@@ -4598,7 +4598,7 @@ function openEnvDetailModal() {
       ${corHtml}
     </div>
     <div class="btn-row" style="margin-bottom:8px">
-      <a class="btn btn-teal btn-sm" style="flex:1;text-decoration:none" href="${esc(liveTrafficMapUrl)}" target="_blank" rel="noopener">🗺️ Xem lớp giao thông trực tiếp Maps</a>
+      <a class="btn btn-teal btn-sm" data-native-map="1" style="flex:1;text-decoration:none" href="${esc(liveTrafficMapUrl)}" target="_blank" rel="noopener">🗺️ Xem lớp giao thông trực tiếp Maps</a>
     </div>
     <div class="btn-row">
       <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="fetchLiveHeaderWeather(true).then(()=>{openEnvDetailModal();showToast('Đã cập nhật thời tiết & giao thông mới nhất');})">↻ Cập nhật lại</button>
@@ -9825,7 +9825,7 @@ function renderChem(A) {
       <button class="subtab ${ui.chemFilter==='chem'?'active':''}" onclick="ui.chemFilter='chem';renderChem(computeAnalytics())">Hóa chất</button>
       <button class="subtab ${ui.chemFilter==='supply'?'active':''}" onclick="ui.chemFilter='supply';renderChem(computeAnalytics())">Vật tư khác</button>
     </div>
-    <div class="card ucal-card" style="margin-bottom:8px">${buildUnifiedCalBarHtml('chem', { prefix: 'Tiêu thụ:' })}</div>
+    ${ui.chemFilter === 'all' ? `<div class="card ucal-card" style="margin-bottom:8px">${buildUnifiedCalBarHtml('chem', { prefix: 'Tiêu thụ:' })}</div>` : ''}
     <div class="btn-row" style="margin-bottom:8px">
       <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="openStockImportModal()">+ Nhập kho</button>
       <button type="button" class="btn btn-primary btn-sm" style="flex:1" onclick="openChemMixCalcModal()">🧪 Pha thuốc</button>
