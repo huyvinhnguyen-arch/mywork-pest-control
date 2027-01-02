@@ -3459,11 +3459,33 @@ function base64ToBlob(b64, mimeType) {
 }
 
 let _lastOpenPdfBlobUrl = null;
+let _curPdfViewer = null;
+function openCurrentPdfBlob(preferDownload) {
+  const cur = _curPdfViewer;
+  if (!cur || !cur.blobUrl) return showToast('Không tìm thấy dữ liệu PDF');
+  const isAndroid = /Android/i.test(navigator.userAgent || '');
+  if (preferDownload || isAndroid) {
+    // Trên Android PWA, link blob + target=_blank + noopener bị chặn;
+    // dùng tải trực tiếp (0.1s từ RAM) sẽ bật ngay thanh "Mở" bằng trình đọc PDF của máy!
+    const a = document.createElement('a');
+    a.href = cur.blobUrl;
+    a.download = cur.stdName || 'Bien_Ban.pdf';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { try { a.remove(); } catch (_) {} }, 1000);
+    showToast('Đang mở file PDF...');
+    return;
+  }
+  const w = window.open(cur.blobUrl, '_blank');
+  if (!w) window.location.href = cur.blobUrl;
+}
 function showPdfBlobInModal(v, blob, stdName, driveUrl, sourceNote, extraSiteName) {
   if (_lastOpenPdfBlobUrl) {
     try { URL.revokeObjectURL(_lastOpenPdfBlobUrl); } catch (_) {}
   }
   _lastOpenPdfBlobUrl = URL.createObjectURL(blob);
+  _curPdfViewer = { blob, blobUrl: _lastOpenPdfBlobUrl, stdName: stdName || 'Bien_Ban.pdf', driveUrl: driveUrl || '' };
   const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
   const isAndroid = /Android/i.test(navigator.userAgent || '');
   const sizeKb = blob && blob.size ? Math.max(1, Math.round(blob.size / 1024)) : 0;
@@ -3503,13 +3525,13 @@ function showPdfBlobInModal(v, blob, stdName, driveUrl, sourceNote, extraSiteNam
         <div style="font-size:34px;line-height:1;margin-bottom:8px">📄</div>
         <div style="font-weight:700;font-size:13.5px;color:var(--navy);word-break:break-word;margin-bottom:4px">${esc(stdName || 'Bien_Ban.pdf')}</div>
         <div class="muted" style="margin-bottom:12px">${sizeKb ? `${sizeKb} KB • ` : ''}Đã sẵn sàng xem trên trình đọc PDF của máy</div>
-        <a class="btn btn-teal btn-block" style="text-decoration:none" href="${_lastOpenPdfBlobUrl}" target="_blank" rel="noopener">📄 Mở xem file PDF ngay</a>
+        <button type="button" class="btn btn-teal btn-block" onclick="openCurrentPdfBlob(true)">📄 Mở xem file PDF ngay</button>
       </div>
     ` : `<iframe class="pdf-viewer-frame" src="${_lastOpenPdfBlobUrl}" title="${esc(stdName)}"></iframe>`}
     ${isIOS ? `<div class="muted" style="margin-bottom:8px;font-size:11.5px">Mẹo iPhone: nếu khung xem chỉ hiện trang 1, bấm <strong>Mở toàn màn hình</strong> để cuộn đủ mọi trang PDF.</div>` : ''}
     ${sitePdfSwitcherHtml}
     <div class="btn-row" style="margin-bottom:8px">
-      <a class="btn btn-teal btn-sm" style="flex:1;text-decoration:none" href="${_lastOpenPdfBlobUrl}" target="_blank" rel="noopener">🔍 Mở toàn màn hình</a>
+      <button type="button" class="btn btn-teal btn-sm" style="flex:1" onclick="openCurrentPdfBlob(false)">🔍 Mở toàn màn hình</button>
       <a class="btn btn-primary btn-sm" style="flex:1;text-decoration:none" href="${_lastOpenPdfBlobUrl}" download="${esc(stdName || 'Bien_Ban.pdf')}">⬇ Tải PDF</a>
     </div>
     <div class="btn-row">
